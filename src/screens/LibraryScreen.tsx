@@ -1,19 +1,24 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ServingsSheet, type SelectableFood } from '@/components/ServingsSheet'
 import { Sheet } from '@/components/Sheet'
 import { useAppStore } from '@/hooks/useAppStore'
 import type { CustomFood } from '@/lib/backend'
 import { t } from '@/lib/i18n'
+import { searchOpenFoodFacts, type OffProduct } from '@/lib/openfoodfacts'
 
 const CATEGORIES = [
   'Fruit',
   'Groente',
-  'Dranken',
+  'Broodbeleg',
+  'Brood',
   'Snacks',
   'Maaltijden',
-  'Brood',
+  'Sauzen',
+  'Dranken',
   'Zuivelvervangers',
   'PKU-producten',
+  'Samengesteld',
 ]
 
 interface Row {
@@ -29,6 +34,7 @@ interface Row {
 }
 
 export function LibraryScreen() {
+  const navigate = useNavigate()
   const foods = useAppStore((s) => s.foods)
   const customFoods = useAppStore((s) => s.customFoods)
   const addCustomFood = useAppStore((s) => s.addCustomFood)
@@ -38,6 +44,32 @@ export function LibraryScreen() {
   const [filter, setFilter] = useState<string>('Alles')
   const [selected, setSelected] = useState<SelectableFood | null>(null)
   const [editing, setEditing] = useState<CustomFood | 'new' | null>(null)
+
+  const [onlineResults, setOnlineResults] = useState<OffProduct[]>([])
+  const [searchingOnline, setSearchingOnline] = useState(false)
+
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < 2) {
+      setOnlineResults([])
+      setSearchingOnline(false)
+      return
+    }
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => {
+      setSearchingOnline(true)
+      void searchOpenFoodFacts(q, ctrl.signal).then((items) => {
+        if (!ctrl.signal.aborted) {
+          setOnlineResults(items)
+          setSearchingOnline(false)
+        }
+      })
+    }, 350)
+    return () => {
+      clearTimeout(timer)
+      ctrl.abort()
+    }
+  }, [query])
 
   const rows = useMemo<Row[]>(() => {
     const customRows: Row[] = customFoods.map((f) => ({
@@ -97,22 +129,45 @@ export function LibraryScreen() {
     }
   }
 
+  async function saveOnlineProduct(item: OffProduct) {
+    const exists = customFoods.some((f) => f.name.toLowerCase() === item.name.toLowerCase())
+    if (exists) return
+    await addCustomFood({
+      name: item.name,
+      protein_per_100g: item.protein_per_100g,
+      protein_per_serving: item.protein_per_serving,
+      serving_description: item.serving_description,
+      category: 'Snacks',
+      emoji: item.emoji,
+      is_favorite: true,
+    })
+  }
+
   return (
     <div className="flex flex-col gap-3 p-4 pt-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="font-display text-3xl">{t('lib.title')} 📖</h1>
-        <button
-          className="btn-gold min-h-[44px] px-4 py-2 text-sm"
-          onClick={() => setEditing('new')}
-        >
-          + {t('lib.custom')}
-        </button>
+        <div className="flex gap-1.5">
+          <button
+            className="btn-ghost min-h-[44px] px-3 py-2 text-sm"
+            onClick={() => navigate('/scan?mode=barcode')}
+            aria-label="Scan streepjescode"
+          >
+            📊
+          </button>
+          <button
+            className="btn-gold min-h-[44px] px-4 py-2 text-sm"
+            onClick={() => setEditing('new')}
+          >
+            + {t('lib.custom')}
+          </button>
+        </div>
       </div>
 
       <input
         className="input-hero"
         type="search"
-        placeholder={t('lib.search')}
+        placeholder="Zoek in handboek of supermarkt…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         aria-label={t('lib.search')}
@@ -155,8 +210,11 @@ export function LibraryScreen() {
               <span className="text-2xl" aria-hidden="true">{row.emoji ?? '🍽️'}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-display font-medium">{row.name}</span>
-                <span className="block text-xs text-slate-400">
-                  {row.serving_description} · {row.protein_per_100g.toFixed(1).replace('.', ',')} g /100g
+                <span className="block truncate text-xs text-slate-400">
+                  {row.serving_description}
+                  {row.protein_per_100g > 0
+                    ? ` · ${row.protein_per_100g.toFixed(1).replace('.', ',')} g /100g`
+                    : ''}
                 </span>
               </span>
               <span className="shrink-0 font-display font-semibold text-electric-400">
@@ -184,10 +242,79 @@ export function LibraryScreen() {
         ))}
         {visible.length === 0 && (
           <li className="glass-card p-4 text-center text-slate-400">
-            Niks gevonden in het handboek.
+            Niks gevonden in het lokale handboek.
           </li>
         )}
       </ul>
+
+      {/* Open Food Facts supermarket search */}
+      {query.trim().length >= 2 && (
+        <section className="mt-2 flex flex-col gap-2" aria-label="Supermarktproducten">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-sm font-semibold text-electric-400">
+              🌍 Supermarkt &amp; merkproducten (Open Food Facts)
+            </h2>
+            {searchingOnline && (
+              <span className="text-xs text-slate-400">{t('common.loading')}</span>
+            )}
+          </div>
+          {!searchingOnline && onlineResults.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              Geen online merkproducten gevonden voor &ldquo;{query.trim()}&rdquo;.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {onlineResults.map((item) => {
+                const saved = customFoods.some(
+                  (f) => f.name.toLowerCase() === item.name.toLowerCase(),
+                )
+                return (
+                  <li
+                    key={`${item.code}-${item.name}`}
+                    className="glass-card flex min-h-[60px] items-center gap-2 border-electric-500/20 px-3 py-2"
+                  >
+                    <button
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      onClick={() =>
+                        setSelected({
+                          name: item.name,
+                          protein_per_serving: item.protein_per_serving,
+                          protein_per_100g: item.protein_per_100g,
+                          serving_description: item.serving_description,
+                          emoji: item.emoji,
+                          source: 'library',
+                        })
+                      }
+                    >
+                      <span className="text-2xl" aria-hidden="true">{item.emoji}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-display font-medium">
+                          {item.name}
+                        </span>
+                        <span className="block truncate text-xs text-slate-400">
+                          {item.serving_description} ·{' '}
+                          {item.protein_per_100g.toFixed(1).replace('.', ',')} g /100g
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-display font-semibold text-electric-400">
+                        {item.protein_per_serving.toFixed(1).replace('.', ',')} g
+                      </span>
+                    </button>
+                    <button
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl transition active:scale-90"
+                      onClick={() => void saveOnlineProduct(item)}
+                      disabled={saved}
+                      aria-label="Bewaar in mijn handboek"
+                    >
+                      {saved ? '⭐' : '＋'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       <p className="text-center text-xs text-slate-500">{t('settings.disclaimer')}</p>
 
@@ -263,14 +390,14 @@ function CustomFoodSheet({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-100">
-              Eiwit per 100 g
+              Brandstof per 100 g
             </label>
             <input id="cf-100" name="per100" className="input-hero" inputMode="decimal"
               defaultValue={existing ? String(existing.protein_per_100g) : ''} placeholder="0,5" />
           </div>
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-serv">
-              Eiwit per portie
+              Brandstof per portie
             </label>
             <input id="cf-serv" name="perServing" className="input-hero" inputMode="decimal"
               defaultValue={existing ? String(existing.protein_per_serving) : ''} placeholder="0,3" />

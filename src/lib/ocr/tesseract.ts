@@ -13,10 +13,11 @@ export class TesseractProvider implements OcrProvider {
   private workerPromise: Promise<Worker> | null = null
 
   private worker(): Promise<Worker> {
+    const base = import.meta.env.BASE_URL.replace(/\/$/, '')
     this.workerPromise ??= createWorker('eng', 1, {
-      workerPath: '/tesseract/worker.min.js',
-      corePath: '/tesseract',
-      langPath: '/tessdata',
+      workerPath: `${base}/tesseract/worker.min.js`,
+      corePath: `${base}/tesseract`,
+      langPath: `${base}/tessdata`,
     })
     return this.workerPromise
   }

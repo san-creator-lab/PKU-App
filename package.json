@@ -11,6 +11,7 @@
     "dev": "vite",
     "prebuild": "node scripts/copy-ocr-assets.mjs",
     "build": "tsc -b && vite build",
+    "build:pages": "VITE_BASE_PATH=/PKU-App/ npm run build",
     "lint": "eslint src scripts supabase/functions --ext ts,tsx,mjs --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "icons": "node scripts/generate-icons.mjs",

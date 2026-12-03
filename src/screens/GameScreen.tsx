@@ -55,6 +55,8 @@ const SUIT_COLORS: Record<string, { main: string; dark: string }> = {
   suit_rood: { main: '#FF5A5A', dark: '#D43C3C' },
   suit_groen: { main: '#35D46A', dark: '#22A34E' },
   suit_zwart: { main: '#4A5568', dark: '#2D3748' },
+  suit_paars: { main: '#9B5CFF', dark: '#6B35D4' },
+  suit_goud: { main: '#FFD700', dark: '#C99700' },
 }
 
 type Phase = 'intro' | 'playing' | 'paused' | 'done'

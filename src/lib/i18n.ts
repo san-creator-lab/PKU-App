@@ -43,7 +43,7 @@ const nl = {
   'add.search': 'Zoeken',
   'add.manual': 'Zelf invullen',
   'add.foodName': 'Wat heb je gegeten?',
-  'add.grams': 'Brandstof (gram eiwit)',
+  'add.grams': 'Brandstof (gram)',
   'add.mealType': 'Welke missie?',
   'add.log': 'Loggen! ⚡',
   'add.servings': 'porties',

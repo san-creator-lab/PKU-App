@@ -1,11 +1,17 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { useMemo } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAlerts } from '@/hooks/useAlerts'
-import { useAppStore } from '@/hooks/useAppStore'
+import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
+import { todayISO } from '@/lib/dates'
+import { parseGear, SHOP_ITEMS } from '@/lib/economy'
 import { t } from '@/lib/i18n'
+import { allMissionsClaimed, missionStates } from '@/lib/missions'
 import { BadgeModal } from './BadgeModal'
 import { Confetti } from './Confetti'
+import { GameToastStack } from './GameToastStack'
 import { LevelUpOverlay } from './LevelUpOverlay'
+import { RewardCelebration } from './RewardCelebration'
 
 interface Tab {
   to: string
@@ -30,20 +36,56 @@ const SIDEKICK_TABS: Tab[] = [
 ]
 
 export function AppShell() {
-  const role = useAppStore((s) => s.myProfile?.role)
+  const myProfile = useAppStore((s) => s.myProfile)
+  const familyProfiles = useAppStore((s) => s.familyProfiles)
+  const entries = useAppStore((s) => s.entries)
   const online = useAppStore((s) => s.online)
   const outboxPending = useAppStore((s) => s.outboxPending)
   const badgeQueue = useAppStore((s) => s.badgeQueue)
   const popBadge = useAppStore((s) => s.popBadge)
   const celebration = useAppStore((s) => s.celebration)
   const clearCelebration = useAppStore((s) => s.clearCelebration)
+  const rewardBurst = useAppStore((s) => s.rewardBurst)
+  const dismissRewardBurst = useAppStore((s) => s.dismissRewardBurst)
   const location = useLocation()
   useAlerts()
 
+  const role = myProfile?.role
   const tabs = role === 'sidekick' ? SIDEKICK_TABS : HERO_TABS
+  const hero = heroProfileOf({ familyProfiles, myProfile })
+
+  // Compute gaming notification pip counts for Home (claimables) & Hero (shop/arcade)
+  const { homePips, heroPip } = useMemo(() => {
+    if (!hero) return { homePips: 0, heroPip: false }
+    const today = todayISO()
+    const todayEntries = entries.filter((e) => e.date === today)
+    const gear = parseGear(hero)
+    const missions = missionStates(today, {
+      entries: todayEntries,
+      heroId: hero.id,
+      gear,
+    })
+
+    let claimables = missions.filter((m) => m.completed && !m.claimed).length
+    if (allMissionsClaimed(missions) && !gear.daily.chestOpened) claimables += 1
+    if (todayEntries.length > 0 && !gear.daily.crystalOpened) claimables += 1
+    const stamps = new Set(todayEntries.map((e) => e.meal_type)).size
+    if (stamps >= 4 && !gear.daily.stampBonusClaimed) claimables += 1
+
+    const coins = hero.coins ?? 0
+    const canBuyNewGear = SHOP_ITEMS.some(
+      (item) => !item.free && !gear.owned.includes(item.id) && coins >= item.price,
+    )
+    return {
+      homePips: claimables,
+      heroPip: canBuyNewGear || (hero.game_tokens ?? 0) >= 3,
+    }
+  }, [hero, entries])
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
+      <GameToastStack />
+
       <AnimatePresence>
         {(!online || outboxPending > 0) && (
           <motion.div
@@ -79,40 +121,64 @@ export function AppShell() {
         aria-label="Hoofdnavigatie"
       >
         <div className="mx-auto flex max-w-lg items-stretch justify-around px-2 pt-1.5">
-          {tabs.map((tab) => (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              end={tab.to === '/'}
-              className={({ isActive }) =>
-                `flex min-h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-hero px-2 transition ${
-                  isActive ? 'text-electric-400' : 'text-slate-400'
-                }`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <motion.span
-                    className="text-2xl"
-                    animate={isActive ? { scale: [1, 1.25, 1] } : { scale: 1 }}
-                    transition={{ duration: 0.3 }}
-                    aria-hidden="true"
-                  >
-                    {tab.icon}
-                  </motion.span>
-                  <span className="font-display text-[11px] font-semibold">
-                    {t(tab.labelKey)}
-                  </span>
-                </>
-              )}
-            </NavLink>
-          ))}
+          {tabs.map((tab) => {
+            const badgeCount = tab.to === '/' ? homePips : 0
+            const showDot = tab.to === '/avatar' && heroPip
+            return (
+              <NavLink
+                key={tab.to}
+                to={tab.to}
+                end={tab.to === '/'}
+                className={({ isActive }) =>
+                  `relative flex min-h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-hero px-2 transition ${
+                    isActive ? 'text-electric-400' : 'text-slate-400'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <div className="relative">
+                      <motion.span
+                        className="block text-2xl"
+                        animate={isActive ? { scale: [1, 1.25, 1] } : { scale: 1 }}
+                        transition={{ duration: 0.3 }}
+                        aria-hidden="true"
+                      >
+                        {tab.icon}
+                      </motion.span>
+                      {badgeCount > 0 && (
+                        <span className="absolute -right-2.5 -top-1 flex h-5 min-w-[20px] animate-bounce items-center justify-center rounded-full bg-gold-500 px-1 font-display text-[10px] font-bold text-navy-950 shadow">
+                          {badgeCount}
+                        </span>
+                      )}
+                      {showDot && (
+                        <span
+                          className="absolute -right-1.5 -top-0.5 h-3 w-3 animate-ping rounded-full bg-hero-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {showDot && (
+                        <span
+                          className="absolute -right-1.5 -top-0.5 h-3 w-3 rounded-full border border-navy-950 bg-hero-400"
+                          aria-label="Nieuwe actie beschikbaar"
+                        />
+                      )}
+                    </div>
+                    <span className="font-display text-[11px] font-semibold">
+                      {t(tab.labelKey)}
+                    </span>
+                  </>
+                )}
+              </NavLink>
+            )
+          })}
         </div>
       </nav>
 
       {/* celebration overlays */}
       {celebration && <Confetti onDone={clearCelebration} />}
       {celebration === 'levelup' && <LevelUpOverlay onDone={clearCelebration} />}
+      <RewardCelebration burst={rewardBurst} onDone={dismissRewardBurst} />
       <BadgeModal badge={badgeQueue[0] ?? null} onClose={popBadge} />
     </div>
   )

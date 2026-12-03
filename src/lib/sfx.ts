@@ -109,4 +109,49 @@ export const sfx = {
       { freq: 750, at: 0.1, dur: 0.12, type: 'sine' },
     ])
   },
+  /** pitch-rising combo fanfare for diary entries (combo = 1..4+) */
+  combo(count: number) {
+    const semitones = Math.min(count - 1, 5) * 2
+    const mul = Math.pow(2, semitones / 12)
+    play([
+      { freq: 523 * mul, at: 0, dur: 0.08, type: 'triangle', vol: 0.08 },
+      { freq: 659 * mul, at: 0.07, dur: 0.08, type: 'triangle', vol: 0.08 },
+      { freq: 784 * mul, at: 0.14, dur: 0.1, type: 'square', vol: 0.06 },
+      { freq: 1047 * mul, at: 0.22, dur: 0.24, type: 'square', vol: 0.07 },
+    ])
+  },
+  /** critical loot drop / jackpot sparkle */
+  jackpot() {
+    play([
+      { freq: 587, at: 0, dur: 0.08, vol: 0.07 },
+      { freq: 784, at: 0.07, dur: 0.08, vol: 0.07 },
+      { freq: 988, at: 0.14, dur: 0.08, vol: 0.07 },
+      { freq: 1175, at: 0.21, dur: 0.1, vol: 0.08 },
+      { freq: 1568, at: 0.3, dur: 0.38, vol: 0.08 },
+    ])
+  },
+  /** crystal tap-to-crack rising tension (step = 1, 2, 3) */
+  crack(step: number) {
+    const base = step === 1 ? 440 : step === 2 ? 622 : 880
+    play([
+      { freq: base, at: 0, dur: 0.06, type: 'sawtooth', vol: 0.06 },
+      { freq: base * 1.25, at: 0.05, dur: 0.12, type: 'triangle', vol: 0.08 },
+    ])
+  },
+  /** stamp slam + sparkle */
+  stamp() {
+    play([
+      { freq: 160, at: 0, dur: 0.09, type: 'triangle', vol: 0.1 },
+      { freq: 880, at: 0.08, dur: 0.08, type: 'square', vol: 0.06 },
+      { freq: 1319, at: 0.15, dur: 0.2, type: 'square', vol: 0.06 },
+    ])
+  },
+  /** Xbox/Brawl-style achievement notification chime */
+  notify() {
+    play([
+      { freq: 659, at: 0, dur: 0.09, type: 'sine', vol: 0.08 },
+      { freq: 988, at: 0.08, dur: 0.11, type: 'sine', vol: 0.08 },
+      { freq: 1319, at: 0.18, dur: 0.22, type: 'triangle', vol: 0.07 },
+    ])
+  },
 }

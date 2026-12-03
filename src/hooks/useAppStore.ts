@@ -50,6 +50,38 @@ const MAX_CATCHUP_DAYS = 30
 export type BootStatus = 'booting' | 'signedOut' | 'needsFamily' | 'ready'
 export type Celebration = 'confetti' | 'levelup' | null
 
+export interface RewardBurst {
+  id: string
+  emoji: string
+  headline: string
+  subline: string
+  xp: number
+  coins: number
+  tokens: number
+  combo: number
+  isCrit: boolean
+  isSoloHero: boolean
+  newStamp?: MealType | null
+}
+
+export interface GameToast {
+  id: string
+  emoji: string
+  title: string
+  subtitle: string
+  tone: 'gold' | 'electric' | 'green'
+  actionLabel?: string
+  missionId?: string
+}
+
+export interface CrystalReward {
+  rarity: 'zeldzaam' | 'episch' | 'legendarisch'
+  coins: number
+  xp: number
+  tokens: number
+  item: ShopItem | null
+}
+
 interface AppState {
   bootStatus: BootStatus
   session: SessionInfo | null
@@ -69,6 +101,11 @@ interface AppState {
   // ephemeral UI celebration queue
   badgeQueue: BadgeDef[]
   celebration: Celebration
+  rewardBurst: RewardBurst | null
+  toasts: GameToast[]
+  dismissRewardBurst(): void
+  pushToast(toast: Omit<GameToast, 'id'>): void
+  dismissToast(id: string): void
   /** Set right after createFamily() so onboarding can show the code screen. */
   freshFamilyCode: string | null
   clearFreshFamilyCode(): void
@@ -109,6 +146,10 @@ interface AppState {
   claimMission(missionId: string): Promise<void>
   /** Opens the daily bonus chest; null when not available. */
   openChest(): Promise<{ coins: number; item: ShopItem | null } | null>
+  /** Cracks open the daily energy crystal (unlocked after 1st log today). */
+  openDailyCrystal(): Promise<CrystalReward | null>
+  /** Claims the 4-meal full diary stamp card bonus (+25 coins). */
+  claimStampBonus(): Promise<boolean>
   buyItem(itemId: string): Promise<boolean>
   equipItem(slot: GearSlot, itemId: string): Promise<void>
   buyShield(): Promise<boolean>
@@ -116,6 +157,17 @@ interface AppState {
   startGame(): Promise<boolean>
   /** Awards coins/XP for a finished run; returns the coins earned. */
   finishGame(score: number): Promise<number>
+  /** Awards coins/XP for a finished Astro Sprong run; returns coins earned. */
+  finishJumpGame(score: number): Promise<number>
+
+  // -- PKU amino acid mixture ("Superdrankje") ----------------------------
+  drinkPotion(): Promise<void>
+  undoPotion(): Promise<void>
+  setPotionTarget(target: number): Promise<void>
+
+  // -- instant local demo -------------------------------------------------
+  startDemoMode(role?: 'hero' | 'sidekick'): Promise<void>
+  switchDemoRole(): Promise<void>
 }
 
 let unsubscribeRealtime: (() => void) | null = null
@@ -158,6 +210,17 @@ export const useAppStore = create<AppState>((set, get) => {
 
     await ensureWeeklyChallenge()
     await evaluateStreaks()
+
+    // Friendly game-quest greeting when opening the app with 0 entries today
+    const hasToday = entries.some((e) => e.date === today)
+    if (!hasToday && profile.role === 'hero') {
+      get().pushToast({
+        emoji: '🔮',
+        title: `Welkom terug, ${profile.display_name}!`,
+        subtitle: 'Zet je 1e eetmoment in je dagboek en breek het Energie-kristal open!',
+        tone: 'electric',
+      })
+    }
   }
 
   function applyRealtimeEvent(event: FamilyDataEvent) {
@@ -481,7 +544,22 @@ export const useAppStore = create<AppState>((set, get) => {
     largeText: false,
     badgeQueue: [],
     celebration: null,
+    rewardBurst: null,
+    toasts: [],
     freshFamilyCode: null,
+
+    dismissRewardBurst() {
+      set({ rewardBurst: null })
+    },
+
+    pushToast(toast) {
+      const id = crypto.randomUUID()
+      set((s) => ({ toasts: [...s.toasts.slice(-2), { ...toast, id }] }))
+    },
+
+    dismissToast(id) {
+      set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
+    },
 
     clearFreshFamilyCode() {
       set({ freshFamilyCode: null })
@@ -567,9 +645,24 @@ export const useAppStore = create<AppState>((set, get) => {
       const state = get()
       const me = state.myProfile
       if (!me?.family_id) throw new Error('no_family')
-      const date = input.date ?? todayISO()
+      const today = todayISO()
+      const date = input.date ?? today
       const clientId = crypto.randomUUID()
       const nowIso = new Date().toISOString()
+
+      const preHero = heroProfileOf(state)
+      const preGear = parseGear(preHero)
+      const preTodayEntries = state.entries.filter((e) => e.date === today)
+      const hadMealStampBefore = preTodayEntries.some((e) => e.meal_type === input.meal_type)
+      const prevCompletedMissions = new Set(
+        missionStates(today, {
+          entries: preTodayEntries,
+          heroId: preHero?.id ?? null,
+          gear: preGear,
+        })
+          .filter((m) => m.completed)
+          .map((m) => m.id),
+      )
 
       const optimistic: FoodEntry = {
         id: clientId,
@@ -613,16 +706,105 @@ export const useAppStore = create<AppState>((set, get) => {
         }
       }
 
-      // -- gamification side effects (hero-centric) --
-      const hero = heroProfileOf(get())
-      // every logged meal powers the hero AND charges the arcade: +1 token
+      // -- gamification & celebration side effects (hero-centric) --
+      const updatedTodayEntries = get().entries.filter((e) => e.date === today)
+      const todayCount = Math.max(1, updatedTodayEntries.length)
+      const baseXp = input.source === 'scan' ? XP.LOG_MEAL + XP.SCAN_LABEL : XP.LOG_MEAL
+      const comboBonus =
+        todayCount >= 4
+          ? COINS.COMBO_4
+          : todayCount === 3
+            ? COINS.COMBO_3
+            : todayCount === 2
+              ? COINS.COMBO_2
+              : 0
+      const isSoloHero = me.role === 'hero'
+      const soloBonus = isSoloHero ? COINS.SOLO_HERO_BONUS : 0
+      const rawCoins = COINS.LOG_BASE + comboBonus + soloBonus
+      const isCrit = date === today && Math.random() < 0.28
+      const finalCoins = isCrit ? rawCoins * 2 : rawCoins
+      const finalXp = isCrit ? baseXp * 2 : baseXp
+
       await applyHeroDelta({
-        xp: input.source === 'scan' ? XP.LOG_MEAL + XP.SCAN_LABEL : XP.LOG_MEAL,
+        xp: finalXp,
+        coins: finalCoins,
         tokens: 1,
-        sound: sfx.whoosh,
+        sound: isCrit ? sfx.jackpot : () => sfx.combo(todayCount),
       })
+
+      const hero = heroProfileOf(get())
+      if (date === today) {
+        const labelName = input.food_name?.trim() || 'Jouw missie'
+        set({
+          celebration: 'confetti',
+          rewardBurst: {
+            id: clientId,
+            emoji: isCrit ? '💥' : input.source === 'scan' ? '📸' : '⚡',
+            headline: isCrit
+              ? 'GOUDEN VOLTREFFER!'
+              : todayCount >= 3
+                ? `SUPER COMBO ×${todayCount}!`
+                : 'BAM! IN JE DAGBOEK!',
+            subline: `${labelName} staat genoteerd — lekker bezig, held!`,
+            xp: finalXp,
+            coins: finalCoins,
+            tokens: 1,
+            combo: todayCount,
+            isCrit,
+            isSoloHero,
+            newStamp: !hadMealStampBefore ? input.meal_type : null,
+          },
+        })
+
+        // Check newly completed daily missions → push interactive claim toast!
+        const postGear = parseGear(hero)
+        const postMissions = missionStates(today, {
+          entries: updatedTodayEntries,
+          heroId: hero?.id ?? null,
+          gear: postGear,
+        })
+        for (const m of postMissions) {
+          if (m.completed && !m.claimed && !prevCompletedMissions.has(m.id)) {
+            setTimeout(() => sfx.notify(), 450)
+            get().pushToast({
+              emoji: m.emoji,
+              title: `Missie gehaald: ${m.title}!`,
+              subtitle: `Je kunt nu +${COINS.MISSION} 🪙 claimen!`,
+              tone: 'gold',
+              actionLabel: `CLAIM +${COINS.MISSION} 🪙`,
+              missionId: m.id,
+            })
+          }
+        }
+
+        // Notify if 1st entry unlocked today's Energy Crystal
+        if (todayCount === 1 && !postGear.daily.crystalOpened) {
+          get().pushToast({
+            emoji: '🔮',
+            title: 'Energie-kristal ontgrendeld!',
+            subtitle: 'Tik 3× op het kristal op je scherm voor verrassingsbuit!',
+            tone: 'electric',
+          })
+        }
+
+        // Check if all 4 meal types are now stamped today
+        const mealTypesStamped = new Set(updatedTodayEntries.map((e) => e.meal_type))
+        if (mealTypesStamped.size >= 4 && hero) {
+          await grantBadge(hero.id, 'diary_day_4')
+          if (!postGear.daily.stampBonusClaimed) {
+            get().pushToast({
+              emoji: '📓',
+              title: 'Alle 4 dagboek-stempels vol!',
+              subtitle: `Pak je +${COINS.STAMP_CARD_BONUS} 🪙 Dagboek-bonus op je stempelkaart!`,
+              tone: 'green',
+            })
+          }
+        }
+      }
+
       if (hero) {
         if (isFirstEntry) await grantBadge(hero.id, 'first_mission')
+        if (isCrit) await grantBadge(hero.id, 'lucky_crit')
         if (me.role === 'sidekick' && hero.id !== me.id) {
           await grantBadge(hero.id, 'sidekick_helper')
         }
@@ -772,6 +954,82 @@ export const useAppStore = create<AppState>((set, get) => {
       return { coins, item }
     },
 
+    async openDailyCrystal() {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return null
+      const gear = parseGear(hero)
+      const today = todayISO()
+      const hasEntryToday = state.entries.some((e) => e.date === today)
+      if (gear.daily.crystalOpened || !hasEntryToday) return null
+
+      const roll = Math.random()
+      const rarity: CrystalReward['rarity'] =
+        roll < 0.15 ? 'legendarisch' : roll < 0.45 ? 'episch' : 'zeldzaam'
+      const item =
+        rarity === 'legendarisch' ? randomUnownedItem(gear, Math.random()) : null
+      const coins =
+        rarity === 'legendarisch' ? (item ? 40 : 55) : rarity === 'episch' ? 35 : 20
+      const xp = rarity === 'legendarisch' ? 40 : rarity === 'episch' ? 25 : 15
+      const tokens = rarity === 'zeldzaam' ? 1 : 2
+
+      await applyHeroDelta({
+        xp,
+        coins,
+        tokens,
+        gear: (g) => ({
+          ...g,
+          owned: item ? [...g.owned, item.id] : g.owned,
+          daily: { ...g.daily, crystalOpened: true },
+        }),
+        sound: rarity === 'legendarisch' ? sfx.jackpot : sfx.chest,
+      })
+      set({ celebration: 'confetti' })
+      await grantBadge(hero.id, 'crystal_opener')
+      return { rarity, coins, xp, tokens, item }
+    },
+
+    async claimStampBonus() {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return false
+      const gear = parseGear(hero)
+      const today = todayISO()
+      const stamps = new Set(
+        state.entries.filter((e) => e.date === today).map((e) => e.meal_type),
+      )
+      if (gear.daily.stampBonusClaimed || stamps.size < 4) return false
+
+      await applyHeroDelta({
+        xp: 30,
+        coins: COINS.STAMP_CARD_BONUS,
+        tokens: 1,
+        gear: (g) => ({
+          ...g,
+          daily: { ...g.daily, stampBonusClaimed: true },
+        }),
+        sound: sfx.jackpot,
+      })
+      set({
+        celebration: 'confetti',
+        rewardBurst: {
+          id: crypto.randomUUID(),
+          emoji: '📓',
+          headline: 'HELE DAGBOEK VOL!',
+          subline: 'Alle 4 missie-momenten afgestempeld vandaag — wát een held!',
+          xp: 30,
+          coins: COINS.STAMP_CARD_BONUS,
+          tokens: 1,
+          combo: 4,
+          isCrit: true,
+          isSoloHero: true,
+          newStamp: null,
+        },
+      })
+      await grantBadge(hero.id, 'diary_day_4')
+      return true
+    },
+
     async buyItem(itemId) {
       const state = get()
       const hero = heroProfileOf(state)
@@ -847,6 +1105,213 @@ export const useAppStore = create<AppState>((set, get) => {
       if (score >= 100) await grantBadge(hero.id, 'gamer_100')
       if (score >= 250) await grantBadge(hero.id, 'gamer_250')
       return coins
+    },
+
+    async finishJumpGame(score) {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return 0
+      const coins = coinsForScore(score)
+      await applyHeroDelta({
+        xp: 10,
+        coins,
+        gear: (g) => ({
+          ...g,
+          stats: { ...g.stats, jumpHiscore: Math.max(g.stats.jumpHiscore, score) },
+        }),
+        sound: sfx.coin,
+      })
+      if (score >= 100) await grantBadge(hero.id, 'jumper_100')
+      if (score >= 300) await grantBadge(hero.id, 'jumper_300')
+      return coins
+    },
+
+    async drinkPotion() {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return
+      const gear = parseGear(hero)
+      if (gear.potionTarget <= 0 || gear.daily.potionsTaken >= gear.potionTarget) return
+
+      const nextTaken = gear.daily.potionsTaken + 1
+      const nextTotal = gear.stats.potionsTotal + 1
+      const completedAll = nextTaken === gear.potionTarget
+      const coins = COINS.POTION + (completedAll ? COINS.POTION_ALL_BONUS : 0)
+
+      await applyHeroDelta({
+        xp: 10,
+        coins,
+        gear: (g) => ({
+          ...g,
+          daily: { ...g.daily, potionsTaken: nextTaken },
+          stats: { ...g.stats, potionsTotal: nextTotal },
+        }),
+        sound: completedAll ? sfx.jackpot : sfx.claim,
+      })
+      set({
+        celebration: 'confetti',
+        rewardBurst: {
+          id: crypto.randomUUID(),
+          emoji: completedAll ? '🌟' : '🧪',
+          headline: completedAll
+            ? 'ALLE SUPERDRANKJES OP!'
+            : `SUPERDRANKJE ${nextTaken}/${gear.potionTarget}!`,
+          subline: completedAll
+            ? 'Maximale kracht bereikt vandaag — bonusbuit verdiend!'
+            : 'Extra heldenkracht opgeladen (0 g brandstof)!',
+          xp: 10,
+          coins,
+          tokens: 0,
+          combo: nextTaken,
+          isCrit: completedAll,
+          isSoloHero: state.myProfile?.role === 'hero',
+          newStamp: null,
+        },
+      })
+      if (nextTotal >= 1) await grantBadge(hero.id, 'potion_first')
+      if (nextTotal >= 15) await grantBadge(hero.id, 'potion_master')
+    },
+
+    async undoPotion() {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return
+      const gear = parseGear(hero)
+      if (gear.daily.potionsTaken <= 0) return
+      await applyHeroDelta({
+        gear: (g) => ({
+          ...g,
+          daily: { ...g.daily, potionsTaken: Math.max(0, g.daily.potionsTaken - 1) },
+        }),
+        sound: sfx.pop,
+      })
+    },
+
+    async setPotionTarget(target) {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return
+      const clamped = Math.max(0, Math.min(5, Math.round(target)))
+      await applyHeroDelta({
+        gear: (g) => ({ ...g, potionTarget: clamped }),
+      })
+    },
+
+    async startDemoMode(role = 'hero') {
+      if (backend.kind !== 'local') return
+      const targetEmail = role === 'hero' ? 'held@demo.nl' : 'ouder@demo.nl'
+      try {
+        const session = await backend.signIn(targetEmail, 'demo123')
+        set({ session, freshFamilyCode: null })
+        await afterSignIn()
+        return
+      } catch {
+        // Seed fresh demo family below
+      }
+
+      // 1. Create parent sidekick + family
+      await backend.signUp({
+        email: 'ouder@demo.nl',
+        password: 'demo123',
+        displayName: 'Sander (Sidekick)',
+        role: 'sidekick',
+      })
+      const { familyCode } = await backend.createFamily()
+      await backend.addCustomFood({
+        name: 'Frietjes met appelmoes & mayo',
+        protein_per_100g: 0,
+        protein_per_serving: 3.6,
+        serving_description: 'Friet (100 g), Appelmoes (100 g), Fritessaus (15 g)',
+        category: 'Samengesteld',
+        emoji: '🍱',
+        is_favorite: true,
+      })
+
+      // 2. Create child hero + join family
+      const heroSession = await backend.signUp({
+        email: 'held@demo.nl',
+        password: 'demo123',
+        displayName: 'Max',
+        role: 'hero',
+      })
+      await backend.joinFamily(familyCode)
+
+      const today = todayISO()
+      const sampleDays: Array<{ offset: number; meals: Array<[string, number, MealType]> }> = [
+        { offset: -5, meals: [['Loprofin witbrood met jam', 0.3, 'breakfast'], ['Appel', 0.5, 'snack'], ['Witte rijst + broccoli', 3.1, 'dinner']] },
+        { offset: -4, meals: [['Eiwitarme pannenkoek ×2', 0.6, 'breakfast'], ['Banaan', 1.3, 'lunch'], ['Frietjes met appelmoes', 3.5, 'dinner']] },
+        { offset: -3, meals: [['Loprofin loops met kokosdrink', 0.6, 'breakfast'], ['Aardbeien', 0.9, 'snack'], ['Loprofin pasta met tomatensaus', 1.9, 'dinner']] },
+        { offset: -2, meals: [['Mevalia broodje met vruchtenhagel', 0.3, 'breakfast'], ['Chips naturel (klein zakje)', 1.6, 'snack'], ['Gekookte aardappel + wortel', 2.4, 'dinner']] },
+        { offset: -1, meals: [['Loprofin witbrood ×2 met appelstroop', 0.6, 'breakfast'], ['Watermeloen', 0.9, 'lunch'], ['Gebakken aardappeltjes + komkommer', 2.3, 'dinner']] },
+        { offset: 0, meals: [['Loprofin witbrood met aardbeienjam', 0.3, 'breakfast'], ['Banaan', 1.3, 'snack']] },
+      ]
+
+      for (const day of sampleDays) {
+        const d = addDays(today, day.offset)
+        for (const [foodName, grams, mt] of day.meals) {
+          await backend.addEntry({
+            client_id: crypto.randomUUID(),
+            food_name: foodName,
+            protein_grams: grams,
+            meal_type: mt,
+            source: 'library',
+            date: d,
+          })
+        }
+      }
+
+      const initialGear: Gear = {
+        owned: ['suit_paars', 'helm_vizier'],
+        equipped: { suit: 'suit_classic', helmet: 'helm_vizier', cape: 'cape_geel' },
+        potionTarget: 3,
+        daily: {
+          date: today,
+          claimed: [],
+          chestOpened: false,
+          crystalOpened: false,
+          stampBonusClaimed: false,
+          gamesPlayed: 0,
+          potionsTaken: 1,
+        },
+        stats: {
+          coinsEarned: 260,
+          allDailiesCount: 2,
+          hiscore: 140,
+          jumpHiscore: 0,
+          potionsTotal: 11,
+        },
+      }
+
+      await backend.updateProfile(heroSession.userId, {
+        xp: 540,
+        avatar_level: 6,
+        coins: 260,
+        game_tokens: 4,
+        streak_current: 5,
+        streak_best: 5,
+        streak_shields: 1,
+        streak_last_date: addDays(today, -1),
+        gear: initialGear as unknown as Profile['gear'],
+      })
+
+      await backend.awardBadge(heroSession.userId, 'first_mission')
+      await backend.awardBadge(heroSession.userId, 'streak_3')
+      await backend.awardBadge(heroSession.userId, 'level_5')
+      await backend.awardBadge(heroSession.userId, 'potion_first')
+
+      const finalSession =
+        role === 'sidekick'
+          ? await backend.signIn('ouder@demo.nl', 'demo123')
+          : heroSession
+      set({ session: finalSession, freshFamilyCode: null, badgeQueue: [] })
+      await afterSignIn()
+    },
+
+    async switchDemoRole() {
+      if (backend.kind !== 'local') return
+      const currentRole = get().myProfile?.role
+      const nextRole = currentRole === 'hero' ? 'sidekick' : 'hero'
+      await get().startDemoMode(nextRole)
     },
   }
 })

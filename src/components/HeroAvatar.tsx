@@ -17,12 +17,15 @@ const SUITS: Record<string, { main: string; dark: string }> = {
   suit_rood: { main: '#FF5A5A', dark: '#C93A3A' },
   suit_groen: { main: '#35D46A', dark: '#1F9E4B' },
   suit_zwart: { main: '#4A5568', dark: '#2D3748' },
+  suit_paars: { main: '#9B5CFF', dark: '#6B35D4' },
+  suit_goud: { main: '#FFD700', dark: '#C99700' },
 }
 
 const CAPES: Record<string, string> = {
   cape_geel: '#FFD700',
   cape_rood: '#FF5A5A',
   cape_sterren: '#3B4C9B',
+  cape_plasma: '#EC4899',
 }
 
 /**
@@ -100,6 +103,11 @@ export function HeroAvatar({ state, level, size = 180, gear }: Props) {
             <stop offset="0%" stopColor={suit} />
             <stop offset="100%" stopColor={suitDark} />
           </linearGradient>
+          <linearGradient id="plasmaCapeGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#00D4FF" />
+            <stop offset="50%" stopColor="#A855F7" />
+            <stop offset="100%" stopColor="#EC4899" />
+          </linearGradient>
         </defs>
 
         {(golden || cosmic) && aura !== 'aura_geen' && !aura && (
@@ -138,6 +146,30 @@ export function HeroAvatar({ state, level, size = 180, gear }: Props) {
             transition={{ duration: 1.8, repeat: Infinity }}
           />
         )}
+        {aura === 'aura_kristal' && (
+          <g>
+            <motion.polygon
+              points="100,18 178,66 178,158 100,204 22,158 22,66"
+              fill="none"
+              stroke="#67E8F9"
+              strokeWidth="2.5"
+              opacity="0.55"
+              animate={{ rotate: -360 }}
+              style={{ transformOrigin: '100px 112px' }}
+              transition={{ duration: 14, repeat: Infinity, ease: 'linear' }}
+            />
+            {[0, 120, 240].map((deg) => (
+              <motion.polygon
+                key={deg}
+                points="0,-7 6,0 0,7 -6,0"
+                fill="#A5F3FC"
+                transform={`translate(${100 + 88 * Math.cos((deg * Math.PI) / 180)}, ${112 + 88 * Math.sin((deg * Math.PI) / 180)})`}
+                animate={{ opacity: [0.4, 1, 0.4] }}
+                transition={{ duration: 1.6, repeat: Infinity, delay: deg / 250 }}
+              />
+            ))}
+          </g>
+        )}
 
         {cosmic && (
           <g fill="#FFE14D">
@@ -158,7 +190,7 @@ export function HeroAvatar({ state, level, size = 180, gear }: Props) {
                 ? 'M63 92 Q52 150 58 196 Q100 188 142 196 Q148 150 137 92 Z'
                 : 'M63 92 Q40 150 30 190 Q80 176 100 188 Q120 176 170 190 Q160 150 137 92 Z'
             }
-            fill={capeColor}
+            fill={equippedCape === 'cape_plasma' ? 'url(#plasmaCapeGrad)' : capeColor}
             opacity={0.92}
             style={{ transformOrigin: '100px 95px' }}
             animate={
@@ -281,6 +313,19 @@ export function HeroAvatar({ state, level, size = 180, gear }: Props) {
               strokeLinecap="round" fill="none" opacity="0.5" />
           </g>
         )}
+        {helmet === 'helm_kroon' && (
+          <g>
+            <path
+              d="M72 34 L78 14 L90 26 L100 10 L110 26 L122 14 L128 34 Z"
+              fill="#FFD700"
+              stroke="#D4AF00"
+              strokeWidth="2"
+            />
+            <circle cx="100" cy="24" r="3.5" fill="#00D4FF" />
+            <circle cx="84" cy="27" r="2.5" fill="#FF5A5A" />
+            <circle cx="116" cy="27" r="2.5" fill="#35D46A" />
+          </g>
+        )}
 
         {/* eyes */}
         {charging || tired ? (
@@ -372,6 +417,29 @@ export function HeroAvatar({ state, level, size = 180, gear }: Props) {
             <circle cx="171" cy="147" r="2.5" fill="#0F1B2D" />
             <path d="M164 154 L166 158 L168 154 Z" fill="#FFB020" />
             <ellipse cx="166" cy="163" rx="8" ry="4" fill="#B8865A" />
+          </motion.g>
+        )}
+        {pet === 'pet_kat' && (
+          <motion.g
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 1.7, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            {/* jetpack flame */}
+            <motion.path
+              d="M152 168 L148 180 L156 174 Z"
+              fill="#FF7A3C"
+              animate={{ opacity: [0.5, 1, 0.5] }}
+              transition={{ duration: 0.4, repeat: Infinity }}
+            />
+            <rect x="150" y="150" width="8" height="18" rx="3" fill="#00D4FF" />
+            {/* cat body & head */}
+            <ellipse cx="168" cy="158" rx="13" ry="12" fill="#F97316" />
+            <circle cx="170" cy="143" r="10" fill="#FB923C" />
+            <path d="M161 137 L163 128 L168 135 Z" fill="#FB923C" />
+            <path d="M172 135 L177 128 L179 137 Z" fill="#FB923C" />
+            <circle cx="167" cy="142" r="2" fill="#0F1B2D" />
+            <circle cx="174" cy="142" r="2" fill="#0F1B2D" />
+            <polygon points="170,145 168,147 172,147" fill="#FCA5A5" />
           </motion.g>
         )}
       </svg>

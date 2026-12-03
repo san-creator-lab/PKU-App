@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAppStore } from '@/hooks/useAppStore'
 import { backend, type FoodEntry } from '@/lib/backend'
 import { addDays, formatDateNL, formatTimeNL, todayISO } from '@/lib/dates'
+import { gramsToPhe } from '@/lib/gamification'
 import { MEAL_EMOJI, t } from '@/lib/i18n'
 
 /** Full chronological meal history with date filter + search. */
@@ -103,7 +104,10 @@ export function HistoryScreen() {
           <div className="mb-1 flex items-baseline justify-between">
             <h2 className="font-display text-lg capitalize">{formatDateNL(date)}</h2>
             <span className="text-sm font-semibold text-electric-400">
-              {total.toFixed(1).replace('.', ',')} g
+              {total.toFixed(1).replace('.', ',')} g{' '}
+              <span className="text-xs font-normal text-slate-400">
+                (≈ {gramsToPhe(total)} mg Phe)
+              </span>
             </span>
           </div>
           <ul className="glass-card divide-y divide-white/5">

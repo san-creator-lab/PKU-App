@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useState, type FormEvent } from 'react'
 import { HeroAvatar } from '@/components/HeroAvatar'
 import { useAppStore } from '@/hooks/useAppStore'
-import type { UserRole } from '@/lib/backend'
+import { backend, type UserRole } from '@/lib/backend'
 import { t } from '@/lib/i18n'
 
 type Step = 'splash' | 'choice' | 'signup' | 'join' | 'login'
@@ -35,6 +35,7 @@ export function OnboardingScreen() {
   const createFamily = useAppStore((s) => s.createFamily)
   const joinFamily = useAppStore((s) => s.joinFamily)
   const signOut = useAppStore((s) => s.signOut)
+  const startDemoMode = useAppStore((s) => s.startDemoMode)
 
   const [step, setStep] = useState<Step>('splash')
   const [role, setRole] = useState<UserRole>('sidekick')
@@ -195,6 +196,31 @@ export function OnboardingScreen() {
             >
               Start missie 🚀
             </motion.button>
+            {backend.kind === 'local' && (
+              <motion.div
+                className="flex w-full max-w-xs flex-col gap-2"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.75 }}
+              >
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="btn-gold w-full text-base"
+                  onClick={() => void run(() => startDemoMode('hero'))}
+                >
+                  {busy ? t('common.loading') : '🎮 Direct proberen (Demo-gezin)'}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="text-xs font-semibold text-electric-400 underline"
+                  onClick={() => void run(() => startDemoMode('sidekick'))}
+                >
+                  Of open direct Sidekick HQ (ouder-weergave) →
+                </button>
+              </motion.div>
+            )}
           </motion.div>
         )}
 

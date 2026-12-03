@@ -467,5 +467,653 @@ export const seedFoods: SeedFood[] = [
     "serving_description": "stukje (15 g)",
     "category": "PKU-producten",
     "emoji": "🍫"
+  },
+  {
+    "name": "Mandarijn",
+    "protein_per_100g": 0.8,
+    "protein_per_serving": 0.5,
+    "serving_description": "1 mandarijn (60 g)",
+    "category": "Fruit",
+    "emoji": "🍊"
+  },
+  {
+    "name": "Frambozen",
+    "protein_per_100g": 1.2,
+    "protein_per_serving": 0.9,
+    "serving_description": "schaaltje (75 g)",
+    "category": "Fruit",
+    "emoji": "🍓"
+  },
+  {
+    "name": "Ananas",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.5,
+    "serving_description": "schaaltje stukjes (100 g)",
+    "category": "Fruit",
+    "emoji": "🍍"
+  },
+  {
+    "name": "Perzik",
+    "protein_per_100g": 0.9,
+    "protein_per_serving": 1,
+    "serving_description": "1 perzik (110 g)",
+    "category": "Fruit",
+    "emoji": "🍑"
+  },
+  {
+    "name": "Nectarine",
+    "protein_per_100g": 1.1,
+    "protein_per_serving": 1.2,
+    "serving_description": "1 nectarine (110 g)",
+    "category": "Fruit",
+    "emoji": "🍑"
+  },
+  {
+    "name": "Kersen",
+    "protein_per_100g": 0.9,
+    "protein_per_serving": 0.7,
+    "serving_description": "handje (80 g)",
+    "category": "Fruit",
+    "emoji": "🍒"
+  },
+  {
+    "name": "Meloen (galia/cantaloupe)",
+    "protein_per_100g": 0.8,
+    "protein_per_serving": 1,
+    "serving_description": "1 schijf (125 g)",
+    "category": "Fruit",
+    "emoji": "🍈"
+  },
+  {
+    "name": "Rozijnen",
+    "protein_per_100g": 2.3,
+    "protein_per_serving": 0.3,
+    "serving_description": "doosje (15 g)",
+    "category": "Fruit",
+    "emoji": "🍇"
+  },
+  {
+    "name": "Knijpfruit (appel-aardbei)",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.4,
+    "serving_description": "1 knijpzakje (90 g)",
+    "category": "Fruit",
+    "emoji": "🧃"
+  },
+  {
+    "name": "Snoeptomaatjes",
+    "protein_per_100g": 0.9,
+    "protein_per_serving": 0.5,
+    "serving_description": "handje (50 g)",
+    "category": "Groente",
+    "emoji": "🍅"
+  },
+  {
+    "name": "Snackkomkommer",
+    "protein_per_100g": 0.7,
+    "protein_per_serving": 0.3,
+    "serving_description": "1 mini-komkommer (40 g)",
+    "category": "Groente",
+    "emoji": "🥒"
+  },
+  {
+    "name": "Worteltjes (snack)",
+    "protein_per_100g": 0.6,
+    "protein_per_serving": 0.3,
+    "serving_description": "handje (50 g)",
+    "category": "Groente",
+    "emoji": "🥕"
+  },
+  {
+    "name": "Witlof",
+    "protein_per_100g": 1.3,
+    "protein_per_serving": 1,
+    "serving_description": "opscheplepel (75 g)",
+    "category": "Groente",
+    "emoji": "🥬"
+  },
+  {
+    "name": "Spinazie (gekookt)",
+    "protein_per_100g": 2.5,
+    "protein_per_serving": 1.3,
+    "serving_description": "opscheplepel (50 g)",
+    "category": "Groente",
+    "emoji": "🥬"
+  },
+  {
+    "name": "Rode bieten (gekookt)",
+    "protein_per_100g": 1.6,
+    "protein_per_serving": 1,
+    "serving_description": "opscheplepel (60 g)",
+    "category": "Groente",
+    "emoji": "🟣"
+  },
+  {
+    "name": "Pompoen (geroosterd)",
+    "protein_per_100g": 1,
+    "protein_per_serving": 0.8,
+    "serving_description": "opscheplepel (75 g)",
+    "category": "Groente",
+    "emoji": "🎃"
+  },
+  {
+    "name": "Zoete aardappel",
+    "protein_per_100g": 1.6,
+    "protein_per_serving": 1.3,
+    "serving_description": "kleine portie (80 g)",
+    "category": "Groente",
+    "emoji": "🍠"
+  },
+  {
+    "name": "Avocado",
+    "protein_per_100g": 2,
+    "protein_per_serving": 1,
+    "serving_description": "kwart avocado (50 g)",
+    "category": "Groente",
+    "emoji": "🥑"
+  },
+  {
+    "name": "Appelcompote",
+    "protein_per_100g": 0.3,
+    "protein_per_serving": 0.3,
+    "serving_description": "schaaltje (100 g)",
+    "category": "Groente",
+    "emoji": "🍏"
+  },
+  {
+    "name": "Jam / marmelade",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.1,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "🍓"
+  },
+  {
+    "name": "Appelstroop",
+    "protein_per_100g": 1.2,
+    "protein_per_serving": 0.2,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "🍯"
+  },
+  {
+    "name": "Honing",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.1,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "🍯"
+  },
+  {
+    "name": "Vruchtenhagel",
+    "protein_per_100g": 0.1,
+    "protein_per_serving": 0,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "🌈"
+  },
+  {
+    "name": "Anijshagel",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "❄️"
+  },
+  {
+    "name": "Hagelslag puur",
+    "protein_per_100g": 5,
+    "protein_per_serving": 0.8,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "🍫"
+  },
+  {
+    "name": "Vlokken puur",
+    "protein_per_100g": 4.8,
+    "protein_per_serving": 0.7,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "🍫"
+  },
+  {
+    "name": "Speculoospasta",
+    "protein_per_100g": 3.1,
+    "protein_per_serving": 0.5,
+    "serving_description": "voor 1 boterham (15 g)",
+    "category": "Broodbeleg",
+    "emoji": "🍪"
+  },
+  {
+    "name": "Margarine / halvarine",
+    "protein_per_100g": 0.2,
+    "protein_per_serving": 0,
+    "serving_description": "mespunt voor 1 snee (5 g)",
+    "category": "Broodbeleg",
+    "emoji": "🧈"
+  },
+  {
+    "name": "Roomboter",
+    "protein_per_100g": 0.7,
+    "protein_per_serving": 0,
+    "serving_description": "mespunt voor 1 snee (5 g)",
+    "category": "Broodbeleg",
+    "emoji": "🧈"
+  },
+  {
+    "name": "Komkommersalade (broodbeleg)",
+    "protein_per_100g": 0.6,
+    "protein_per_serving": 0.1,
+    "serving_description": "eetlepel (20 g)",
+    "category": "Broodbeleg",
+    "emoji": "🥒"
+  },
+  {
+    "name": "Plantaardige smeerkaas (op kokosbasis)",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.1,
+    "serving_description": "voor 1 boterham (20 g)",
+    "category": "Broodbeleg",
+    "emoji": "🧀"
+  },
+  {
+    "name": "Violife plakjes (original)",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "1 plak (20 g)",
+    "category": "Broodbeleg",
+    "emoji": "🧀"
+  },
+  {
+    "name": "Violife creamy spread",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "portie (20 g)",
+    "category": "Broodbeleg",
+    "emoji": "🧀"
+  },
+  {
+    "name": "Tomatenketchup",
+    "protein_per_100g": 1.2,
+    "protein_per_serving": 0.2,
+    "serving_description": "eetlepel (15 g)",
+    "category": "Sauzen",
+    "emoji": "🍅"
+  },
+  {
+    "name": "Fritessaus",
+    "protein_per_100g": 0.6,
+    "protein_per_serving": 0.1,
+    "serving_description": "eetlepel (15 g)",
+    "category": "Sauzen",
+    "emoji": "🍟"
+  },
+  {
+    "name": "Mayonaise",
+    "protein_per_100g": 1.1,
+    "protein_per_serving": 0.2,
+    "serving_description": "eetlepel (15 g)",
+    "category": "Sauzen",
+    "emoji": "🥄"
+  },
+  {
+    "name": "Curry gewone saus",
+    "protein_per_100g": 0.8,
+    "protein_per_serving": 0.1,
+    "serving_description": "eetlepel (15 g)",
+    "category": "Sauzen",
+    "emoji": "🥫"
+  },
+  {
+    "name": "Tomatensaus (pasta, basis)",
+    "protein_per_100g": 1.4,
+    "protein_per_serving": 1.1,
+    "serving_description": "portie saus (80 g)",
+    "category": "Sauzen",
+    "emoji": "🍝"
+  },
+  {
+    "name": "Olijfolie / zonnebloemolie",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "eetlepel (10 g)",
+    "category": "Sauzen",
+    "emoji": "🫒"
+  },
+  {
+    "name": "Poedersuiker",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "eetlepel (10 g)",
+    "category": "Sauzen",
+    "emoji": "🤍"
+  },
+  {
+    "name": "Schenkstroop (pannenkoek)",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "eetlepel (15 g)",
+    "category": "Sauzen",
+    "emoji": "🥞"
+  },
+  {
+    "name": "Cassave kroepoek",
+    "protein_per_100g": 0.9,
+    "protein_per_serving": 0.2,
+    "serving_description": "schaaltje (20 g)",
+    "category": "Snacks",
+    "emoji": "🍘"
+  },
+  {
+    "name": "Zoute stokjes",
+    "protein_per_100g": 11,
+    "protein_per_serving": 1.1,
+    "serving_description": "klein handje (10 g)",
+    "category": "Snacks",
+    "emoji": "🥨"
+  },
+  {
+    "name": "Maiswafel",
+    "protein_per_100g": 7.8,
+    "protein_per_serving": 0.5,
+    "serving_description": "1 wafel (6 g)",
+    "category": "Snacks",
+    "emoji": "🌽"
+  },
+  {
+    "name": "Speculaasje",
+    "protein_per_100g": 5.8,
+    "protein_per_serving": 0.5,
+    "serving_description": "1 koekje (8 g)",
+    "category": "Snacks",
+    "emoji": "🍪"
+  },
+  {
+    "name": "Lange vinger",
+    "protein_per_100g": 8,
+    "protein_per_serving": 0.6,
+    "serving_description": "1 koekje (8 g)",
+    "category": "Snacks",
+    "emoji": "🥖"
+  },
+  {
+    "name": "Schuimpjes (meringue)",
+    "protein_per_100g": 2.5,
+    "protein_per_serving": 0.1,
+    "serving_description": "2 kleintjes (5 g)",
+    "category": "Snacks",
+    "emoji": "☁️"
+  },
+  {
+    "name": "Zuurstok / pepermunt",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "1 stuk (10 g)",
+    "category": "Snacks",
+    "emoji": "🍬"
+  },
+  {
+    "name": "Winegums (vegan, zonder gelatine)",
+    "protein_per_100g": 0.2,
+    "protein_per_serving": 0.1,
+    "serving_description": "handje (25 g)",
+    "category": "Snacks",
+    "emoji": "🍬"
+  },
+  {
+    "name": "Sorbetijs (vruchten)",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.2,
+    "serving_description": "1 bolletje (50 g)",
+    "category": "Snacks",
+    "emoji": "🍨"
+  },
+  {
+    "name": "Tortillachips naturel",
+    "protein_per_100g": 6.6,
+    "protein_per_serving": 1.7,
+    "serving_description": "klein schaaltje (25 g)",
+    "category": "Snacks",
+    "emoji": "🌮"
+  },
+  {
+    "name": "Aardappelpuree (met water/margarine)",
+    "protein_per_100g": 1.8,
+    "protein_per_serving": 1.8,
+    "serving_description": "portie (100 g)",
+    "category": "Maaltijden",
+    "emoji": "🥔"
+  },
+  {
+    "name": "Rösti rondjes",
+    "protein_per_100g": 2.4,
+    "protein_per_serving": 1.9,
+    "serving_description": "4 stuks (80 g)",
+    "category": "Maaltijden",
+    "emoji": "🥔"
+  },
+  {
+    "name": "Aardappelkroketjes",
+    "protein_per_100g": 2.8,
+    "protein_per_serving": 2.1,
+    "serving_description": "3 stuks (75 g)",
+    "category": "Maaltijden",
+    "emoji": "🥔"
+  },
+  {
+    "name": "Glasnudels / mihoen (glasnoedels)",
+    "protein_per_100g": 0.2,
+    "protein_per_serving": 0.2,
+    "serving_description": "portie gekookt (100 g)",
+    "category": "Maaltijden",
+    "emoji": "🍜"
+  },
+  {
+    "name": "Tomatensoep (helder)",
+    "protein_per_100g": 0.9,
+    "protein_per_serving": 1.8,
+    "serving_description": "kom (200 ml)",
+    "category": "Maaltijden",
+    "emoji": "🍅"
+  },
+  {
+    "name": "Couscous (gekookt)",
+    "protein_per_100g": 5.2,
+    "protein_per_serving": 2.6,
+    "serving_description": "kleine opscheplepel (50 g)",
+    "category": "Maaltijden",
+    "emoji": "🍲"
+  },
+  {
+    "name": "IJsthee",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "glas (200 ml)",
+    "category": "Dranken",
+    "emoji": "🧊"
+  },
+  {
+    "name": "Diksap (aangemaakt)",
+    "protein_per_100g": 0.1,
+    "protein_per_serving": 0.2,
+    "serving_description": "glas (200 ml)",
+    "category": "Dranken",
+    "emoji": "🧃"
+  },
+  {
+    "name": "Multivitaminesap",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.8,
+    "serving_description": "glas (200 ml)",
+    "category": "Dranken",
+    "emoji": "🧃"
+  },
+  {
+    "name": "Amandeldrink (ongezoet)",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.8,
+    "serving_description": "glas (200 ml)",
+    "category": "Zuivelvervangers",
+    "emoji": "🥛"
+  },
+  {
+    "name": "Alpro Kokosnootdrink",
+    "protein_per_100g": 0.1,
+    "protein_per_serving": 0.2,
+    "serving_description": "glas (200 ml)",
+    "category": "Zuivelvervangers",
+    "emoji": "🥥"
+  },
+  {
+    "name": "Kokosijs / sorbetbekertje",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.3,
+    "serving_description": "bekertje (60 g)",
+    "category": "Zuivelvervangers",
+    "emoji": "🍧"
+  },
+  {
+    "name": "Loprofin Gesneden witbrood",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.1,
+    "serving_description": "1 snee (30 g)",
+    "category": "PKU-producten",
+    "emoji": "🍞"
+  },
+  {
+    "name": "Loprofinvezelbrood",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.2,
+    "serving_description": "1 snee (35 g)",
+    "category": "PKU-producten",
+    "emoji": "🍞"
+  },
+  {
+    "name": "Loprofin Pasta (penne/fusilli, ongekookt)",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.4,
+    "serving_description": "portie (75 g ongekookt)",
+    "category": "PKU-producten",
+    "emoji": "🍝"
+  },
+  {
+    "name": "Loprofin Rijst (ongekookt)",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.3,
+    "serving_description": "portie (75 g ongekookt)",
+    "category": "PKU-producten",
+    "emoji": "🍚"
+  },
+  {
+    "name": "Loprofin Crackers",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0,
+    "serving_description": "2 crackers (10 g)",
+    "category": "PKU-producten",
+    "emoji": "🥨"
+  },
+  {
+    "name": "Loprofin Mix (bakmix)",
+    "protein_per_100g": 0.3,
+    "protein_per_serving": 0.2,
+    "serving_description": "portie (50 g)",
+    "category": "PKU-producten",
+    "emoji": "🌾"
+  },
+  {
+    "name": "Loprofin Ontbijtgranen (loops)",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.2,
+    "serving_description": "schaaltje (30 g)",
+    "category": "PKU-producten",
+    "emoji": "🥣"
+  },
+  {
+    "name": "Mevalia Pan Carré (witbrood)",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.2,
+    "serving_description": "1 snee (35 g)",
+    "category": "PKU-producten",
+    "emoji": "🍞"
+  },
+  {
+    "name": "Mevalia Ciabattine (afbakbroodje)",
+    "protein_per_100g": 0.6,
+    "protein_per_serving": 0.3,
+    "serving_description": "1 broodje (55 g)",
+    "category": "PKU-producten",
+    "emoji": "🥖"
+  },
+  {
+    "name": "Mevalia Pasta (spaghetti/penne)",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.4,
+    "serving_description": "portie (75 g ongekookt)",
+    "category": "PKU-producten",
+    "emoji": "🍝"
+  },
+  {
+    "name": "Mevalia Chocotino (chocoladereepje)",
+    "protein_per_100g": 0.7,
+    "protein_per_serving": 0.2,
+    "serving_description": "1 reepje (25 g)",
+    "category": "PKU-producten",
+    "emoji": "🍫"
+  },
+  {
+    "name": "Mevalia Frollini (koekjes)",
+    "protein_per_100g": 0.4,
+    "protein_per_serving": 0.1,
+    "serving_description": "2 koekjes (20 g)",
+    "category": "PKU-producten",
+    "emoji": "🍪"
+  },
+  {
+    "name": "Mevalia Pizza bodem",
+    "protein_per_100g": 0.5,
+    "protein_per_serving": 0.8,
+    "serving_description": "1 bodem (150 g)",
+    "category": "PKU-producten",
+    "emoji": "🍕"
+  },
+  {
+    "name": "ProZero (eiwitarme melkvervanger)",
+    "protein_per_100g": 0,
+    "protein_per_serving": 0,
+    "serving_description": "glas (200 ml)",
+    "category": "PKU-producten",
+    "emoji": "🥛"
+  },
+  {
+    "name": "SnoPro (eiwitarme drink)",
+    "protein_per_100g": 0.1,
+    "protein_per_serving": 0.2,
+    "serving_description": "glas (200 ml)",
+    "category": "PKU-producten",
+    "emoji": "🥛"
+  },
+  {
+    "name": "Cambrooke Kaasvervanger (shreds)",
+    "protein_per_100g": 0.2,
+    "protein_per_serving": 0.1,
+    "serving_description": "portie (30 g)",
+    "category": "PKU-producten",
+    "emoji": "🧀"
+  },
+  {
+    "name": "Eiwitarme eivervanger (poeder)",
+    "protein_per_100g": 0.3,
+    "protein_per_serving": 0,
+    "serving_description": "1 ei-equivalent (10 g)",
+    "category": "PKU-producten",
+    "emoji": "🥚"
+  },
+  {
+    "name": "Eiwitarme tortillawrap",
+    "protein_per_100g": 0.6,
+    "protein_per_serving": 0.2,
+    "serving_description": "1 wrap (40 g)",
+    "category": "PKU-producten",
+    "emoji": "🌯"
   }
 ]

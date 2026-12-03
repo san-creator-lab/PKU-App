@@ -198,6 +198,48 @@ export const BADGES: BadgeDef[] = [
     name: 'Spaarheld',
     description: 'Verdien in totaal 500 munten',
   },
+  {
+    type: 'potion_first',
+    emoji: '🧪',
+    name: 'Eerste superdrankje',
+    description: 'Neem je eerste superdrankje voor extra heldenkracht',
+  },
+  {
+    type: 'potion_master',
+    emoji: '⚗️',
+    name: 'Alchemist',
+    description: 'Neem in totaal 15 superdrankjes',
+  },
+  {
+    type: 'jumper_100',
+    emoji: '🚀',
+    name: 'Ruimtespringer',
+    description: 'Haal 100 punten in Astro Sprong',
+  },
+  {
+    type: 'jumper_300',
+    emoji: '🌌',
+    name: 'Baan om de aarde',
+    description: 'Haal 300 punten in Astro Sprong',
+  },
+  {
+    type: 'diary_day_4',
+    emoji: '📓',
+    name: 'Dagboek-kampioen',
+    description: 'Stempel alle 4 de missie-momenten op één dag af!',
+  },
+  {
+    type: 'lucky_crit',
+    emoji: '💥',
+    name: 'Dubbele Buit!',
+    description: 'Scoor een Gouden Kritische Treffer bij het bijhouden van je dagboek',
+  },
+  {
+    type: 'crystal_opener',
+    emoji: '🔮',
+    name: 'Kristalkraker',
+    description: 'Breek je eerste dagelijkse Energie-kristal open',
+  },
 ]
 
 export function badgeDef(type: string): BadgeDef {
@@ -320,6 +362,11 @@ export function dayTotal(entries: FoodEntry[], date: string): number {
   return entries
     .filter((e) => e.date === date)
     .reduce((sum, e) => sum + Number(e.protein_grams), 0)
+}
+
+/** Standard PKU dietitian approximation: 1 g natural protein ≈ 50 mg Phe. */
+export function gramsToPhe(grams: number): number {
+  return Math.round(grams * 50)
 }
 
 export function isHero(profile: Profile | null): boolean {

@@ -75,48 +75,70 @@ export function AvatarRoomScreen() {
       </div>
 
       {/* arcade + shop */}
-      <nav className="grid grid-cols-2 gap-3" aria-label="Arcade en winkel">
-        <Link
-          to="/game"
-          className="glass-card relative flex min-h-[104px] flex-col justify-between overflow-hidden border-electric-500/40 p-4"
-        >
-          <motion.span
-            className="absolute -right-3 -top-3 text-6xl opacity-20"
-            animate={{ rotate: [0, 10, 0] }}
-            transition={{ duration: 3, repeat: Infinity }}
-            aria-hidden="true"
+      <nav className="flex flex-col gap-3" aria-label="Arcade en winkel">
+        <div className="grid grid-cols-2 gap-3">
+          <Link
+            to="/game"
+            className="glass-card relative flex min-h-[108px] flex-col justify-between overflow-hidden border-electric-500/40 p-4"
           >
-            🕹️
-          </motion.span>
-          <span className="font-display text-xl font-bold text-electric-400">
-            Fuel Rush
-          </span>
-          <span className="text-xs text-slate-300">
-            {(hero.game_tokens ?? 0) > 0
-              ? `Je hebt ${hero.game_tokens} ⚡tokens — vlieg!`
-              : 'Log brandstof voor tokens'}
-          </span>
-          <span className="text-xs text-slate-500">
-            Record: {gear.stats.hiscore} punten
-          </span>
-        </Link>
+            <motion.span
+              className="absolute -right-3 -top-3 text-6xl opacity-20"
+              animate={{ rotate: [0, 10, 0] }}
+              transition={{ duration: 3, repeat: Infinity }}
+              aria-hidden="true"
+            >
+              🕹️
+            </motion.span>
+            <span className="font-display text-lg font-bold text-electric-400">
+              Fuel Rush
+            </span>
+            <span className="text-xs text-slate-300">
+              Vang bliksems &amp; ontwijk kometen
+            </span>
+            <span className="text-xs text-slate-500">
+              Record: {gear.stats.hiscore} pt
+            </span>
+          </Link>
+
+          <Link
+            to="/game/jump"
+            className="glass-card relative flex min-h-[108px] flex-col justify-between overflow-hidden border-purple-400/40 p-4"
+          >
+            <motion.span
+              className="absolute -right-2 -top-2 text-5xl opacity-25"
+              animate={{ y: [0, -6, 0] }}
+              transition={{ duration: 2.2, repeat: Infinity }}
+              aria-hidden="true"
+            >
+              🚀
+            </motion.span>
+            <span className="font-display text-lg font-bold text-purple-300">
+              Astro Sprong
+            </span>
+            <span className="text-xs text-slate-300">
+              Spring omhoog door de ruimte!
+            </span>
+            <span className="text-xs text-slate-500">
+              Record: {gear.stats.jumpHiscore} pt
+            </span>
+          </Link>
+        </div>
+
         <Link
           to="/shop"
-          className="glass-card relative flex min-h-[104px] flex-col justify-between overflow-hidden border-gold-500/40 p-4"
+          className="glass-card relative flex min-h-[76px] items-center justify-between overflow-hidden border-gold-500/40 p-4"
         >
-          <motion.span
-            className="absolute -right-3 -top-3 text-6xl opacity-20"
-            animate={{ y: [0, -4, 0] }}
-            transition={{ duration: 2.4, repeat: Infinity }}
-            aria-hidden="true"
-          >
-            🛍️
-          </motion.span>
-          <span className="font-display text-xl font-bold text-gold-400">Winkel</span>
-          <span className="text-xs text-slate-300">
-            Pakken, capes, helmen, vrienden…
+          <div>
+            <div className="font-display text-xl font-bold text-gold-400">
+              🛍️ Heldenwinkel
+            </div>
+            <div className="text-xs text-slate-300">
+              Nieuwe pakken, kronen, plasma-capes &amp; ruimte-vrienden!
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-gold-500/20 px-3 py-1 font-display text-sm font-bold text-gold-300">
+            🪙 {hero.coins ?? 0}
           </span>
-          <span className="text-xs text-slate-500">Saldo: 🪙 {hero.coins ?? 0}</span>
         </Link>
       </nav>
 

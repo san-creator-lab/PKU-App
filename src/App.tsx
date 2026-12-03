@@ -26,6 +26,9 @@ const SettingsScreen = lazy(() =>
 const GameScreen = lazy(() =>
   import('@/screens/GameScreen').then((m) => ({ default: m.GameScreen })),
 )
+const AstroJumpScreen = lazy(() =>
+  import('@/screens/AstroJumpScreen').then((m) => ({ default: m.AstroJumpScreen })),
+)
 const ShopScreen = lazy(() =>
   import('@/screens/ShopScreen').then((m) => ({ default: m.ShopScreen })),
 )
@@ -58,6 +61,7 @@ export default function App() {
         <Routes>
           <Route path="/scan" element={<ScannerScreen />} />
           <Route path="/game" element={<GameScreen />} />
+          <Route path="/game/jump" element={<AstroJumpScreen />} />
           <Route element={<AppShell />}>
             <Route index element={<HeroDashboard />} />
             <Route path="/add" element={<AddFoodScreen />} />

@@ -1,15 +1,17 @@
 // Generates src/lib/data/seedFoods.ts from the SQL seed migration so the
 // keyless LocalBackend serves exactly the same base library as Supabase.
 // The migration is the single source of truth. Run: npm run gen:foods
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const sql = readFileSync(
-  path.join(root, 'supabase/migrations/20260707100005_seed_foods.sql'),
-  'utf8',
-)
+const migDir = path.join(root, 'supabase/migrations')
+const sql = readdirSync(migDir)
+  .filter((f) => f.endsWith('_seed_foods.sql') || f.endsWith('_pku_foods.sql'))
+  .sort()
+  .map((f) => readFileSync(path.join(migDir, f), 'utf8'))
+  .join('\n')
 
 const rowRe =
   /\(\s*'((?:[^']|'')+)',\s*([\d.]+),\s*([\d.]+),\s*'((?:[^']|'')*)',\s*'((?:[^']|'')+)',\s*'([^']*)'\s*\)/g

@@ -30,7 +30,7 @@ export function RewardCelebration({
   }, [burst, onDone])
 
   return (
-    <AnimatePresence>
+    <AnimatePresence mode="wait">
       {burst && (
         <motion.div
           key={burst.id}

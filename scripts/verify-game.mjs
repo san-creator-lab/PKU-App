@@ -12,9 +12,11 @@ const ok = (name, pass, extra = '') => {
   console.log(`${pass ? '✅' : '❌'} ${name}${extra ? ` — ${extra}` : ''}`)
 }
 
-const executablePath = fs.existsSync('/opt/pw-browsers/chromium')
-  ? '/opt/pw-browsers/chromium'
-  : undefined
+const candidateBrowsers = [
+  '/opt/pw-browsers/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+]
+const executablePath = candidateBrowsers.find((p) => fs.existsSync(p))
 const browser = await chromium.launch(executablePath ? { executablePath } : {})
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 const page = await ctx.newPage()
@@ -37,16 +39,16 @@ async function dismissModals() {
       await page.waitForTimeout(400)
       continue
     }
-    const levelBtn = page.getByRole('button', { name: /verder|doorgaan|ga door/i })
-    if (await levelBtn.isVisible().catch(() => false)) {
-      await levelBtn.click({ force: true })
-      await page.waitForTimeout(400)
+    const levelUp = page.getByText(/level up!/i)
+    if (await levelUp.isVisible().catch(() => false)) {
+      await page.waitForTimeout(2300)
       continue
     }
     await page.waitForTimeout(350)
     const anyLeft =
       (await rewardBtn.isVisible().catch(() => false)) ||
-      (await badgeBtn.isVisible().catch(() => false))
+      (await badgeBtn.isVisible().catch(() => false)) ||
+      (await levelUp.isVisible().catch(() => false))
     if (!anyLeft) break
   }
 }
@@ -61,7 +63,10 @@ await page.locator('#su-pass').fill('gamegeheim1')
 await page.getByRole('button', { name: /account maken/i }).click()
 await page.waitForSelector('text=/teamcode/i', { timeout: 15000 })
 await page.getByRole('button', { name: /naar jullie basis/i }).click()
-await page.waitForSelector('text=/dagmissies/i', { timeout: 15000 })
+const missionsToggle = page.getByRole('button', { name: /missies & dagboek/i })
+await missionsToggle.waitFor({ timeout: 15000 })
+await missionsToggle.click()
+await page.waitForSelector('text=/dagmissies/i', { timeout: 10000 })
 ok('missions panel on dashboard', true)
 ok('wallet star badge visible', await page.locator('header').getByText(/\d+/).first().isVisible())
 
@@ -92,6 +97,8 @@ const missionIds = await page.evaluate(async () => {
   }
   return missions.map((m) => m.id)
 })
+const visibleDialogs = await page.locator('[role="dialog"]').count()
+ok('single modal queue (max 1 dialog open)', visibleDialogs <= 1, `dialogs=${visibleDialogs}`)
 await dismissModals()
 ok('missions satisfied via store', missionIds.length === 3, missionIds.join(', '))
 
@@ -108,7 +115,14 @@ for (let i = 0; i < 3; i++) {
 }
 await dismissModals()
 const claimedAll = await page.getByText(/3\/3 klaar/i).isVisible()
-ok('all three missions completed & claimed', claimedAll)
+const debugMissions = claimedAll
+  ? ''
+  : await page.evaluate(() => {
+      const s = window.__appStore.getState()
+      const hero = s.familyProfiles.find((p) => p.role === 'hero') ?? s.myProfile
+      return JSON.stringify({ entries: s.entries.length, gear: hero?.gear })
+    })
+ok('all three missions completed & claimed', claimedAll, debugMissions)
 
 // --- chest -------------------------------------------------------------------
 const chestBtn = page.getByRole('button', { name: /open je bonuskist/i })
@@ -172,6 +186,16 @@ const tokensCount = await page.evaluate(() => {
   return hero?.game_tokens ?? -1
 })
 ok('token economy sane (0..5)', tokensCount >= 0 && tokensCount <= 5, `${tokensCount} beurten`)
+
+// --- HQ parent sign-off & groene dagen check (M0.1) --------------------------
+await page.goto(`${base}/#/hq`, { waitUntil: 'networkidle' })
+const signOffBtn = page.getByRole('button', { name: /dag aftekenen/i })
+await signOffBtn.waitFor({ timeout: 10000 })
+await signOffBtn.click()
+await page.waitForTimeout(300)
+const signedOff = await page.getByRole('button', { name: /dag afgetekend/i }).isVisible()
+ok('parent day sign-off works in HQ', signedOff)
+ok('HQ shows groene dagen stat', await page.getByText(/groene dagen/i).isVisible())
 
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 await browser.close()

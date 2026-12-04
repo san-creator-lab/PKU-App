@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { artUrl } from '@/assets/manifest'
 import { Art } from '@/components/Art'
 import { ComicBolt, ComicStar } from '@/components/ComicIcons'
@@ -9,7 +9,7 @@ import type {
   StripLevelCompleteResult,
 } from '@/game/bridge'
 import season1Raw from '@/game/content/season-1.json'
-import type { SeasonDef } from '@/game/content/types'
+import type { ChapterDef, LevelDef, SeasonDef } from '@/game/content/types'
 import { powerCardsForLoadout, powerLoadoutForDay } from '@/game/loadout'
 import { mountStripGame } from '@/game/PhaserStripGame'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
@@ -25,12 +25,31 @@ import { buzz, HAPTIC } from '@/lib/haptics'
 import { speak, stopSpeaking } from '@/lib/voice'
 
 const season1 = season1Raw as SeasonDef
-const chapter1 = season1.chapters[0]
-const level1 = chapter1.levels[0]
+
+function resolveLevel(levelId?: string): { chapter: ChapterDef; level: LevelDef; nextLevel: LevelDef | null } {
+  for (const ch of season1.chapters) {
+    const idx = ch.levels.findIndex((l) => l.id === levelId)
+    if (idx !== -1) {
+      return {
+        chapter: ch,
+        level: ch.levels[idx],
+        nextLevel: ch.levels[idx + 1] ?? null,
+      }
+    }
+  }
+  const fallbackCh = season1.chapters[0]
+  return {
+    chapter: fallbackCh,
+    level: fallbackCh.levels[0],
+    nextLevel: fallbackCh.levels[1] ?? null,
+  }
+}
 
 type Phase = 'briefing' | 'playing' | 'paused' | 'victory'
 
 export function StripGameScreen() {
+  const { levelId } = useParams<{ levelId?: string }>()
+  const { chapter, level, nextLevel } = useMemo(() => resolveLevel(levelId), [levelId])
   const navigate = useNavigate()
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
@@ -50,7 +69,7 @@ export function StripGameScreen() {
   )
   const powerCards = useMemo(() => powerCardsForLoadout(loadout), [loadout])
 
-  const existingProgress = storyProgress.find((p) => p.level_id === level1.id)
+  const existingProgress = storyProgress.find((p) => p.level_id === level.id)
   const playLimitSeconds = gear.dailyPlayLimitMinutes * 60
   const remainingMinutes = Math.max(
     0,
@@ -61,7 +80,7 @@ export function StripGameScreen() {
   const [phase, setPhase] = useState<Phase>('briefing')
   const [hud, setHud] = useState<StripHudSnapshot>({
     panelIndex: 0,
-    totalPanels: level1.panels.length,
+    totalPanels: level.panels.length,
     hearts: loadout.maxHearts,
     maxHearts: loadout.maxHearts,
     shieldActive: loadout.shield,
@@ -102,12 +121,15 @@ export function StripGameScreen() {
     startLevelMusic()
 
     handleRef.current = mountStripGame(containerRef.current, {
-      level: level1,
+      level,
       loadout,
+      panelBg: chapter.panelBg,
       equippedAura: gear.equipped.aura,
       reducedMotion,
       flitsSpriteUrl: artUrl('flits-hero'),
       botSpriteUrl: artUrl('vonk-kruiper'),
+      cloudSpriteUrl: artUrl('knetter-wolk'),
+      bossSpriteUrl: artUrl('boss-mega-vonk'),
       onHudChange: (nextHud) => setHud(nextHud),
       onPanelCheckpoint: () => buzz(HAPTIC.tap),
       onLevelComplete: (done) => {
@@ -139,13 +161,15 @@ export function StripGameScreen() {
 
         // Read the unlocked comic story card aloud with music ducked
         duckMusic(true)
-        const storySpeech = level1.storyCard.lines.map((l) => l.text).join(' ')
+        const storySpeech = level.storyCard.lines.map((l) => l.text).join(' ')
         speak(storySpeech)
         setTimeout(() => duckMusic(false), 6000)
       },
     })
   }, [
     phase,
+    level,
+    chapter.panelBg,
     loadout,
     gear.equipped.aura,
     saveStoryProgress,
@@ -180,7 +204,7 @@ export function StripGameScreen() {
 
   function handleReadStoryAgain() {
     unlockAudio()
-    const storySpeech = level1.storyCard.lines.map((l) => l.text).join(' ')
+    const storySpeech = level.storyCard.lines.map((l) => l.text).join(' ')
     speak(storySpeech)
   }
 
@@ -189,18 +213,18 @@ export function StripGameScreen() {
       {/* Top bar */}
       <header className="mb-3 flex items-center justify-between gap-2">
         <Link
-          to="/"
+          to="/strip"
           className="flex h-12 w-12 items-center justify-center rounded-[8px] border-[3px] border-ink bg-white font-display text-xl font-black text-ink shadow-comic-sm"
-          aria-label="Terug naar basis"
+          aria-label="Terug naar stadskaart"
         >
           ←
         </Link>
         <div className="min-w-0 flex-1 text-center">
           <div className="font-display text-[11px] font-black uppercase tracking-wider text-comic-red">
-            {chapter1.title}
+            {chapter.title}
           </div>
           <h1 className="comic-heading truncate text-xl text-ink">
-            Level 1: {level1.title}
+            Level {level.number}: {level.title}
           </h1>
         </div>
         {phase === 'playing' || phase === 'paused' ? (
@@ -229,10 +253,10 @@ export function StripGameScreen() {
                 Seizoen 1 · Bliksemstad
               </div>
               <p className="mt-1.5 font-display text-sm font-black leading-snug text-ink">
-                {level1.subtitle}
+                {level.subtitle}
               </p>
               <p className="mt-1 text-xs font-bold text-stone-600">
-                5 stripvakjes · 3 Bliksemmunten · 1 verhaalvakje
+                {level.panels.length} stripvakjes · 3 Bliksemmunten · 1 verhaalvakje
               </p>
               {existingProgress?.completed_at && (
                 <div className="mt-1.5 inline-flex items-center gap-1 rounded border-2 border-ink bg-comic-green px-2 py-0.5 font-display text-[11px] font-black text-ink">
@@ -311,7 +335,7 @@ export function StripGameScreen() {
               className="btn-hero mt-auto min-h-[56px] w-full text-xl"
             >
               <ComicBolt className="h-6 w-6 shrink-0" />
-              <span>START LEVEL 1!</span>
+              <span>START LEVEL {level.number}!</span>
             </button>
           )}
         </div>
@@ -353,6 +377,24 @@ export function StripGameScreen() {
               </span>
             </div>
           </div>
+
+          {hud.bossName && hud.bossHp !== undefined && hud.bossMaxHp !== undefined && (
+            <div className="flex items-center justify-between gap-2 rounded-[8px] border-[3px] border-ink bg-comic-red px-3 py-1.5 text-white shadow-comic-sm">
+              <span className="font-display text-xs font-black uppercase">
+                EINDBAAS: {hud.bossName}
+              </span>
+              <div className="flex items-center gap-1">
+                {Array.from({ length: hud.bossMaxHp }).map((_, i) => (
+                  <span
+                    key={i}
+                    className={`h-3 w-5 rounded-[2px] border border-ink ${
+                      i < (hud.bossHp ?? 0) ? 'bg-comic-yellow' : 'bg-ink/40'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Phaser 3 Canvas Container */}
           <div className="relative overflow-hidden rounded-[10px] border-[4px] border-ink bg-white shadow-comic">
@@ -412,7 +454,7 @@ export function StripGameScreen() {
         <div className="flex flex-1 flex-col gap-3">
           <section className="comic-panel bg-comic-yellow p-4 text-center">
             <div className="inline-block rounded border-2 border-ink bg-ink px-3 py-0.5 font-display text-xs font-black uppercase text-comic-yellow">
-              HOOFDSTUK 1 · LEVEL 1 GEHAALD!
+              HOOFDSTUK {chapter.number} · LEVEL {level.number} GEHAALD!
             </div>
             <h2 className="comic-heading mt-2 text-3xl text-ink">
               WIJKLAMP AAN!
@@ -449,7 +491,7 @@ export function StripGameScreen() {
           <section className="comic-panel bg-white p-4" aria-label="Ontgrendeld verhaalvakje">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="comic-heading text-lg text-comic-red">
-                {level1.storyCard.title}
+                {level.storyCard.title}
               </h3>
               <button
                 type="button"
@@ -463,7 +505,7 @@ export function StripGameScreen() {
             <div className="flex items-start gap-3">
               <Art name="flits-hero" className="h-24 w-16 shrink-0" />
               <div className="flex flex-1 flex-col gap-1.5">
-                {level1.storyCard.lines.map((line, i) => (
+                {level.storyCard.lines.map((line, i) => (
                   <p
                     key={i}
                     className={`rounded-[6px] border-2 border-ink px-2.5 py-1.5 font-display text-xs font-black leading-snug ${
@@ -489,13 +531,28 @@ export function StripGameScreen() {
             >
               Nog eens
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/')}
-              className="btn-hero flex-[2]"
-            >
-              Naar je dagboek
-            </button>
+            {nextLevel ? (
+              <button
+                type="button"
+                onClick={() => {
+                  stopSpeaking()
+                  setResult(null)
+                  setPhase('briefing')
+                  navigate(`/strip/${nextLevel.id}`)
+                }}
+                className="btn-hero flex-[2]"
+              >
+                Volgende level →
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => navigate('/strip')}
+                className="btn-hero flex-[2]"
+              >
+                Naar Bliksemstad
+              </button>
+            )}
           </div>
         </div>
       )}

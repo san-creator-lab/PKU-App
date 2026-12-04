@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodEntry, MealType, StoryProgress } from '@/lib/backend/types'
+import season1Raw from '../content/season-1.json'
+import type { SeasonDef } from '../content/types'
 import { isLevelUnlocked, powerLoadoutForDay } from '../loadout'
 
 function entry(date: string, meal: MealType, grams: number): FoodEntry {
@@ -97,5 +99,19 @@ describe('powerLoadoutForDay & level unlock (M1)', () => {
         distinctLoggedDays: 2,
       }),
     ).toBe(true)
+  })
+
+  it('defines 6 districts in Season 1 and 5 complete levels (including Mega-Vonk boss) in Chapter 1', () => {
+    const season = season1Raw as SeasonDef
+    expect(season.chapters).toHaveLength(6)
+    const ch1 = season.chapters[0]
+    expect(ch1.levels).toHaveLength(5)
+    const bossLevel = ch1.levels[4]
+    expect(bossLevel.isBossLevel).toBe(true)
+    expect(bossLevel.panels[4].boss?.name).toBe('Mega-Vonk')
+    for (const lvl of ch1.levels) {
+      expect(lvl.panels).toHaveLength(5)
+      expect(lvl.storyCard.lines.length).toBeGreaterThanOrEqual(3)
+    }
   })
 })

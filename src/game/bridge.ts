@@ -10,6 +10,9 @@ export interface StripHudSnapshot {
   superCharges: number
   sparks: number
   boltsFound: number[]
+  bossName?: string
+  bossHp?: number
+  bossMaxHp?: number
 }
 
 export interface StripLevelCompleteResult {
@@ -26,10 +29,13 @@ export interface StripLevelCompleteResult {
 export interface StripGameInitConfig {
   level: LevelDef
   loadout: HeroPowerLoadout
+  panelBg?: string
   equippedAura?: string
   reducedMotion: boolean
   flitsSpriteUrl: string
   botSpriteUrl: string
+  cloudSpriteUrl: string
+  bossSpriteUrl: string
   onHudChange: (hud: StripHudSnapshot) => void
   onPanelCheckpoint: (panelIndex: number) => void
   onLevelComplete: (result: StripLevelCompleteResult) => void

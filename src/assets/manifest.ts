@@ -17,6 +17,18 @@ export const ART_MANIFEST = {
     width: 192,
     height: 192,
   },
+  'knetter-wolk': {
+    path: 'assets/game/ch1/knetter-wolk.webp',
+    alt: 'Knetter-Wolk stormwolk',
+    width: 224,
+    height: 192,
+  },
+  'boss-mega-vonk': {
+    path: 'assets/game/ch1/boss-mega-vonk.webp',
+    alt: 'Eindbaas Mega-Vonk',
+    width: 256,
+    height: 256,
+  },
 } as const
 
 export type ArtName = keyof typeof ART_MANIFEST

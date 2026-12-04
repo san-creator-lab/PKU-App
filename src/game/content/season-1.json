@@ -9,6 +9,7 @@
       "title": "Hoofdstuk 1: Het Stroomhuis",
       "districtName": "Het Stroomhuis",
       "accentColor": "#FFD60A",
+      "panelBg": "#FFF8DC",
       "levels": [
         {
           "id": "ch1-l1",
@@ -24,9 +25,7 @@
               "index": 0,
               "title": "Dak van het Stroomhuis",
               "width": 540,
-              "platforms": [
-                { "xRatio": 0.55, "elevation": 78, "width": 120 }
-              ],
+              "platforms": [{ "xRatio": 0.55, "elevation": 78, "width": 120 }],
               "enemies": [],
               "sparks": [
                 { "xRatio": 0.25, "elevation": 36 },
@@ -96,9 +95,7 @@
               "index": 4,
               "title": "De Wijklamp!",
               "width": 560,
-              "platforms": [
-                { "xRatio": 0.38, "elevation": 94, "width": 125 }
-              ],
+              "platforms": [{ "xRatio": 0.38, "elevation": 94, "width": 125 }],
               "enemies": [
                 { "id": "bot-5", "kind": "vonk_kruiper", "xRatio": 0.52, "patrolWidth": 90, "speed": 75 }
               ],
@@ -113,26 +110,462 @@
           "storyCard": {
             "title": "De Eerste Wijklamp Brandt!",
             "lines": [
-              {
-                "speaker": "flits",
-                "text": "Ka-boem! Het Stroomhuis heeft weer licht!"
-              },
-              {
-                "speaker": "verteller",
-                "text": "De eerste wijklamp straalt over de straat."
-              },
-              {
-                "speaker": "dr_duister",
-                "text": "Hmpf! Die ene lamp redt Bliksemstad niet!"
-              },
-              {
-                "speaker": "flits",
-                "text": "Wacht maar af, Dr. Duister! Wij komen eraan!"
+              { "speaker": "flits", "text": "Ka-boem! Het Stroomhuis heeft weer licht!" },
+              { "speaker": "verteller", "text": "De eerste wijklamp straalt over de straat." },
+              { "speaker": "dr_duister", "text": "Hmpf! Die ene lamp redt Bliksemstad niet!" },
+              { "speaker": "flits", "text": "Wacht maar af, Dr. Duister! Wij komen eraan!" }
+            ]
+          }
+        },
+        {
+          "id": "ch1-l2",
+          "chapterId": "stroomhuis",
+          "seasonId": "s1",
+          "number": 2,
+          "title": "Kabels in de Wind",
+          "subtitle": "Zweef over de hoge daken van het Stroomhuis!",
+          "unlockDayIndex": 1,
+          "requiresLevelId": "ch1-l1",
+          "panels": [
+            {
+              "index": 0,
+              "title": "Hoog dak",
+              "width": 560,
+              "platforms": [
+                { "xRatio": 0.35, "elevation": 84, "width": 120 },
+                { "xRatio": 0.72, "elevation": 132, "width": 120 }
+              ],
+              "enemies": [],
+              "sparks": [
+                { "xRatio": 0.35, "elevation": 124 },
+                { "xRatio": 0.54, "elevation": 152 },
+                { "xRatio": 0.72, "elevation": 172 }
+              ]
+            },
+            {
+              "index": 1,
+              "title": "Windkabels",
+              "width": 600,
+              "platforms": [
+                { "xRatio": 0.45, "elevation": 92, "width": 130 }
+              ],
+              "springPads": [{ "xRatio": 0.22 }],
+              "enemies": [
+                { "id": "l2-b1", "kind": "vonk_kruiper", "xRatio": 0.65, "patrolWidth": 115, "speed": 82 }
+              ],
+              "sparks": [
+                { "xRatio": 0.28, "elevation": 150 },
+                { "xRatio": 0.45, "elevation": 134 },
+                { "xRatio": 0.78, "elevation": 42 }
+              ],
+              "bolt": { "index": 1, "xRatio": 0.45, "elevation": 182 }
+            },
+            {
+              "index": 2,
+              "title": "Dubbele Sprong",
+              "width": 620,
+              "platforms": [
+                { "xRatio": 0.32, "elevation": 88, "width": 115 },
+                { "xRatio": 0.68, "elevation": 144, "width": 125 }
+              ],
+              "enemies": [
+                { "id": "l2-b2", "kind": "vonk_kruiper", "xRatio": 0.50, "patrolWidth": 110, "speed": 88 }
+              ],
+              "sparks": [
+                { "xRatio": 0.32, "elevation": 128 },
+                { "xRatio": 0.68, "elevation": 184 },
+                { "xRatio": 0.85, "elevation": 42 }
+              ],
+              "bolt": { "index": 2, "xRatio": 0.68, "elevation": 196 }
+            },
+            {
+              "index": 3,
+              "title": "Zonnepaneel-rij",
+              "width": 600,
+              "platforms": [
+                { "xRatio": 0.26, "elevation": 78, "width": 110 },
+                { "xRatio": 0.62, "elevation": 118, "width": 120 }
+              ],
+              "springPads": [{ "xRatio": 0.82 }],
+              "enemies": [
+                { "id": "l2-b3", "kind": "vonk_kruiper", "xRatio": 0.44, "patrolWidth": 100, "speed": 90 }
+              ],
+              "sparks": [
+                { "xRatio": 0.26, "elevation": 118 },
+                { "xRatio": 0.62, "elevation": 158 },
+                { "xRatio": 0.86, "elevation": 168 }
+              ]
+            },
+            {
+              "index": 4,
+              "title": "Stroomkast",
+              "width": 560,
+              "platforms": [{ "xRatio": 0.42, "elevation": 106, "width": 120 }],
+              "enemies": [
+                { "id": "l2-b4", "kind": "vonk_kruiper", "xRatio": 0.56, "patrolWidth": 95, "speed": 86 }
+              ],
+              "sparks": [
+                { "xRatio": 0.24, "elevation": 42 },
+                { "xRatio": 0.42, "elevation": 148 }
+              ],
+              "bolt": { "index": 3, "xRatio": 0.42, "elevation": 160 }
+            }
+          ],
+          "storyCard": {
+            "title": "De Kabels Knetteren Weer!",
+            "lines": [
+              { "speaker": "verteller", "text": "Alle stroomkabels boven het dak trillen." },
+              { "speaker": "flits", "text": "Zie je wel? Mijn cape vangt elke windvlaag!" },
+              { "speaker": "dr_duister", "text": "Stuur de Knetter-Wolken naar het Stroomhuis!" }
+            ]
+          }
+        },
+        {
+          "id": "ch1-l3",
+          "chapterId": "stroomhuis",
+          "seasonId": "s1",
+          "number": 3,
+          "title": "Storm boven de Dijk",
+          "subtitle": "Pas op voor de zwevende Knetter-Wolken!",
+          "unlockDayIndex": 2,
+          "requiresLevelId": "ch1-l2",
+          "panels": [
+            {
+              "index": 0,
+              "title": "Donkere Lucht",
+              "width": 560,
+              "platforms": [{ "xRatio": 0.50, "elevation": 84, "width": 125 }],
+              "enemies": [
+                { "id": "l3-w1", "kind": "knetter_wolk", "xRatio": 0.72, "elevation": 120, "patrolWidth": 90, "speed": 65 }
+              ],
+              "sparks": [
+                { "xRatio": 0.24, "elevation": 40 },
+                { "xRatio": 0.50, "elevation": 126 },
+                { "xRatio": 0.78, "elevation": 42 }
+              ]
+            },
+            {
+              "index": 1,
+              "title": "Wolken-slalom",
+              "width": 620,
+              "platforms": [
+                { "xRatio": 0.34, "elevation": 82, "width": 120 },
+                { "xRatio": 0.72, "elevation": 134, "width": 115 }
+              ],
+              "enemies": [
+                { "id": "l3-w2", "kind": "knetter_wolk", "xRatio": 0.52, "elevation": 146, "patrolWidth": 100, "speed": 72 },
+                { "id": "l3-b1", "kind": "vonk_kruiper", "xRatio": 0.66, "patrolWidth": 100, "speed": 84 }
+              ],
+              "sparks": [
+                { "xRatio": 0.34, "elevation": 122 },
+                { "xRatio": 0.72, "elevation": 176 }
+              ],
+              "bolt": { "index": 1, "xRatio": 0.72, "elevation": 186 }
+            },
+            {
+              "index": 2,
+              "title": "Spring-Spoel!",
+              "width": 600,
+              "platforms": [{ "xRatio": 0.56, "elevation": 142, "width": 130 }],
+              "springPads": [{ "xRatio": 0.28 }],
+              "enemies": [
+                { "id": "l3-w3", "kind": "knetter_wolk", "xRatio": 0.76, "elevation": 115, "patrolWidth": 95, "speed": 75 }
+              ],
+              "sparks": [
+                { "xRatio": 0.42, "elevation": 182 },
+                { "xRatio": 0.56, "elevation": 182 }
+              ],
+              "bolt": { "index": 2, "xRatio": 0.56, "elevation": 192 }
+            },
+            {
+              "index": 3,
+              "title": "Donderdijk",
+              "width": 620,
+              "platforms": [
+                { "xRatio": 0.30, "elevation": 86, "width": 110 },
+                { "xRatio": 0.66, "elevation": 112, "width": 120 }
+              ],
+              "enemies": [
+                { "id": "l3-b2", "kind": "vonk_kruiper", "xRatio": 0.46, "patrolWidth": 110, "speed": 88 },
+                { "id": "l3-w4", "kind": "knetter_wolk", "xRatio": 0.78, "elevation": 140, "patrolWidth": 90, "speed": 78 }
+              ],
+              "sparks": [
+                { "xRatio": 0.30, "elevation": 128 },
+                { "xRatio": 0.66, "elevation": 152 }
+              ]
+            },
+            {
+              "index": 4,
+              "title": "Heldere Lucht",
+              "width": 560,
+              "platforms": [{ "xRatio": 0.40, "elevation": 96, "width": 125 }],
+              "enemies": [
+                { "id": "l3-w5", "kind": "knetter_wolk", "xRatio": 0.55, "elevation": 132, "patrolWidth": 90, "speed": 72 }
+              ],
+              "sparks": [
+                { "xRatio": 0.24, "elevation": 42 },
+                { "xRatio": 0.40, "elevation": 138 }
+              ],
+              "bolt": { "index": 3, "xRatio": 0.40, "elevation": 152 }
+            }
+          ],
+          "storyCard": {
+            "title": "De Storm Trekt Weg!",
+            "lines": [
+              { "speaker": "flits", "text": "Zelfs stormwolken houden mij niet tegen!" },
+              { "speaker": "verteller", "text": "De Knetter-Wolken drijven langzaam weg." },
+              { "speaker": "flits", "text": "Op naar de Batterij-Brug!" }
+            ]
+          }
+        },
+        {
+          "id": "ch1-l4",
+          "chapterId": "stroomhuis",
+          "seasonId": "s1",
+          "number": 4,
+          "title": "De Batterij-Brug",
+          "subtitle": "Gebruik de Spring-Spoelen over de grote kloof!",
+          "unlockDayIndex": 3,
+          "requiresLevelId": "ch1-l3",
+          "panels": [
+            {
+              "index": 0,
+              "title": "Brug-ingang",
+              "width": 580,
+              "platforms": [{ "xRatio": 0.56, "elevation": 112, "width": 120 }],
+              "springPads": [{ "xRatio": 0.28 }],
+              "enemies": [
+                { "id": "l4-b1", "kind": "vonk_kruiper", "xRatio": 0.72, "patrolWidth": 100, "speed": 90 }
+              ],
+              "sparks": [
+                { "xRatio": 0.42, "elevation": 158 },
+                { "xRatio": 0.56, "elevation": 154 }
+              ]
+            },
+            {
+              "index": 1,
+              "title": "Hoge Kabels",
+              "width": 620,
+              "platforms": [
+                { "xRatio": 0.32, "elevation": 94, "width": 115 },
+                { "xRatio": 0.70, "elevation": 150, "width": 120 }
+              ],
+              "springPads": [{ "xRatio": 0.48 }],
+              "enemies": [
+                { "id": "l4-w1", "kind": "knetter_wolk", "xRatio": 0.60, "elevation": 120, "patrolWidth": 95, "speed": 80 }
+              ],
+              "sparks": [
+                { "xRatio": 0.32, "elevation": 134 },
+                { "xRatio": 0.70, "elevation": 190 }
+              ],
+              "bolt": { "index": 1, "xRatio": 0.70, "elevation": 200 }
+            },
+            {
+              "index": 2,
+              "title": "Bot-patrouille",
+              "width": 640,
+              "platforms": [
+                { "xRatio": 0.42, "elevation": 88, "width": 130 },
+                { "xRatio": 0.78, "elevation": 124, "width": 115 }
+              ],
+              "enemies": [
+                { "id": "l4-b2", "kind": "vonk_kruiper", "xRatio": 0.36, "patrolWidth": 110, "speed": 92 },
+                { "id": "l4-b3", "kind": "vonk_kruiper", "xRatio": 0.68, "patrolWidth": 105, "speed": 95 }
+              ],
+              "sparks": [
+                { "xRatio": 0.42, "elevation": 128 },
+                { "xRatio": 0.78, "elevation": 164 }
+              ],
+              "bolt": { "index": 2, "xRatio": 0.78, "elevation": 176 }
+            },
+            {
+              "index": 3,
+              "title": "Turbo-boog",
+              "width": 600,
+              "platforms": [{ "xRatio": 0.52, "elevation": 138, "width": 130 }],
+              "springPads": [{ "xRatio": 0.24 }, { "xRatio": 0.80 }],
+              "enemies": [
+                { "id": "l4-w2", "kind": "knetter_wolk", "xRatio": 0.64, "elevation": 104, "patrolWidth": 95, "speed": 82 }
+              ],
+              "sparks": [
+                { "xRatio": 0.38, "elevation": 176 },
+                { "xRatio": 0.52, "elevation": 178 }
+              ]
+            },
+            {
+              "index": 4,
+              "title": "De Poort van Mega-Vonk",
+              "width": 560,
+              "platforms": [{ "xRatio": 0.38, "elevation": 104, "width": 120 }],
+              "enemies": [
+                { "id": "l4-b4", "kind": "vonk_kruiper", "xRatio": 0.54, "patrolWidth": 95, "speed": 88 }
+              ],
+              "sparks": [
+                { "xRatio": 0.22, "elevation": 42 },
+                { "xRatio": 0.38, "elevation": 146 }
+              ],
+              "bolt": { "index": 3, "xRatio": 0.38, "elevation": 158 }
+            }
+          ],
+          "storyCard": {
+            "title": "Wie Bewaakt het Stroomhuis?",
+            "lines": [
+              { "speaker": "verteller", "text": "Voor de hoofdschakelaar staat een reuzenbot!" },
+              { "speaker": "dr_duister", "text": "Maak kennis met mijn Mega-Vonk! Haha!" },
+              { "speaker": "flits", "text": "Zie je die rode knop op zijn kop? Makkelijk!" }
+            ]
+          }
+        },
+        {
+          "id": "ch1-l5",
+          "chapterId": "stroomhuis",
+          "seasonId": "s1",
+          "number": 5,
+          "title": "Eindbaas: Mega-Vonk",
+          "subtitle": "Spring 3× op de rode knop van Mega-Vonk!",
+          "unlockDayIndex": 4,
+          "requiresLevelId": "ch1-l4",
+          "isBossLevel": true,
+          "panels": [
+            {
+              "index": 0,
+              "title": "Oploop naar het Dak",
+              "width": 540,
+              "platforms": [{ "xRatio": 0.52, "elevation": 82, "width": 120 }],
+              "enemies": [],
+              "sparks": [
+                { "xRatio": 0.28, "elevation": 40 },
+                { "xRatio": 0.52, "elevation": 124 },
+                { "xRatio": 0.76, "elevation": 40 }
+              ]
+            },
+            {
+              "index": 1,
+              "title": "Buitenwacht",
+              "width": 580,
+              "platforms": [{ "xRatio": 0.48, "elevation": 94, "width": 125 }],
+              "enemies": [
+                { "id": "l5-b1", "kind": "vonk_kruiper", "xRatio": 0.62, "patrolWidth": 100, "speed": 90 }
+              ],
+              "sparks": [
+                { "xRatio": 0.48, "elevation": 136 },
+                { "xRatio": 0.78, "elevation": 42 }
+              ],
+              "bolt": { "index": 1, "xRatio": 0.48, "elevation": 150 }
+            },
+            {
+              "index": 2,
+              "title": "Wolkenwacht",
+              "width": 600,
+              "platforms": [{ "xRatio": 0.54, "elevation": 128, "width": 130 }],
+              "springPads": [{ "xRatio": 0.26 }],
+              "enemies": [
+                { "id": "l5-w1", "kind": "knetter_wolk", "xRatio": 0.72, "elevation": 110, "patrolWidth": 90, "speed": 80 }
+              ],
+              "sparks": [
+                { "xRatio": 0.54, "elevation": 168 }
+              ],
+              "bolt": { "index": 2, "xRatio": 0.54, "elevation": 182 }
+            },
+            {
+              "index": 3,
+              "title": "Laatste Sprong",
+              "width": 560,
+              "platforms": [{ "xRatio": 0.44, "elevation": 88, "width": 120 }],
+              "springPads": [{ "xRatio": 0.76 }],
+              "enemies": [
+                { "id": "l5-b2", "kind": "vonk_kruiper", "xRatio": 0.44, "patrolWidth": 95, "speed": 90 }
+              ],
+              "sparks": [
+                { "xRatio": 0.44, "elevation": 128 },
+                { "xRatio": 0.80, "elevation": 158 }
+              ],
+              "bolt": { "index": 3, "xRatio": 0.44, "elevation": 144 }
+            },
+            {
+              "index": 4,
+              "title": "Arena van Mega-Vonk!",
+              "width": 660,
+              "platforms": [
+                { "xRatio": 0.28, "elevation": 94, "width": 110 },
+                { "xRatio": 0.68, "elevation": 94, "width": 110 }
+              ],
+              "springPads": [{ "xRatio": 0.14 }],
+              "enemies": [],
+              "sparks": [
+                { "xRatio": 0.28, "elevation": 136 },
+                { "xRatio": 0.68, "elevation": 136 }
+              ],
+              "boss": {
+                "id": "mega-vonk",
+                "name": "Mega-Vonk",
+                "maxHits": 3,
+                "patrolWidth": 260,
+                "speed": 95
               }
+            }
+          ],
+          "storyCard": {
+            "title": "Het Stroomhuis is Gered!",
+            "lines": [
+              { "speaker": "flits", "text": "KA-BOEM! Mega-Vonk staat uit!" },
+              { "speaker": "verteller", "text": "Het hele Stroomhuis licht op als de zon!" },
+              { "speaker": "dr_duister", "text": "Neee! Mijn robot! We zien elkaar bij de Havenbrug!" },
+              { "speaker": "flits", "text": "Wijk 1 gered! Nog 5 wijken te gaan!" }
             ]
           }
         }
       ]
+    },
+    {
+      "id": "havenbrug",
+      "seasonId": "s1",
+      "number": 2,
+      "title": "Hoofdstuk 2: De Havenbrug",
+      "districtName": "De Havenbrug",
+      "accentColor": "#00A8E8",
+      "panelBg": "#EBF8FF",
+      "levels": []
+    },
+    {
+      "id": "parkweide",
+      "seasonId": "s1",
+      "number": 3,
+      "title": "Hoofdstuk 3: De Parkweide",
+      "districtName": "De Parkweide",
+      "accentColor": "#2ECC71",
+      "panelBg": "#ECFDF5",
+      "levels": []
+    },
+    {
+      "id": "kometenplein",
+      "seasonId": "s1",
+      "number": 4,
+      "title": "Hoofdstuk 4: Het Kometenplein",
+      "districtName": "Het Kometenplein",
+      "accentColor": "#8B5CF6",
+      "panelBg": "#F5F3FF",
+      "levels": []
+    },
+    {
+      "id": "wolkenpiek",
+      "seasonId": "s1",
+      "number": 5,
+      "title": "Hoofdstuk 5: De Wolkenpiek",
+      "districtName": "De Wolkenpiek",
+      "accentColor": "#FF9F1C",
+      "panelBg": "#FFFBEB",
+      "levels": []
+    },
+    {
+      "id": "toren_duister",
+      "seasonId": "s1",
+      "number": 6,
+      "title": "Hoofdstuk 6: Toren van Dr. Duister",
+      "districtName": "Toren van Dr. Duister",
+      "accentColor": "#E62E2D",
+      "panelBg": "#FEF2F2",
+      "levels": []
     }
   ]
 }

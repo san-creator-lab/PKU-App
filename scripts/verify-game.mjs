@@ -187,8 +187,11 @@ const tokensCount = await page.evaluate(() => {
 })
 ok('token economy sane (0..5)', tokensCount >= 0 && tokensCount <= 5, `${tokensCount} beurten`)
 
-// --- Stripgame Seizoen 1 (/strip) vertical slice check (M1) ------------------
+// --- Stripgame Seizoen 1 (/strip map -> /strip/ch1-l1) check (M2) ------------
 await page.goto(`${base}/#/strip`, { waitUntil: 'networkidle' })
+await page.waitForSelector('text=/bliksemstad/i', { timeout: 10000 })
+ok('Bliksemstad city map renders 6 districts', await page.getByText(/het stroomhuis/i).first().isVisible())
+await page.getByRole('link', { name: /de eerste vonk/i }).click()
 await page.waitForSelector('text=/krachtkaarten vandaag/i', { timeout: 10000 })
 ok('strip game briefing shows power cards', true)
 const stripStart = page.getByRole('button', { name: /start level 1/i })
@@ -196,7 +199,7 @@ await stripStart.click()
 await page.waitForSelector('canvas', { timeout: 10000 })
 await page.waitForTimeout(1200)
 const stripCanvasVisible = await page.locator('canvas').first().isVisible()
-ok('Phaser 3 /strip canvas runs cleanly', stripCanvasVisible)
+ok('Phaser 3 /strip/ch1-l1 canvas runs cleanly', stripCanvasVisible)
 
 // --- HQ parent sign-off & groene dagen check (M0.1) --------------------------
 await page.goto(`${base}/#/hq`, { waitUntil: 'networkidle' })

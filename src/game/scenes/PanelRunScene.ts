@@ -9,6 +9,7 @@ const AUTO_RUN_SPEED = 175
 const SUPER_DASH_SPEED = 310
 const JUMP_VELOCITY = -515
 const DOUBLE_JUMP_VELOCITY = -475
+const SPRING_VELOCITY = -700
 
 interface PanelBounds {
   index: number
@@ -17,23 +18,47 @@ interface PanelBounds {
   title: string
 }
 
-interface BotSprite extends Phaser.Physics.Arcade.Sprite {
+interface EnemySprite extends Phaser.Physics.Arcade.Sprite {
+  enemyKind: 'vonk_kruiper' | 'knetter_wolk'
+  minX: number
+  maxX: number
+  baseY: number
+  patrolSpeed: number
+  phaseOffset: number
+  defeated?: boolean
+}
+
+interface BossSprite extends Phaser.Physics.Arcade.Sprite {
+  bossName: string
+  hp: number
+  maxHp: number
   minX: number
   maxX: number
   patrolSpeed: number
+  invulnUntil: number
   defeated?: boolean
+}
+
+const AURA_COLORS: Record<string, number> = {
+  aura_bliksem: 0xffd60a,
+  aura_vuur: 0xe62e2d,
+  aura_kristal: 0x00a8e8,
 }
 
 export class PanelRunScene extends Phaser.Scene {
   private cfg!: StripGameInitConfig
   private player!: Phaser.Physics.Arcade.Sprite
   private platforms!: Phaser.Physics.Arcade.StaticGroup
+  private springPadsGroup!: Phaser.Physics.Arcade.StaticGroup
   private sparksGroup!: Phaser.Physics.Arcade.Group
   private boltsGroup!: Phaser.Physics.Arcade.Group
-  private bots: BotSprite[] = []
+  private enemies: EnemySprite[] = []
+  private boss: BossSprite | null = null
+  private bossArena: PanelBounds | null = null
   private panelBounds: PanelBounds[] = []
   private goalX = 0
   private lampBulb!: Phaser.GameObjects.Arc
+  private cosmeticAura?: Phaser.GameObjects.Arc
   private shieldRing!: Phaser.GameObjects.Arc
   private superAura!: Phaser.GameObjects.Arc
 
@@ -50,6 +75,7 @@ export class PanelRunScene extends Phaser.Scene {
   private startTime = 0
   private finished = false
   private paused = false
+  private runDir = 1 // 1 = right, flips in boss arena so one-thumb play works effortlessly
 
   private jumpsUsed = 0
   private pointerDown = false
@@ -77,7 +103,10 @@ export class PanelRunScene extends Phaser.Scene {
     this.attempts = 1
     this.finished = false
     this.paused = false
-    this.bots = []
+    this.runDir = 1
+    this.enemies = []
+    this.boss = null
+    this.bossArena = null
     this.panelBounds = []
   }
 
@@ -88,13 +117,18 @@ export class PanelRunScene extends Phaser.Scene {
     if (!this.textures.exists('vonk_kruiper')) {
       this.load.image('vonk_kruiper', this.cfg.botSpriteUrl)
     }
+    if (!this.textures.exists('knetter_wolk')) {
+      this.load.image('knetter_wolk', this.cfg.cloudSpriteUrl)
+    }
+    if (!this.textures.exists('boss_mega_vonk')) {
+      this.load.image('boss_mega_vonk', this.cfg.bossSpriteUrl)
+    }
   }
 
   create(): void {
     this.startTime = this.time.now
     this.buildGeneratedTextures()
 
-    // Compute total world width across all 5 comic panels + 4 white gutters
     let cursorX = 24
     for (const panel of this.cfg.level.panels) {
       this.panelBounds.push({
@@ -108,13 +142,13 @@ export class PanelRunScene extends Phaser.Scene {
     const worldWidth = cursorX + 40
     this.physics.world.setBounds(0, 0, worldWidth, WORLD_HEIGHT + 120)
     this.cameras.main.setBounds(0, 0, worldWidth, WORLD_HEIGHT)
-    this.cameras.main.setBackgroundColor('#FFFFFF') // Crisp white comic page gutters!
+    this.cameras.main.setBackgroundColor('#FFFFFF')
 
     this.platforms = this.physics.add.staticGroup()
+    this.springPadsGroup = this.physics.add.staticGroup()
     this.sparksGroup = this.physics.add.group({ allowGravity: false })
     this.boltsGroup = this.physics.add.group({ allowGravity: false })
 
-    // Draw each comic panel with bold #141414 frame, skyline, platforms, sparks, bolts, bots
     for (let i = 0; i < this.cfg.level.panels.length; i++) {
       const panel = this.cfg.level.panels[i]
       const bounds = this.panelBounds[i]
@@ -132,7 +166,15 @@ export class PanelRunScene extends Phaser.Scene {
     body.setCollideWorldBounds(false)
     body.setMaxVelocityY(620)
 
-    // Shield & Superkracht visual rings around Flits
+    // Optional equipped shop aura
+    const auraColor = this.cfg.equippedAura ? AURA_COLORS[this.cfg.equippedAura] : undefined
+    if (auraColor) {
+      this.cosmeticAura = this.add
+        .circle(startX, GROUND_Y - 48, 36, auraColor, 0.16)
+        .setStrokeStyle(2, auraColor)
+        .setDepth(17)
+    }
+
     this.shieldRing = this.add
       .circle(startX, GROUND_Y - 48, 42, 0x00a8e8, 0.2)
       .setStrokeStyle(3, 0x00a8e8)
@@ -149,6 +191,18 @@ export class PanelRunScene extends Phaser.Scene {
       if (pb.blocked.down) {
         if (this.jumpsUsed > 0) gameAudio.land()
         this.jumpsUsed = 0
+      }
+    })
+
+    // Spring-Spoel bounce pads
+    this.physics.add.overlap(this.player, this.springPadsGroup, (_p, padObj) => {
+      const pad = padObj as Phaser.Physics.Arcade.Image
+      const pb = this.player.body as Phaser.Physics.Arcade.Body
+      if (pb.velocity.y >= -40) {
+        pb.setVelocityY(SPRING_VELOCITY)
+        this.jumpsUsed = 1
+        gameAudio.doubleJump()
+        this.spawnPopText(pad.x, pad.y - 26, 'BOING!', '#141414', '#2ECC71')
       }
     })
 
@@ -173,15 +227,19 @@ export class PanelRunScene extends Phaser.Scene {
       this.emitHud()
     })
 
-    // Bots collision
-    for (const bot of this.bots) {
-      this.physics.add.overlap(this.player, bot, () => this.handleBotContact(bot))
+    // Enemy collisions
+    for (const enemy of this.enemies) {
+      this.physics.add.overlap(this.player, enemy, () => this.handleEnemyContact(enemy))
     }
 
-    // Camera follows Flits smoothly
+    // Boss collision
+    if (this.boss) {
+      const bossRef = this.boss
+      this.physics.add.overlap(this.player, bossRef, () => this.handleBossContact(bossRef))
+    }
+
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14, -95, 16)
 
-    // One-thumb pointer controls (tap = jump / double jump, hold = glide, swipe up = superkracht)
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.paused || this.finished) return
       this.pointerDown = true
@@ -202,7 +260,6 @@ export class PanelRunScene extends Phaser.Scene {
       this.pointerDown = false
     })
 
-    // Keyboard controls for desktop / Playwright testing
     if (this.input.keyboard) {
       this.cursors = this.input.keyboard.createCursorKeys()
       this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE)
@@ -258,6 +315,17 @@ export class PanelRunScene extends Phaser.Scene {
       g.generateTexture('comic_platform', 120, 26)
       g.destroy()
     }
+    if (!this.textures.exists('spring_pad')) {
+      const g = this.add.graphics()
+      g.fillStyle(0x2ecc71, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 2, 48, 18, 6)
+      g.strokeRoundedRect(2, 2, 48, 18, 6)
+      g.fillStyle(0xffd60a, 1)
+      g.fillTriangle(26, 4, 16, 15, 36, 15)
+      g.generateTexture('spring_pad', 52, 22)
+      g.destroy()
+    }
   }
 
   private buildComicPanel(
@@ -267,13 +335,14 @@ export class PanelRunScene extends Phaser.Scene {
   ): void {
     const panelTop = 22
     const panelH = WORLD_HEIGHT - 44
+    const bgHex = this.cfg.panelBg
+      ? Number.parseInt(this.cfg.panelBg.replace('#', ''), 16)
+      : 0xfff8dc
 
-    // Warm comic paper panel background + thick #141414 ink border
     const bg = this.add.graphics().setDepth(0)
-    bg.fillStyle(0xfff8dc, 1)
+    bg.fillStyle(bgHex, 1)
     bg.fillRect(bounds.startX, panelTop, panel.width, panelH)
 
-    // Stylized Bliksemstad rooftop silhouettes in background
     bg.fillStyle(0x1d243b, 0.14)
     for (let sx = bounds.startX + 24; sx < bounds.endX - 60; sx += 92) {
       const bh = 68 + ((sx * 17) % 85)
@@ -284,11 +353,9 @@ export class PanelRunScene extends Phaser.Scene {
       bg.fillStyle(0x1d243b, 0.14)
     }
 
-    // Thick comic panel frame
     bg.lineStyle(5, 0x141414, 1)
     bg.strokeRect(bounds.startX, panelTop, panel.width, panelH)
 
-    // Panel caption box in top-left corner
     const capText = this.add
       .text(bounds.startX + 14, panelTop + 10, `VAK ${panel.index + 1}: ${panel.title.toUpperCase()}`, {
         fontFamily: 'Fredoka, sans-serif',
@@ -303,7 +370,6 @@ export class PanelRunScene extends Phaser.Scene {
     capBorder.lineStyle(2, 0x141414, 1)
     capBorder.strokeRect(capText.x - 1, capText.y - 1, capText.width + 2, capText.height + 2)
 
-    // Gutter jump indicator arrow between panels
     if (!isFinalPanel) {
       this.add
         .text(bounds.endX + GUTTER_WIDTH / 2, GROUND_Y - 70, 'SPRING!', {
@@ -316,7 +382,6 @@ export class PanelRunScene extends Phaser.Scene {
         .setDepth(4)
     }
 
-    // Ground collider for this panel (gap at the white gutter!)
     const ground = this.platforms.create(
       bounds.startX + panel.width / 2,
       GROUND_Y + 24,
@@ -324,7 +389,6 @@ export class PanelRunScene extends Phaser.Scene {
     ) as Phaser.Physics.Arcade.Image
     ground.setDisplaySize(panel.width, 48).refreshBody().setDepth(3)
 
-    // Floating platforms
     for (const p of panel.platforms) {
       const px = bounds.startX + panel.width * p.xRatio
       const py = GROUND_Y - p.elevation
@@ -332,7 +396,12 @@ export class PanelRunScene extends Phaser.Scene {
       plat.setDisplaySize(p.width, 24).refreshBody().setDepth(4)
     }
 
-    // Sparks
+    for (const pad of panel.springPads ?? []) {
+      const px = bounds.startX + panel.width * pad.xRatio
+      const sp = this.springPadsGroup.create(px, GROUND_Y - 10, 'spring_pad') as Phaser.Physics.Arcade.Image
+      sp.refreshBody().setDepth(5)
+    }
+
     for (const sp of panel.sparks) {
       const sx = bounds.startX + panel.width * sp.xRatio
       const sy = GROUND_Y - sp.elevation
@@ -340,7 +409,6 @@ export class PanelRunScene extends Phaser.Scene {
       orb.setDepth(8)
     }
 
-    // Hidden Bliksemmunt
     if (panel.bolt) {
       const bx = bounds.startX + panel.width * panel.bolt.xRatio
       const by = GROUND_Y - panel.bolt.elevation
@@ -359,24 +427,50 @@ export class PanelRunScene extends Phaser.Scene {
       }
     }
 
-    // Neutral mechanical enemies (Vonk-Kruiper)
     for (const e of panel.enemies) {
       const ex = bounds.startX + panel.width * e.xRatio
-      const bot = this.physics.add.sprite(ex, GROUND_Y - 28, 'vonk_kruiper') as BotSprite
-      bot.setDisplaySize(50, 56)
-      bot.setDepth(12)
-      const bBody = bot.body as Phaser.Physics.Arcade.Body
+      const isCloud = e.kind === 'knetter_wolk'
+      const ey = isCloud ? GROUND_Y - (e.elevation ?? 120) : GROUND_Y - 28
+      const textureKey =
+        isCloud && this.textures.exists('knetter_wolk') ? 'knetter_wolk' : 'vonk_kruiper'
+      const enemy = this.physics.add.sprite(ex, ey, textureKey) as EnemySprite
+      enemy.setDisplaySize(isCloud ? 62 : 50, isCloud ? 52 : 56)
+      enemy.setDepth(12)
+      const bBody = enemy.body as Phaser.Physics.Arcade.Body
       bBody.setAllowGravity(false)
-      bBody.setSize(bot.width * 0.68, bot.height * 0.68)
-      bot.minX = Math.max(bounds.startX + 42, ex - e.patrolWidth / 2)
-      bot.maxX = Math.min(bounds.endX - 42, ex + e.patrolWidth / 2)
-      bot.patrolSpeed = -Math.abs(e.speed)
-      this.bots.push(bot)
+      bBody.setSize(enemy.width * 0.66, enemy.height * 0.66)
+      enemy.enemyKind = e.kind
+      enemy.baseY = ey
+      enemy.minX = Math.max(bounds.startX + 42, ex - e.patrolWidth / 2)
+      enemy.maxX = Math.min(bounds.endX - 42, ex + e.patrolWidth / 2)
+      enemy.patrolSpeed = -Math.abs(e.speed)
+      enemy.phaseOffset = ex * 0.02
+      this.enemies.push(enemy)
     }
 
-    // Final panel Wijklamp (District Lamp goal!)
+    // Boss spawn in final panel (M2: Mega-Vonk!)
+    if (panel.boss) {
+      this.bossArena = bounds
+      const bx = bounds.endX - 180
+      const bossKey = this.textures.exists('boss_mega_vonk') ? 'boss_mega_vonk' : 'vonk_kruiper'
+      const boss = this.physics.add.sprite(bx, GROUND_Y - 56, bossKey) as BossSprite
+      boss.setDisplaySize(104, 112)
+      boss.setDepth(15)
+      const bBody = boss.body as Phaser.Physics.Arcade.Body
+      bBody.setAllowGravity(false)
+      bBody.setSize(boss.width * 0.72, boss.height * 0.78)
+      boss.bossName = panel.boss.name
+      boss.hp = panel.boss.maxHits
+      boss.maxHp = panel.boss.maxHits
+      boss.minX = Math.max(bounds.startX + 120, bx - panel.boss.patrolWidth / 2)
+      boss.maxX = Math.min(bounds.endX - 110, bx + panel.boss.patrolWidth / 2)
+      boss.patrolSpeed = -Math.abs(panel.boss.speed)
+      boss.invulnUntil = 0
+      this.boss = boss
+    }
+
     if (isFinalPanel) {
-      this.goalX = bounds.endX - 88
+      this.goalX = bounds.endX - 76
       const post = this.add.graphics().setDepth(6)
       post.fillStyle(0x141414, 1)
       post.fillRect(this.goalX - 6, GROUND_Y - 150, 12, 150)
@@ -430,26 +524,63 @@ export class PanelRunScene extends Phaser.Scene {
     this.scene.restart(this.cfg)
   }
 
-  private handleBotContact(bot: BotSprite): void {
-    if (bot.defeated || this.finished) return
+  private handleEnemyContact(enemy: EnemySprite): void {
+    if (enemy.defeated || this.finished) return
     const pBody = this.player.body as Phaser.Physics.Arcade.Body
     const isSuper = this.time.now < this.superActiveUntil
-    const isStomp = pBody.velocity.y > 40 && this.player.y < bot.y - 12
+    const isStomp = pBody.velocity.y > 40 && this.player.y < enemy.y - 10
 
     if (isSuper || isStomp) {
-      bot.defeated = true
-      bot.disableBody(true, true)
+      enemy.defeated = true
+      enemy.disableBody(true, true)
       if (isStomp && !isSuper) {
-        pBody.setVelocityY(-360)
+        pBody.setVelocityY(-370)
       }
       this.sparksCount += 3
       gameAudio.bolt()
-      this.spawnPopText(bot.x, bot.y - 24, 'KNETTER! +3', '#141414', '#FFD60A')
+      this.spawnPopText(enemy.x, enemy.y - 24, 'KNETTER! +3', '#141414', '#FFD60A')
       this.emitHud()
       return
     }
 
+    this.damagePlayer()
+  }
+
+  private handleBossContact(boss: BossSprite): void {
+    if (boss.defeated || this.finished) return
+    const pBody = this.player.body as Phaser.Physics.Arcade.Body
+    const isSuper = this.time.now < this.superActiveUntil
+    const isStomp = pBody.velocity.y > 20 && this.player.y < boss.y - 16
+
+    if ((isSuper || isStomp) && this.time.now >= boss.invulnUntil) {
+      boss.hp -= 1
+      boss.invulnUntil = this.time.now + 900
+      pBody.setVelocityY(-460)
+      gameAudio.bolt()
+      if (!this.cfg.reducedMotion) {
+        this.cameras.main.shake(180, 0.008)
+      }
+
+      if (boss.hp <= 0) {
+        boss.defeated = true
+        boss.disableBody(true, true)
+        this.sparksCount += 15
+        this.spawnPopText(boss.x, boss.y - 46, 'KA-BOEM! VERSLAGEN!', '#FFFFFF', '#E62E2D')
+        this.emitHud()
+        this.completeLevel()
+      } else {
+        this.spawnPopText(boss.x, boss.y - 44, `BONK! (${boss.hp} over)`, '#141414', '#FFD60A')
+        this.emitHud()
+      }
+      return
+    }
+
+    this.damagePlayer()
+  }
+
+  private damagePlayer(): void {
     if (this.time.now < this.invulnUntil) return
+    const pBody = this.player.body as Phaser.Physics.Arcade.Body
 
     if (this.shieldActive) {
       this.shieldActive = false
@@ -477,6 +608,7 @@ export class PanelRunScene extends Phaser.Scene {
   private respawnAtPanelCheckpoint(): void {
     this.attempts += 1
     this.hearts = this.maxHearts
+    this.runDir = 1
     const panel = this.panelBounds[this.currentPanel] ?? this.panelBounds[0]
     this.player.setPosition(panel.startX + 54, GROUND_Y - 64)
     const body = this.player.body as Phaser.Physics.Arcade.Body
@@ -485,6 +617,38 @@ export class PanelRunScene extends Phaser.Scene {
     this.invulnUntil = this.time.now + 1400
     this.spawnPopText(panel.startX + 80, GROUND_Y - 110, 'NOG EENS!', '#141414', '#FFD60A')
     this.emitHud()
+  }
+
+  private completeLevel(): void {
+    if (this.finished) return
+    this.finished = true
+    const body = this.player.body as Phaser.Physics.Arcade.Body
+    body.setVelocity(0, 0)
+    body.setAllowGravity(false)
+    this.lampBulb.setFillStyle(0xffd60a, 1)
+    this.add
+      .circle(this.goalX, GROUND_Y - 166, 74, 0xffd60a, 0.28)
+      .setDepth(6)
+    gameAudio.lampOn()
+    this.time.delayedCall(350, () => gameAudio.victory())
+    this.spawnPopText(this.goalX, GROUND_Y - 205, 'WIJKLAMP AAN!', '#141414', '#FFD60A')
+
+    const bolts = Array.from(this.boltsFound).sort((a, b) => a - b)
+    const starsEarned = 20 + this.sparksCount + bolts.length * 10
+    const elapsedMs = Math.round(this.time.now - this.startTime)
+
+    this.time.delayedCall(900, () => {
+      this.cfg.onLevelComplete({
+        levelId: this.cfg.level.id,
+        chapterId: this.cfg.level.chapterId,
+        seasonId: this.cfg.level.seasonId,
+        sparks: this.sparksCount,
+        boltsFound: bolts,
+        starsEarned,
+        elapsedMs,
+        attempts: this.attempts,
+      })
+    })
   }
 
   private spawnPopText(x: number, y: number, label: string, color: string, bgColor: string): void {
@@ -519,6 +683,9 @@ export class PanelRunScene extends Phaser.Scene {
       superCharges: this.superCharges,
       sparks: this.sparksCount,
       boltsFound: Array.from(this.boltsFound).sort((a, b) => a - b),
+      bossName: this.boss && !this.boss.defeated ? this.boss.bossName : undefined,
+      bossHp: this.boss && !this.boss.defeated ? this.boss.hp : undefined,
+      bossMaxHp: this.boss && !this.boss.defeated ? this.boss.maxHp : undefined,
     }
     this.cfg.onHudChange(snapshot)
   }
@@ -528,7 +695,6 @@ export class PanelRunScene extends Phaser.Scene {
 
     const body = this.player.body as Phaser.Physics.Arcade.Body
 
-    // Keyboard jump / superkracht triggers
     if (
       (this.spaceKey && Phaser.Input.Keyboard.JustDown(this.spaceKey)) ||
       (this.cursors?.up && Phaser.Input.Keyboard.JustDown(this.cursors.up))
@@ -539,30 +705,41 @@ export class PanelRunScene extends Phaser.Scene {
       this.triggerSuperPower()
     }
 
-    // Auto-runner horizontal velocity
-    const isSuper = this.time.now < this.superActiveUntil
-    body.setVelocityX(isSuper ? SUPER_DASH_SPEED : AUTO_RUN_SPEED)
+    // In a live boss arena, bounce gently off the arena edges so one-thumb play stays effortless
+    if (this.boss && !this.boss.defeated && this.bossArena && this.currentPanel === this.bossArena.index) {
+      if (this.player.x >= this.bossArena.endX - 46) this.runDir = -1
+      else if (this.player.x <= this.bossArena.startX + 46) this.runDir = 1
+    } else {
+      this.runDir = 1
+    }
 
-    // Gentle cape glide while holding touch/space during descent
+    const isSuper = this.time.now < this.superActiveUntil
+    const speed = isSuper ? SUPER_DASH_SPEED : AUTO_RUN_SPEED
+    body.setVelocityX(speed * this.runDir)
+    this.player.setFlipX(this.runDir < 0)
+
     const holdingJump =
       this.pointerDown || Boolean(this.spaceKey?.isDown) || Boolean(this.cursors?.up?.isDown)
     if (holdingJump && body.velocity.y > 70 && !body.blocked.down) {
       body.setVelocityY(Math.min(body.velocity.y, 135))
     }
 
-    // Subtle energetic tilt when running/jumping
     if (!this.cfg.reducedMotion) {
-      this.player.setAngle(body.blocked.down ? Math.sin(this.time.now * 0.018) * 4 + 4 : -6)
+      this.player.setAngle(
+        body.blocked.down
+          ? (Math.sin(this.time.now * 0.018) * 4 + 4) * this.runDir
+          : -6 * this.runDir,
+      )
     }
 
-    // Invulnerability blink + aura positions
     this.player.setAlpha(
       this.time.now < this.invulnUntil && Math.floor(this.time.now / 90) % 2 === 0 ? 0.45 : 1,
     )
+    this.cosmeticAura?.setPosition(this.player.x, this.player.y)
     this.shieldRing.setPosition(this.player.x, this.player.y).setVisible(this.shieldActive)
     this.superAura.setPosition(this.player.x, this.player.y).setVisible(isSuper)
 
-    // Magnet pull (Avondeten power card)
+    // Magnet pull
     if (this.cfg.loadout.magnet) {
       const dt = delta / 1000
       for (const child of this.sparksGroup.getChildren()) {
@@ -575,69 +752,71 @@ export class PanelRunScene extends Phaser.Scene {
       }
     }
 
-    // Patrol bots
+    // Patrol enemies (bots + bobbing clouds)
     const dt = delta / 1000
-    for (const bot of this.bots) {
-      if (bot.defeated) continue
-      bot.x += bot.patrolSpeed * dt
-      if (bot.x <= bot.minX) {
-        bot.x = bot.minX
-        bot.patrolSpeed = Math.abs(bot.patrolSpeed)
-        bot.setFlipX(true)
-      } else if (bot.x >= bot.maxX) {
-        bot.x = bot.maxX
-        bot.patrolSpeed = -Math.abs(bot.patrolSpeed)
-        bot.setFlipX(false)
+    for (const enemy of this.enemies) {
+      if (enemy.defeated) continue
+      enemy.x += enemy.patrolSpeed * dt
+      if (enemy.x <= enemy.minX) {
+        enemy.x = enemy.minX
+        enemy.patrolSpeed = Math.abs(enemy.patrolSpeed)
+        enemy.setFlipX(true)
+      } else if (enemy.x >= enemy.maxX) {
+        enemy.x = enemy.maxX
+        enemy.patrolSpeed = -Math.abs(enemy.patrolSpeed)
+        enemy.setFlipX(false)
+      }
+      if (enemy.enemyKind === 'knetter_wolk' && !this.cfg.reducedMotion) {
+        enemy.y = enemy.baseY + Math.sin(this.time.now * 0.004 + enemy.phaseOffset) * 16
       }
     }
 
-    // Panel checkpoint detection (gutter jump reward!)
+    // Patrol boss
+    if (this.boss && !this.boss.defeated) {
+      this.boss.x += this.boss.patrolSpeed * dt
+      if (this.boss.x <= this.boss.minX) {
+        this.boss.x = this.boss.minX
+        this.boss.patrolSpeed = Math.abs(this.boss.patrolSpeed)
+        this.boss.setFlipX(true)
+      } else if (this.boss.x >= this.boss.maxX) {
+        this.boss.x = this.boss.maxX
+        this.boss.patrolSpeed = -Math.abs(this.boss.patrolSpeed)
+        this.boss.setFlipX(false)
+      }
+      this.boss.setAlpha(
+        this.time.now < this.boss.invulnUntil && Math.floor(this.time.now / 80) % 2 === 0
+          ? 0.45
+          : 1,
+      )
+    }
+
+    // Panel checkpoint detection
     for (const b of this.panelBounds) {
       if (this.player.x >= b.startX && this.player.x <= b.endX && b.index > this.currentPanel) {
         this.currentPanel = b.index
         gameAudio.gutterJump()
-        this.spawnPopText(this.player.x, this.player.y - 54, `VAK ${b.index + 1}!`, '#141414', '#2ECC71')
+        const isBossPanel = this.bossArena && b.index === this.bossArena.index
+        this.spawnPopText(
+          this.player.x,
+          this.player.y - 54,
+          isBossPanel ? 'EINDBAAS: MEGA-VONK!' : `VAK ${b.index + 1}!`,
+          isBossPanel ? '#FFFFFF' : '#141414',
+          isBossPanel ? '#E62E2D' : '#2ECC71',
+        )
         this.cfg.onPanelCheckpoint(b.index)
         this.emitHud()
         break
       }
     }
 
-    // Fell into a white gutter -> gentle respawn at current panel checkpoint
     if (this.player.y > WORLD_HEIGHT + 40) {
       this.respawnAtPanelCheckpoint()
       return
     }
 
-    // Reached the Wijklamp goal!
-    if (this.player.x >= this.goalX - 18) {
-      this.finished = true
-      body.setVelocity(0, 0)
-      body.setAllowGravity(false)
-      this.lampBulb.setFillStyle(0xffd60a, 1)
-      this.add
-        .circle(this.goalX, GROUND_Y - 166, 74, 0xffd60a, 0.28)
-        .setDepth(6)
-      gameAudio.lampOn()
-      this.time.delayedCall(350, () => gameAudio.victory())
-      this.spawnPopText(this.goalX, GROUND_Y - 205, 'WIJKLAMP AAN!', '#141414', '#FFD60A')
-
-      const bolts = Array.from(this.boltsFound).sort((a, b) => a - b)
-      const starsEarned = 20 + this.sparksCount + bolts.length * 10
-      const elapsedMs = Math.round(this.time.now - this.startTime)
-
-      this.time.delayedCall(900, () => {
-        this.cfg.onLevelComplete({
-          levelId: this.cfg.level.id,
-          chapterId: this.cfg.level.chapterId,
-          seasonId: this.cfg.level.seasonId,
-          sparks: this.sparksCount,
-          boltsFound: bolts,
-          starsEarned,
-          elapsedMs,
-          attempts: this.attempts,
-        })
-      })
+    // Standard Wijklamp goal (only when there is no undefeated boss!)
+    if ((!this.boss || this.boss.defeated) && this.player.x >= this.goalX - 18) {
+      this.completeLevel()
     }
   }
 }

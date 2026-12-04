@@ -57,12 +57,13 @@ export default defineConfig(({ command, mode }) => {
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'assets/game/ch1/**/*.{webp,png}'],
         // OCR assets are multi-MB: cached at runtime on first scan instead.
         // Non-Latin font subsets are never used by the NL/EN UI.
         globIgnores: [
           'tesseract/**',
           'tessdata/**',
+          'assets/game/ch[2-6]/**',
           '**/*{cyrillic,vietnamese,hebrew,greek}*',
         ],
         navigateFallback: 'index.html',
@@ -95,6 +96,7 @@ export default defineConfig(({ command, mode }) => {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-motion': ['framer-motion'],
           'vendor-supabase': ['@supabase/supabase-js'],
+          'vendor-phaser': ['phaser'],
         },
       },
     },

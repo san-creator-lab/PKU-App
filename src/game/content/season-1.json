@@ -1,0 +1,138 @@
+{
+  "id": "s1",
+  "title": "Flits en de Stroom van Bliksemstad",
+  "chapters": [
+    {
+      "id": "stroomhuis",
+      "seasonId": "s1",
+      "number": 1,
+      "title": "Hoofdstuk 1: Het Stroomhuis",
+      "districtName": "Het Stroomhuis",
+      "accentColor": "#FFD60A",
+      "levels": [
+        {
+          "id": "ch1-l1",
+          "chapterId": "stroomhuis",
+          "seasonId": "s1",
+          "number": 1,
+          "title": "De Eerste Vonk",
+          "subtitle": "Zet de grote wijklamp van het Stroomhuis weer aan!",
+          "unlockDayIndex": 1,
+          "requiresLevelId": null,
+          "panels": [
+            {
+              "index": 0,
+              "title": "Dak van het Stroomhuis",
+              "width": 540,
+              "platforms": [
+                { "xRatio": 0.55, "elevation": 78, "width": 120 }
+              ],
+              "enemies": [],
+              "sparks": [
+                { "xRatio": 0.25, "elevation": 36 },
+                { "xRatio": 0.35, "elevation": 36 },
+                { "xRatio": 0.52, "elevation": 118 },
+                { "xRatio": 0.60, "elevation": 118 },
+                { "xRatio": 0.80, "elevation": 42 }
+              ]
+            },
+            {
+              "index": 1,
+              "title": "De Eerste Kortsluit-bot",
+              "width": 580,
+              "platforms": [
+                { "xRatio": 0.42, "elevation": 82, "width": 130 },
+                { "xRatio": 0.78, "elevation": 128, "width": 110 }
+              ],
+              "enemies": [
+                { "id": "bot-1", "kind": "vonk_kruiper", "xRatio": 0.58, "patrolWidth": 110, "speed": 70 }
+              ],
+              "sparks": [
+                { "xRatio": 0.22, "elevation": 40 },
+                { "xRatio": 0.42, "elevation": 122 },
+                { "xRatio": 0.62, "elevation": 40 }
+              ],
+              "bolt": { "index": 1, "xRatio": 0.78, "elevation": 172 }
+            },
+            {
+              "index": 2,
+              "title": "Kabelbrug",
+              "width": 600,
+              "platforms": [
+                { "xRatio": 0.30, "elevation": 74, "width": 115 },
+                { "xRatio": 0.64, "elevation": 106, "width": 130 }
+              ],
+              "enemies": [
+                { "id": "bot-2", "kind": "vonk_kruiper", "xRatio": 0.48, "patrolWidth": 100, "speed": 78 }
+              ],
+              "sparks": [
+                { "xRatio": 0.26, "elevation": 116 },
+                { "xRatio": 0.34, "elevation": 116 },
+                { "xRatio": 0.64, "elevation": 148 },
+                { "xRatio": 0.84, "elevation": 42 }
+              ]
+            },
+            {
+              "index": 3,
+              "title": "Schakeltoren",
+              "width": 620,
+              "platforms": [
+                { "xRatio": 0.28, "elevation": 84, "width": 110 },
+                { "xRatio": 0.56, "elevation": 134, "width": 120 },
+                { "xRatio": 0.82, "elevation": 74, "width": 110 }
+              ],
+              "enemies": [
+                { "id": "bot-3", "kind": "vonk_kruiper", "xRatio": 0.42, "patrolWidth": 110, "speed": 85 },
+                { "id": "bot-4", "kind": "vonk_kruiper", "xRatio": 0.76, "patrolWidth": 95, "speed": 80 }
+              ],
+              "sparks": [
+                { "xRatio": 0.28, "elevation": 126 },
+                { "xRatio": 0.52, "elevation": 176 },
+                { "xRatio": 0.82, "elevation": 116 }
+              ],
+              "bolt": { "index": 2, "xRatio": 0.56, "elevation": 178 }
+            },
+            {
+              "index": 4,
+              "title": "De Wijklamp!",
+              "width": 560,
+              "platforms": [
+                { "xRatio": 0.38, "elevation": 94, "width": 125 }
+              ],
+              "enemies": [
+                { "id": "bot-5", "kind": "vonk_kruiper", "xRatio": 0.52, "patrolWidth": 90, "speed": 75 }
+              ],
+              "sparks": [
+                { "xRatio": 0.20, "elevation": 40 },
+                { "xRatio": 0.38, "elevation": 134 },
+                { "xRatio": 0.66, "elevation": 42 }
+              ],
+              "bolt": { "index": 3, "xRatio": 0.38, "elevation": 146 }
+            }
+          ],
+          "storyCard": {
+            "title": "De Eerste Wijklamp Brandt!",
+            "lines": [
+              {
+                "speaker": "flits",
+                "text": "Ka-boem! Het Stroomhuis heeft weer licht!"
+              },
+              {
+                "speaker": "verteller",
+                "text": "De eerste wijklamp straalt over de straat."
+              },
+              {
+                "speaker": "dr_duister",
+                "text": "Hmpf! Die ene lamp redt Bliksemstad niet!"
+              },
+              {
+                "speaker": "flits",
+                "text": "Wacht maar af, Dr. Duister! Wij komen eraan!"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

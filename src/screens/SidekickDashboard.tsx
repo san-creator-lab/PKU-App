@@ -19,6 +19,7 @@ export function SidekickDashboard() {
   const deleteEntry = useAppStore((s) => s.deleteEntry)
   const drinkPotion = useAppStore((s) => s.drinkPotion)
   const undoPotion = useAppStore((s) => s.undoPotion)
+  const toggleParentDayApproval = useAppStore((s) => s.toggleParentDayApproval)
 
   const [range, setRange] = useState<7 | 14 | 30>(14)
   const [editing, setEditing] = useState<FoodEntry | null>(null)
@@ -39,6 +40,7 @@ export function SidekickDashboard() {
   const total = dayTotal(entries, today)
   const remaining = Math.max(0, limit - total)
   const zone = zoneFor(total, limit)
+  const todayApproved = Boolean(gear.dailyLog[today]?.approved)
 
   const stats = useMemo(() => {
     let under = 0
@@ -149,9 +151,26 @@ export function SidekickDashboard() {
           })}
         </ol>
 
-        <button className="btn-hero mt-3 w-full" onClick={() => navigate('/add')}>
-          ⚡ Log voor {hero?.display_name ?? 'de held'}
-        </button>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <button className="btn-hero flex-1" onClick={() => navigate('/add')}>
+            Log voor {hero?.display_name ?? 'de held'}
+          </button>
+          <button
+            type="button"
+            className={`min-h-[48px] rounded-[6px] border-2 border-ink px-3 py-2 font-display text-xs font-black uppercase tracking-wide shadow-comic-sm transition active:translate-y-0.5 ${
+              todayApproved
+                ? 'bg-comic-green text-ink'
+                : 'bg-white text-ink hover:bg-paper'
+            }`}
+            onClick={() => void toggleParentDayApproval(today)}
+            aria-pressed={todayApproved}
+          >
+            {todayApproved ? '✓ Dag afgetekend' : '✓ Dag aftekenen'}
+          </button>
+        </div>
+        <p className="mt-1.5 text-[11px] font-semibold text-stone-500">
+          Logstreak telt bij ≥3 logs + alle drankjes, óf met 1 tik afgetekend (bijv. vakantie/logeren).
+        </p>
       </div>
 
       {/* amino acid mixture status */}
@@ -221,7 +240,7 @@ export function SidekickDashboard() {
             <dd className="text-[10px] font-bold text-stone-500">≈ {gramsToPhe(stats.avg)} mg Phe</dd>
           </div>
           <div className="rounded-[6px] border-2 border-ink bg-comic-green/25 p-2">
-            <dt className="text-[11px] font-bold text-stone-700">binnen budget</dt>
+            <dt className="text-[11px] font-bold text-stone-700">groene dagen</dt>
             <dd className="font-display text-lg font-black text-ink">
               {stats.under} dgn
             </dd>

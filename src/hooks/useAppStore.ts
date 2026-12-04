@@ -22,9 +22,9 @@ import {
   MAX_SHIELDS,
   MAX_TOKENS,
   parseGear,
+  pruneDailyLog,
   randomUnownedItem,
   shopItem,
-  streakMultiplier,
   type Gear,
   type GearSlot,
   type ShopItem,
@@ -33,9 +33,9 @@ import {
   badgeDef,
   challengeDef,
   challengeForWeek,
-  dayTotal,
+  computeStreakEvaluation,
+  isCompleteLogDay,
   levelForXp,
-  streakBadgeType,
   XP,
   type BadgeDef,
 } from '@/lib/gamification'
@@ -160,10 +160,12 @@ interface AppState {
   /** Awards coins/XP for a finished Astro Sprong run; returns coins earned. */
   finishJumpGame(score: number): Promise<number>
 
-  // -- PKU amino acid mixture ("Superdrankje") ----------------------------
+  // -- PKU amino acid mixture ("Superdrankje") & parent day sign-off ------
   drinkPotion(): Promise<void>
   undoPotion(): Promise<void>
   setPotionTarget(target: number): Promise<void>
+  /** Parent sign-off in HQ so a day counts for the child's Logstreak (e.g. vacation). */
+  toggleParentDayApproval(date?: string): Promise<void>
 
   // -- instant local demo -------------------------------------------------
   startDemoMode(role?: 'hero' | 'sidekick'): Promise<void>
@@ -356,94 +358,45 @@ export const useAppStore = create<AppState>((set, get) => {
   }
 
   /**
-   * Close out days since the last evaluation: every completed day with
-   * entries within the limit extends the streak (+50 XP, milestone badges);
-   * a missed/over day consumes a shield if available, else resets. Shields
-   * refill to 1 each Monday.
+   * Close out days since the last evaluation using the fair Logstreak rule:
+   * a day is complete when >= 3 meals are logged AND the daily Superdrankje
+   * target is met, OR a parent signed off the day in HQ. Protein budget never
+   * breaks or blocks the streak.
    */
   async function evaluateStreaks(): Promise<void> {
     const state = get()
     const hero = heroProfileOf(state)
     if (!hero) return
     const today = todayISO()
-    const yesterday = addDays(today, -1)
-    const entries = state.entries
-    const firstEntryDate = entries.length
-      ? entries.reduce((min, e) => (e.date < min ? e.date : min), entries[0].date)
-      : null
+    const gear = parseGear(hero)
 
-    let streak = hero.streak_current
-    let best = hero.streak_best
-    let shields = hero.streak_shields
-    let lastEvaluated = hero.streak_last_date
-    let xpEarned = 0
-    let coinsEarned = 0
-    const milestonesHit: string[] = []
+    const result = computeStreakEvaluation({
+      entries: state.entries,
+      hero,
+      gear,
+      today,
+      maxCatchupDays: MAX_CATCHUP_DAYS,
+    })
 
-    let cursor = lastEvaluated
-      ? addDays(lastEvaluated, 1)
-      : (firstEntryDate ?? today)
-    if (cursor < addDays(today, -MAX_CATCHUP_DAYS)) {
-      // long absence: evaluate only the recent window, streak restarts
-      streak = 0
-      cursor = addDays(today, -MAX_CATCHUP_DAYS)
-    }
-
-    while (cursor <= yesterday) {
-      const total = dayTotal(entries, cursor)
-      const hasEntries = entries.some((e) => e.date === cursor)
-      if (hasEntries && total <= Number(hero.daily_protein_limit)) {
-        streak += 1
-        best = Math.max(best, streak)
-        // streaks multiply the daily XP: ×1.5 from 7 days, ×2 from 30
-        xpEarned += Math.round(XP.UNDER_LIMIT_DAY * streakMultiplier(streak))
-        coinsEarned += COINS.GREEN_DAY
-        const badge = streakBadgeType(streak)
-        if (badge) {
-          milestonesHit.push(badge)
-          xpEarned += XP.STREAK_MILESTONE
-          coinsEarned += COINS.STREAK_MILESTONE
-        }
-      } else if (shields > 0) {
-        shields -= 1 // streak survives behind the shield
-      } else {
-        streak = 0
-      }
-      lastEvaluated = cursor
-      cursor = addDays(cursor, 1)
-    }
-
-    // Monday shield refill (1 free shield per week)
-    const thisWeek = weekStartISO(today)
-    let shieldsRefilledOn = hero.shields_refilled_on
-    if (shields < 1 && (shieldsRefilledOn === null || shieldsRefilledOn < thisWeek)) {
-      shields = 1
-      shieldsRefilledOn = thisWeek
-    }
-
-    const changed =
-      streak !== hero.streak_current ||
-      best !== hero.streak_best ||
-      shields !== hero.streak_shields ||
-      lastEvaluated !== hero.streak_last_date ||
-      shieldsRefilledOn !== hero.shields_refilled_on
-    if (changed) {
-      const gear = parseGear(hero)
+    if (result.changed) {
       await safeUpdateProfile(hero.id, {
-        streak_current: streak,
-        streak_best: best,
-        streak_shields: shields,
-        streak_last_date: lastEvaluated,
-        shields_refilled_on: shieldsRefilledOn,
-        xp: hero.xp + xpEarned,
-        avatar_level: levelForXp(hero.xp + xpEarned),
-        coins: Math.max(0, (hero.coins ?? 0) + coinsEarned),
+        streak_current: result.streak,
+        streak_best: result.best,
+        streak_shields: result.shields,
+        streak_last_date: result.lastEvaluated,
+        shields_refilled_on: result.shieldsRefilledOn,
+        xp: hero.xp + result.xpEarned,
+        avatar_level: levelForXp(hero.xp + result.xpEarned),
+        coins: Math.max(0, (hero.coins ?? 0) + result.coinsEarned),
         gear: {
           ...gear,
-          stats: { ...gear.stats, coinsEarned: gear.stats.coinsEarned + coinsEarned },
+          stats: {
+            ...gear.stats,
+            coinsEarned: gear.stats.coinsEarned + result.coinsEarned,
+          },
         } as unknown as Profile['gear'],
       })
-      for (const badge of milestonesHit) await grantBadge(hero.id, badge)
+      for (const badge of result.milestonesHit) await grantBadge(hero.id, badge)
       await checkPerfectWeek()
     }
   }
@@ -452,13 +405,20 @@ export const useAppStore = create<AppState>((set, get) => {
     const state = get()
     const hero = heroProfileOf(state)
     if (!hero) return
+    const gear = parseGear(hero)
     // last completed week (Mon..Sun before this week's Monday)
     const lastWeekStart = addDays(weekStartISO(), -7)
-    const limit = Number(hero.daily_protein_limit)
     for (let i = 0; i < 7; i++) {
       const day = addDays(lastWeekStart, i)
-      const has = state.entries.some((e) => e.date === day)
-      if (!has || dayTotal(state.entries, day) > limit) return
+      const meta = gear.dailyLog[day]
+      const complete = isCompleteLogDay({
+        entries: state.entries,
+        date: day,
+        potionsTaken: meta?.potions ?? 0,
+        potionTarget: gear.potionTarget,
+        parentApproved: Boolean(meta?.approved),
+      })
+      if (!complete) return
     }
     await grantBadge(hero.id, 'perfect_week')
   }
@@ -1138,12 +1098,17 @@ export const useAppStore = create<AppState>((set, get) => {
       const completedAll = nextTaken === gear.potionTarget
       const coins = COINS.POTION + (completedAll ? COINS.POTION_ALL_BONUS : 0)
 
+      const today = todayISO()
       await applyHeroDelta({
         xp: 10,
         coins,
         gear: (g) => ({
           ...g,
           daily: { ...g.daily, potionsTaken: nextTaken },
+          dailyLog: pruneDailyLog({
+            ...g.dailyLog,
+            [today]: { ...g.dailyLog[today], potions: nextTaken },
+          }),
           stats: { ...g.stats, potionsTotal: nextTotal },
         }),
         sound: completedAll ? sfx.jackpot : sfx.claim,
@@ -1178,10 +1143,16 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!hero) return
       const gear = parseGear(hero)
       if (gear.daily.potionsTaken <= 0) return
+      const nextTaken = Math.max(0, gear.daily.potionsTaken - 1)
+      const today = todayISO()
       await applyHeroDelta({
         gear: (g) => ({
           ...g,
-          daily: { ...g.daily, potionsTaken: Math.max(0, g.daily.potionsTaken - 1) },
+          daily: { ...g.daily, potionsTaken: nextTaken },
+          dailyLog: pruneDailyLog({
+            ...g.dailyLog,
+            [today]: { ...g.dailyLog[today], potions: nextTaken },
+          }),
         }),
         sound: sfx.pop,
       })
@@ -1194,6 +1165,26 @@ export const useAppStore = create<AppState>((set, get) => {
       const clamped = Math.max(0, Math.min(5, Math.round(target)))
       await applyHeroDelta({
         gear: (g) => ({ ...g, potionTarget: clamped }),
+      })
+    },
+
+    async toggleParentDayApproval(date = todayISO()) {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return
+      await applyHeroDelta({
+        gear: (g) => {
+          const prev = g.dailyLog[date]
+          const nextApproved = !prev?.approved
+          return {
+            ...g,
+            dailyLog: pruneDailyLog({
+              ...g.dailyLog,
+              [date]: { ...prev, approved: nextApproved || undefined },
+            }),
+          }
+        },
+        sound: sfx.claim,
       })
     },
 
@@ -1263,7 +1254,7 @@ export const useAppStore = create<AppState>((set, get) => {
       const initialGear: Gear = {
         owned: ['suit_paars', 'helm_vizier'],
         equipped: { suit: 'suit_classic', helmet: 'helm_vizier', cape: 'cape_geel' },
-        potionTarget: 3,
+        potionTarget: 2,
         daily: {
           date: today,
           claimed: [],
@@ -1272,6 +1263,14 @@ export const useAppStore = create<AppState>((set, get) => {
           stampBonusClaimed: false,
           gamesPlayed: 0,
           potionsTaken: 1,
+        },
+        dailyLog: {
+          [addDays(today, -5)]: { potions: 2 },
+          [addDays(today, -4)]: { potions: 2 },
+          [addDays(today, -3)]: { potions: 2 },
+          [addDays(today, -2)]: { potions: 2 },
+          [addDays(today, -1)]: { potions: 2 },
+          [today]: { potions: 1 },
         },
         stats: {
           coinsEarned: 260,

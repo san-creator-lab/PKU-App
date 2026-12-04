@@ -13,6 +13,8 @@ import type {
   Profile,
   SessionInfo,
   SignUpInput,
+  StoryProgress,
+  StoryProgressUpsert,
   Unsubscribe,
   WeeklyChallenge,
 } from './types'
@@ -32,6 +34,11 @@ interface LocalDB extends DBSchema {
   custom_foods: { key: string; value: CustomFood; indexes: { 'by-family': string } }
   badges: { key: string; value: Badge; indexes: { 'by-profile': string } }
   challenges: { key: string; value: WeeklyChallenge; indexes: { 'by-family': string } }
+  story_progress: {
+    key: string
+    value: StoryProgress
+    indexes: { 'by-family': string; 'by-profile': string }
+  }
 }
 
 const SESSION_KEY = 'hero-fuel-local-session'
@@ -60,23 +67,30 @@ export class LocalBackend implements Backend {
   private channel: BroadcastChannel | null
 
   constructor() {
-    this.dbPromise = openDB<LocalDB>('hero-fuel-local', 1, {
-      upgrade(db) {
-        const users = db.createObjectStore('users', { keyPath: 'id' })
-        users.createIndex('by-email', 'email', { unique: true })
-        const profiles = db.createObjectStore('profiles', { keyPath: 'id' })
-        profiles.createIndex('by-family', 'family_id')
-        const families = db.createObjectStore('families', { keyPath: 'id' })
-        families.createIndex('by-code', 'family_code', { unique: true })
-        const entries = db.createObjectStore('entries', { keyPath: 'id' })
-        entries.createIndex('by-family', 'family_id')
-        entries.createIndex('by-client', 'client_id')
-        const customFoods = db.createObjectStore('custom_foods', { keyPath: 'id' })
-        customFoods.createIndex('by-family', 'family_id')
-        const badges = db.createObjectStore('badges', { keyPath: 'id' })
-        badges.createIndex('by-profile', 'profile_id')
-        const challenges = db.createObjectStore('challenges', { keyPath: 'id' })
-        challenges.createIndex('by-family', 'family_id')
+    this.dbPromise = openDB<LocalDB>('hero-fuel-local', 2, {
+      upgrade(db, oldVersion) {
+        if (oldVersion < 1) {
+          const users = db.createObjectStore('users', { keyPath: 'id' })
+          users.createIndex('by-email', 'email', { unique: true })
+          const profiles = db.createObjectStore('profiles', { keyPath: 'id' })
+          profiles.createIndex('by-family', 'family_id')
+          const families = db.createObjectStore('families', { keyPath: 'id' })
+          families.createIndex('by-code', 'family_code', { unique: true })
+          const entries = db.createObjectStore('entries', { keyPath: 'id' })
+          entries.createIndex('by-family', 'family_id')
+          entries.createIndex('by-client', 'client_id')
+          const customFoods = db.createObjectStore('custom_foods', { keyPath: 'id' })
+          customFoods.createIndex('by-family', 'family_id')
+          const badges = db.createObjectStore('badges', { keyPath: 'id' })
+          badges.createIndex('by-profile', 'profile_id')
+          const challenges = db.createObjectStore('challenges', { keyPath: 'id' })
+          challenges.createIndex('by-family', 'family_id')
+        }
+        if (oldVersion < 2 && !db.objectStoreNames.contains('story_progress')) {
+          const story = db.createObjectStore('story_progress', { keyPath: 'id' })
+          story.createIndex('by-family', 'family_id')
+          story.createIndex('by-profile', 'profile_id')
+        }
       },
     })
     this.channel =
@@ -435,6 +449,61 @@ export class LocalBackend implements Backend {
     const updated = { ...existing, completed: true, completed_at: now() }
     await db.put('challenges', updated)
     return updated
+  }
+
+  // -- stripgame story progress ---------------------------------------------
+
+  async listStoryProgress(): Promise<StoryProgress[]> {
+    const db = await this.db()
+    const familyId = await this.requireFamilyId()
+    return db.getAllFromIndex('story_progress', 'by-family', familyId)
+  }
+
+  async upsertStoryProgress(input: StoryProgressUpsert): Promise<StoryProgress> {
+    const db = await this.db()
+    const familyId = await this.requireFamilyId()
+    const existingList = await db.getAllFromIndex(
+      'story_progress',
+      'by-profile',
+      input.profile_id,
+    )
+    const existing = existingList.find(
+      (r) =>
+        r.season_id === input.season_id &&
+        r.chapter_id === input.chapter_id &&
+        r.level_id === input.level_id,
+    )
+    const ts = now()
+    const mergedBolts = Array.from(
+      new Set([...(existing?.bolts_found ?? []), ...input.bolts_found]),
+    ).sort((a, b) => a - b)
+    const bestTime =
+      input.best_time_ms != null && existing?.best_time_ms != null
+        ? Math.min(existing.best_time_ms, input.best_time_ms)
+        : (input.best_time_ms ?? existing?.best_time_ms ?? null)
+
+    const row: StoryProgress = {
+      id: existing?.id ?? crypto.randomUUID(),
+      family_id: familyId,
+      profile_id: input.profile_id,
+      season_id: input.season_id,
+      chapter_id: input.chapter_id,
+      level_id: input.level_id,
+      completed_at: existing?.completed_at ?? input.completed_at ?? null,
+      stars_earned: Math.max(existing?.stars_earned ?? 0, input.stars_earned),
+      bolts_found: mergedBolts,
+      attempts: Math.max(existing?.attempts ?? 0, input.attempts),
+      best_time_ms: bestTime,
+      created_at: existing?.created_at ?? ts,
+      updated_at: ts,
+    }
+    await db.put('story_progress', row)
+    this.emit(familyId, {
+      table: 'story_progress',
+      type: existing ? 'UPDATE' : 'INSERT',
+      row,
+    })
+    return row
   }
 
   // -- realtime -------------------------------------------------------------

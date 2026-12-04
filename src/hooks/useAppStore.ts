@@ -13,6 +13,8 @@ import type {
   Profile,
   SessionInfo,
   SignUpInput,
+  StoryProgress,
+  StoryProgressUpsert,
   WeeklyChallenge,
 } from '@/lib/backend'
 import { addDays, todayISO, weekStartISO } from '@/lib/dates'
@@ -94,6 +96,7 @@ interface AppState {
   customFoods: CustomFood[]
   badges: Badge[]
   challenge: WeeklyChallenge | null
+  storyProgress: StoryProgress[]
   online: boolean
   outboxPending: number
   lang: Lang
@@ -163,6 +166,11 @@ interface AppState {
   /** Awards coins/XP for a finished Astro Sprong run; returns coins earned. */
   finishJumpGame(score: number): Promise<number>
 
+  // -- stripgame story progression & daily play limit (M1+) ---------------
+  saveStoryProgress(input: Omit<StoryProgressUpsert, 'profile_id'>): Promise<StoryProgress | null>
+  recordStripPlaySeconds(seconds: number): Promise<void>
+  setDailyPlayLimitMinutes(minutes: number): Promise<void>
+
   // -- PKU amino acid mixture ("Superdrankje") & parent day sign-off ------
   drinkPotion(): Promise<void>
   undoPotion(): Promise<void>
@@ -191,7 +199,7 @@ export const useAppStore = create<AppState>((set, get) => {
   async function loadFamilyData(profile: Profile): Promise<void> {
     const familyId = profile.family_id!
     const today = todayISO()
-    const [family, familyProfiles, entries, foods, customFoods, badges] =
+    const [family, familyProfiles, entries, foods, customFoods, badges, storyProgress] =
       await Promise.all([
         backend.getFamily(familyId),
         backend.listFamilyProfiles(),
@@ -199,6 +207,7 @@ export const useAppStore = create<AppState>((set, get) => {
         backend.listFoods(),
         backend.listCustomFoods(),
         backend.listFamilyBadges(),
+        backend.listStoryProgress().catch(() => [] as StoryProgress[]),
       ])
     set({
       family,
@@ -207,6 +216,7 @@ export const useAppStore = create<AppState>((set, get) => {
       foods,
       customFoods,
       badges,
+      storyProgress,
       bootStatus: 'ready',
     })
 
@@ -259,6 +269,14 @@ export const useAppStore = create<AppState>((set, get) => {
       if (row.profile_id === hero?.id) {
         set((s) => ({ badgeQueue: [...s.badgeQueue, badgeDef(row.badge_type)] }))
       }
+    } else if (event.table === 'story_progress') {
+      const row = event.row
+      const exists = state.storyProgress.some((r) => r.id === row.id)
+      set({
+        storyProgress: exists
+          ? state.storyProgress.map((r) => (r.id === row.id ? row : r))
+          : [...state.storyProgress, row],
+      })
     }
   }
 
@@ -501,6 +519,7 @@ export const useAppStore = create<AppState>((set, get) => {
     customFoods: [],
     badges: [],
     challenge: null,
+    storyProgress: [],
     online: typeof navigator === 'undefined' ? true : navigator.onLine,
     outboxPending: 0,
     lang: getLang(),
@@ -1085,6 +1104,43 @@ export const useAppStore = create<AppState>((set, get) => {
       return coins
     },
 
+    async saveStoryProgress(input) {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return null
+      const saved = await backend.upsertStoryProgress({
+        ...input,
+        profile_id: hero.id,
+      })
+      set((s) => ({
+        storyProgress: s.storyProgress.some((r) => r.id === saved.id)
+          ? s.storyProgress.map((r) => (r.id === saved.id ? saved : r))
+          : [...s.storyProgress, saved],
+      }))
+      return saved
+    },
+
+    async recordStripPlaySeconds(seconds) {
+      const clean = Math.max(0, Math.round(seconds))
+      if (clean <= 0) return
+      await applyHeroDelta({
+        gear: (g) => ({
+          ...g,
+          daily: {
+            ...g.daily,
+            playSecondsToday: g.daily.playSecondsToday + clean,
+          },
+        }),
+      })
+    },
+
+    async setDailyPlayLimitMinutes(minutes) {
+      const clamped = Math.max(5, Math.min(60, Math.round(minutes)))
+      await applyHeroDelta({
+        gear: (g) => ({ ...g, dailyPlayLimitMinutes: clamped }),
+      })
+    },
+
     async drinkPotion() {
       const state = get()
       const hero = heroProfileOf(state)
@@ -1254,6 +1310,7 @@ export const useAppStore = create<AppState>((set, get) => {
         owned: ['suit_paars', 'helm_vizier'],
         equipped: { suit: 'suit_classic', helmet: 'helm_vizier', cape: 'cape_geel' },
         potionTarget: 2,
+        dailyPlayLimitMinutes: 15,
         daily: {
           date: today,
           claimed: [],
@@ -1262,6 +1319,7 @@ export const useAppStore = create<AppState>((set, get) => {
           stampBonusClaimed: false,
           gamesPlayed: 0,
           potionsTaken: 1,
+          playSecondsToday: 0,
         },
         dailyLog: {
           [addDays(today, -5)]: { potions: 2 },

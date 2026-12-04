@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ComicBolt } from '@/components/ComicIcons'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { parseGear } from '@/lib/economy'
 import { sfx } from '@/lib/sfx'
@@ -479,14 +480,22 @@ export function AstroJumpScreen() {
                   Record: {gear.stats.jumpHiscore} pt · ⚡ {tokens} speelbeurten
                 </div>
                 {tokens > 0 ? (
-                  <button className="btn-hero w-full text-base" onClick={() => void beginRun()}>
-                    Start lancering! (1 ⚡)
+                  <button
+                    className="btn-hero w-full whitespace-nowrap text-base"
+                    onClick={() => void beginRun()}
+                  >
+                    <ComicBolt className="h-5 w-5 shrink-0" />
+                    <span>START! (1 beurt)</span>
                   </button>
                 ) : (
                   <div className="rounded-[8px] border-2 border-ink bg-paper p-3 text-xs font-bold text-ink">
                     Je speelbeurten zijn op. Log je brandstof voor nieuwe!
-                    <button className="btn-gold mt-2 w-full text-sm" onClick={() => navigate('/add')}>
-                      ⚡ Brandstof loggen
+                    <button
+                      className="btn-gold mt-2 w-full whitespace-nowrap text-sm"
+                      onClick={() => navigate('/add')}
+                    >
+                      <ComicBolt className="h-4 w-4 shrink-0" />
+                      <span>Brandstof loggen</span>
                     </button>
                   </div>
                 )}
@@ -521,8 +530,12 @@ export function AstroJumpScreen() {
                     Klaar
                   </button>
                   {tokens > 0 ? (
-                    <button className="btn-hero flex-[2]" onClick={() => void beginRun()}>
-                      Nog eens! (1 ⚡)
+                    <button
+                      className="btn-hero flex-[2] whitespace-nowrap"
+                      onClick={() => void beginRun()}
+                    >
+                      <ComicBolt className="h-4 w-4 shrink-0" />
+                      <span>Nog eens! (1 beurt)</span>
                     </button>
                   ) : (
                     <button className="btn-gold flex-[2]" onClick={() => navigate('/shop')}>

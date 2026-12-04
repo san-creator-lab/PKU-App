@@ -273,6 +273,69 @@ export type Database = {
           },
         ]
       }
+      story_progress: {
+        Row: {
+          attempts: number
+          best_time_ms: number | null
+          bolts_found: number[]
+          chapter_id: string
+          completed_at: string | null
+          created_at: string
+          family_id: string
+          id: string
+          level_id: string
+          profile_id: string
+          season_id: string
+          stars_earned: number
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          best_time_ms?: number | null
+          bolts_found?: number[]
+          chapter_id: string
+          completed_at?: string | null
+          created_at?: string
+          family_id: string
+          id?: string
+          level_id: string
+          profile_id: string
+          season_id?: string
+          stars_earned?: number
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          best_time_ms?: number | null
+          bolts_found?: number[]
+          chapter_id?: string
+          completed_at?: string | null
+          created_at?: string
+          family_id?: string
+          id?: string
+          level_id?: string
+          profile_id?: string
+          season_id?: string
+          stars_earned?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'story_progress_family_id_fkey'
+            columns: ['family_id']
+            isOneToOne: false
+            referencedRelation: 'families'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'story_progress_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       weekly_challenges: {
         Row: {
           challenge_type: string

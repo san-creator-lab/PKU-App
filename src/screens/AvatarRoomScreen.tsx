@@ -1,5 +1,7 @@
 import { motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
+import { Art } from '@/components/Art'
+import { ComicBolt } from '@/components/ComicIcons'
 import { HeroAvatar } from '@/components/HeroAvatar'
 import { StreakCalendar } from '@/components/StreakCalendar'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
@@ -56,8 +58,9 @@ export function AvatarRoomScreen() {
               ⭐ {hero.coins ?? 0}
             </Link>
           </div>
-          <span className="rounded-[6px] border-2 border-ink bg-comic-yellow px-3 py-1 font-display text-xs font-black text-ink shadow-comic-sm">
-            ⚡ {hero.game_tokens ?? 0} speelbeurten
+          <span className="inline-flex items-center gap-1 rounded-[6px] border-2 border-ink bg-comic-yellow px-3 py-1 font-display text-xs font-black text-ink shadow-comic-sm">
+            <ComicBolt className="h-3.5 w-3.5" />
+            <span>{hero.game_tokens ?? 0} speelbeurten</span>
           </span>
         </div>
       </header>
@@ -84,39 +87,30 @@ export function AvatarRoomScreen() {
         </div>
       </div>
 
-      {/* Arcade + Shop */}
-      <nav className="flex flex-col gap-3" aria-label="Arcade en winkel">
-        <div className="grid grid-cols-2 gap-3">
-          <Link
-            to="/game"
-            className="comic-panel relative flex min-h-[108px] flex-col justify-between overflow-hidden bg-[#BAE6FD] p-3.5"
-          >
-            <span className="comic-heading text-lg text-ink">🕹️ Fuel Rush</span>
-            <span className="text-xs font-bold text-stone-800">
-              Vang bliksems &amp; ontwijk kometen!
+      {/* Main Stripgame + Shop + Oude Arcade */}
+      <nav className="flex flex-col gap-3" aria-label="Stripgame, winkel en oude arcade">
+        <Link
+          to="/strip"
+          className="comic-panel flex min-h-[96px] items-center gap-3 bg-comic-yellow p-4"
+        >
+          <Art name="flits-hero" className="h-20 w-14 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <span className="inline-block rounded border border-ink bg-ink px-2 py-0.5 font-display text-[10px] font-black uppercase text-comic-yellow">
+              Seizoen 1 · Bliksemstad
             </span>
-            <span className="font-display text-xs font-black text-ink">
-              Record: {gear.stats.hiscore} pt
-            </span>
-          </Link>
-
-          <Link
-            to="/game/jump"
-            className="comic-panel relative flex min-h-[108px] flex-col justify-between overflow-hidden bg-[#E9D5FF] p-3.5"
-          >
-            <span className="comic-heading text-lg text-ink">🚀 Astro Sprong</span>
-            <span className="text-xs font-bold text-stone-800">
-              Spring omhoog door de ruimte!
-            </span>
-            <span className="font-display text-xs font-black text-ink">
-              Record: {gear.stats.jumpHiscore} pt
-            </span>
-          </Link>
-        </div>
+            <div className="comic-heading mt-1 text-xl text-ink">
+              SPEEL LEVEL 1!
+            </div>
+            <p className="text-xs font-bold text-stone-800">
+              Ren door 5 stripvakjes en zet de wijklamp aan!
+            </p>
+          </div>
+          <ComicBolt className="h-7 w-7 shrink-0" />
+        </Link>
 
         <Link
           to="/shop"
-          className="comic-panel flex min-h-[76px] items-center justify-between bg-comic-yellow p-4"
+          className="comic-panel flex min-h-[76px] items-center justify-between bg-white p-4"
         >
           <div>
             <div className="comic-heading text-xl text-ink">🛍️ Heldenwinkel</div>
@@ -135,6 +129,38 @@ export function AvatarRoomScreen() {
         limit={Number(hero.daily_protein_limit)}
         streak={hero.streak_current}
       />
+
+      {/* Oude arcade (Fuel Rush & Astro Sprong bewaard als bonus) */}
+      <section aria-label="Oude arcade">
+        <h2 className="comic-heading mb-2 text-lg text-ink">🕹️ Oude arcade</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Link
+            to="/game"
+            className="comic-panel relative flex min-h-[100px] flex-col justify-between overflow-hidden bg-[#BAE6FD] p-3"
+          >
+            <span className="comic-heading text-base text-ink">🕹️ Fuel Rush</span>
+            <span className="text-[11px] font-bold text-stone-800">
+              Vang bliksems &amp; ontwijk kometen!
+            </span>
+            <span className="font-display text-xs font-black text-ink">
+              Record: {gear.stats.hiscore} pt
+            </span>
+          </Link>
+
+          <Link
+            to="/game/jump"
+            className="comic-panel relative flex min-h-[100px] flex-col justify-between overflow-hidden bg-[#E9D5FF] p-3"
+          >
+            <span className="comic-heading text-base text-ink">🚀 Astro Sprong</span>
+            <span className="text-[11px] font-bold text-stone-800">
+              Spring omhoog door de ruimte!
+            </span>
+            <span className="font-display text-xs font-black text-ink">
+              Record: {gear.stats.jumpHiscore} pt
+            </span>
+          </Link>
+        </div>
+      </section>
 
       {/* Gear roadmap */}
       <section aria-label="Uitrusting">

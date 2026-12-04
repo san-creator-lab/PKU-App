@@ -20,7 +20,7 @@ export function GameToastStack() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-3 top-3 z-[88] mx-auto flex max-w-md flex-col gap-2"
+      className="pointer-events-none fixed inset-x-3 bottom-24 z-[70] mx-auto flex max-w-md flex-col gap-2"
       aria-live="polite"
     >
       <AnimatePresence>
@@ -62,9 +62,9 @@ function ToastItem({
 
   return (
     <motion.div
-      initial={{ y: -70, opacity: 0, scale: 0.9 }}
+      initial={{ y: 40, opacity: 0, scale: 0.94 }}
       animate={{ y: 0, opacity: 1, scale: 1 }}
-      exit={{ y: -40, opacity: 0, scale: 0.92 }}
+      exit={{ y: 30, opacity: 0, scale: 0.94 }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
       className={`pointer-events-auto flex items-center gap-3 rounded-[10px] border-[3px] border-ink px-3.5 py-2.5 text-ink shadow-[4px_4px_0_#141414] ${
         TONE_BG[toast.tone]

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect } from 'react'
+import { ComicBolt } from '@/components/ComicIcons'
 import type { RewardBurst } from '@/hooks/useAppStore'
 import { buzz, HAPTIC } from '@/lib/haptics'
 import { MEAL_EMOJI, MEAL_LABELS, t } from '@/lib/i18n'
@@ -29,7 +30,7 @@ export function RewardCelebration({
   }, [burst, onDone])
 
   return (
-    <AnimatePresence>
+    <AnimatePresence mode="wait">
       {burst && (
         <motion.div
           key={burst.id}
@@ -99,6 +100,20 @@ export function RewardCelebration({
               </motion.div>
             )}
 
+            {burst.autoClaimedMissions && burst.autoClaimedMissions.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
+                {burst.autoClaimedMissions.map((title) => (
+                  <span
+                    key={title}
+                    className="inline-flex items-center gap-1 rounded border-2 border-ink bg-ink px-2.5 py-0.5 font-display text-xs font-black text-comic-yellow shadow-comic-sm"
+                  >
+                    <span>🎯</span>
+                    <span>Missie gehaald: {title}!</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* Loot chips */}
             <div className="mt-4 flex items-center justify-center gap-2">
               <div className="flex-1 rounded-[8px] border-[3px] border-ink bg-white px-2 py-2.5 shadow-comic-sm">
@@ -134,13 +149,14 @@ export function RewardCelebration({
             <button
               type="button"
               onClick={onDone}
-              className={`mt-4 min-h-[48px] w-full rounded-[8px] border-[3px] border-ink font-display text-lg font-black uppercase shadow-comic transition active:translate-x-[1px] active:translate-y-[1px] ${
+              className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] border-[3px] border-ink font-display text-lg font-black uppercase shadow-comic transition active:translate-x-[1px] active:translate-y-[1px] ${
                 burst.isCrit
                   ? 'bg-comic-red text-white'
                   : 'bg-comic-yellow text-ink'
               }`}
             >
-              KA-BOEM! ⚡
+              <span>KA-BOEM!</span>
+              <ComicBolt className="h-5 w-5 shrink-0" />
             </button>
           </motion.div>
         </motion.div>

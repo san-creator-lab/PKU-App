@@ -13,6 +13,7 @@
     "build": "tsc -b && vite build",
     "build:pages": "VITE_BASE_PATH=/PKU-App/ npm run build",
     "lint": "eslint src scripts supabase/functions --ext ts,tsx,mjs --report-unused-disable-directives --max-warnings 0",
+    "test": "vitest run",
     "preview": "vite preview",
     "icons": "node scripts/generate-icons.mjs",
     "gen:foods": "node scripts/gen-seed-foods.mjs",
@@ -25,6 +26,7 @@
     "@supabase/supabase-js": "^2.47.10",
     "framer-motion": "^11.15.0",
     "idb": "^8.0.0",
+    "phaser": "^4.2.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.1",
@@ -50,6 +52,7 @@
     "typescript": "~5.6.3",
     "vite": "^5.4.11",
     "vite-plugin-pwa": "^0.21.1",
-    "vite-plugin-singlefile": "^2.3.3"
+    "vite-plugin-singlefile": "^2.3.3",
+    "vitest": "^2.1.9"
   }
 }

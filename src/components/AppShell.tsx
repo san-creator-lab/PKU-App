@@ -26,10 +26,22 @@ export function AppShell() {
   const popBadge = useAppStore((s) => s.popBadge)
   const celebration = useAppStore((s) => s.celebration)
   const clearCelebration = useAppStore((s) => s.clearCelebration)
+  const levelUpPending = useAppStore((s) => s.levelUpPending)
+  const dismissLevelUp = useAppStore((s) => s.dismissLevelUp)
   const rewardBurst = useAppStore((s) => s.rewardBurst)
   const dismissRewardBurst = useAppStore((s) => s.dismissRewardBurst)
   const location = useLocation()
   useAlerts()
+
+  // Central modal queue: never show more than 1 modal at a time.
+  // Order: 1) reward burst, 2) level-up, 3) new badge card.
+  const activeModal: 'reward' | 'levelup' | 'badge' | null = rewardBurst
+    ? 'reward'
+    : levelUpPending
+      ? 'levelup'
+      : badgeQueue.length > 0
+        ? 'badge'
+        : null
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
 
@@ -62,7 +74,7 @@ export function AppShell() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
-      <GameToastStack />
+      {activeModal === null && <GameToastStack />}
 
       <AnimatePresence>
         {(!online || outboxPending > 0) && (
@@ -220,11 +232,17 @@ export function AppShell() {
         </div>
       </nav>
 
-      {/* celebration overlays */}
+      {/* celebration overlays (strictly max 1 modal at a time) */}
       {celebration && <Confetti onDone={clearCelebration} />}
-      {celebration === 'levelup' && <LevelUpOverlay onDone={clearCelebration} />}
-      <RewardCelebration burst={rewardBurst} onDone={dismissRewardBurst} />
-      <BadgeModal badge={badgeQueue[0] ?? null} onClose={popBadge} />
+      <RewardCelebration
+        burst={activeModal === 'reward' ? rewardBurst : null}
+        onDone={dismissRewardBurst}
+      />
+      {activeModal === 'levelup' && <LevelUpOverlay onDone={dismissLevelUp} />}
+      <BadgeModal
+        badge={activeModal === 'badge' ? (badgeQueue[0] ?? null) : null}
+        onClose={popBadge}
+      />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath } from 'node:url'
@@ -6,8 +6,22 @@ import { fileURLToPath } from 'node:url'
 const base = process.env.VITE_BASE_PATH || '/'
 
 // https://vite.dev/config/
-export default defineConfig({
-  base,
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const leakedVoiceKey =
+    (process.env.VITE_ELEVENLABS_API_KEY ?? '').trim() ||
+    (env.VITE_ELEVENLABS_API_KEY ?? '').trim()
+
+  if (command === 'build' && leakedVoiceKey) {
+    throw new Error(
+      '[Hero Fuel Security Guard] VITE_ELEVENLABS_API_KEY must NEVER be set in client builds. ' +
+        'Store ELEVENLABS_API_KEY (without VITE_ prefix) only in Supabase Edge Function secrets ' +
+        'or local offline audio scripts.',
+    )
+  }
+
+  return {
+    base,
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -43,12 +57,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'assets/game/ch1/**/*.{webp,png}'],
         // OCR assets are multi-MB: cached at runtime on first scan instead.
         // Non-Latin font subsets are never used by the NL/EN UI.
         globIgnores: [
           'tesseract/**',
           'tessdata/**',
+          'assets/game/ch[2-6]/**',
           '**/*{cyrillic,vietnamese,hebrew,greek}*',
         ],
         navigateFallback: 'index.html',
@@ -81,8 +96,10 @@ export default defineConfig({
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-motion': ['framer-motion'],
           'vendor-supabase': ['@supabase/supabase-js'],
+          'vendor-phaser': ['phaser'],
         },
       },
     },
   },
+  }
 })

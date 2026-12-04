@@ -13,6 +13,8 @@ import type {
   Profile,
   SessionInfo,
   SignUpInput,
+  StoryProgress,
+  StoryProgressUpsert,
   Unsubscribe,
   WeeklyChallenge,
 } from './types'
@@ -287,6 +289,40 @@ export class SupabaseBackend implements Backend {
     return data
   }
 
+  // -- stripgame story progress ---------------------------------------------
+
+  async listStoryProgress(): Promise<StoryProgress[]> {
+    const { data, error } = await this.client.from('story_progress').select()
+    if (error) throw error
+    return data
+  }
+
+  async upsertStoryProgress(input: StoryProgressUpsert): Promise<StoryProgress> {
+    const profile = await this.getMyProfile()
+    if (!profile?.family_id) throw new Error('no_family')
+    const { data, error } = await this.client
+      .from('story_progress')
+      .upsert(
+        {
+          family_id: profile.family_id,
+          profile_id: input.profile_id,
+          season_id: input.season_id,
+          chapter_id: input.chapter_id,
+          level_id: input.level_id,
+          completed_at: input.completed_at ?? null,
+          stars_earned: input.stars_earned,
+          bolts_found: input.bolts_found,
+          attempts: input.attempts,
+          best_time_ms: input.best_time_ms ?? null,
+        },
+        { onConflict: 'profile_id,season_id,chapter_id,level_id' },
+      )
+      .select()
+      .single()
+    if (error) throw error
+    return data
+  }
+
   // -- realtime -------------------------------------------------------------
 
   subscribe(familyId: string, onEvent: (e: FamilyDataEvent) => void): Unsubscribe {
@@ -340,6 +376,24 @@ export class SupabaseBackend implements Backend {
             row: (payload.eventType === 'DELETE'
               ? payload.old
               : payload.new) as Badge,
+          })
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'story_progress',
+          filter: `family_id=eq.${familyId}`,
+        },
+        (payload) => {
+          onEvent({
+            table: 'story_progress',
+            type: payload.eventType as FamilyDataEvent['type'],
+            row: (payload.eventType === 'DELETE'
+              ? payload.old
+              : payload.new) as StoryProgress,
           })
         },
       )

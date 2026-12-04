@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ComicBolt } from '@/components/ComicIcons'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { getAlertPrefs, setAlertPrefs } from '@/hooks/useAlerts'
 import { backend } from '@/lib/backend'
@@ -8,21 +9,18 @@ import { addDays, todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { gramsToPhe } from '@/lib/gamification'
 import { t, type Lang } from '@/lib/i18n'
+import { getBusVolume, setBusVolume, type AudioBus } from '@/lib/audio'
 import { setSoundEnabled, sfx, soundEnabled } from '@/lib/sfx'
 import {
-  fetchElevenLabsVoices,
-  getElevenLabsKey,
   getSelectedVoiceId,
   HERO_VOICE_PRESETS,
-  isElevenLabsConfigured,
-  setElevenLabsKey,
+  isEdgeVoiceConfigured,
   setSelectedVoiceId,
   setVoiceEnabled,
   speak,
-  testElevenLabsVoice,
+  testHeroVoice,
   voiceEnabled,
   voiceSupported,
-  type AccountVoice,
 } from '@/lib/voice'
 
 export function SettingsScreen() {
@@ -33,6 +31,7 @@ export function SettingsScreen() {
   const entries = useAppStore((s) => s.entries)
   const updateProfile = useAppStore((s) => s.updateProfile)
   const setPotionTarget = useAppStore((s) => s.setPotionTarget)
+  const setDailyPlayLimitMinutes = useAppStore((s) => s.setDailyPlayLimitMinutes)
   const switchDemoRole = useAppStore((s) => s.switchDemoRole)
   const setLanguage = useAppStore((s) => s.setLanguage)
   const lang = useAppStore((s) => s.lang)
@@ -49,10 +48,12 @@ export function SettingsScreen() {
   const [alerts, setAlerts] = useState(getAlertPrefs())
   const [sound, setSound] = useState(soundEnabled())
   const [voice, setVoice] = useState(voiceEnabled())
-  const [elevenKey, setElevenKeyState] = useState(getElevenLabsKey())
+  const [volumes, setVolumes] = useState<Record<AudioBus, number>>({
+    music: getBusVolume('music'),
+    sfx: getBusVolume('sfx'),
+    voice: getBusVolume('voice'),
+  })
   const [voiceId, setVoiceIdState] = useState(getSelectedVoiceId())
-  const [accountVoices, setAccountVoices] = useState<AccountVoice[]>([])
-  const [loadingVoices, setLoadingVoices] = useState(false)
   const [testingVoice, setTestingVoice] = useState(false)
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -63,32 +64,10 @@ export function SettingsScreen() {
     await updateProfile(hero.id, { daily_protein_limit: next })
   }
 
-  function handleSaveKey(nextKey: string) {
-    setElevenKeyState(nextKey)
-    setElevenLabsKey(nextKey)
-    setVoiceStatus(null)
-  }
-
   function handleSelectVoice(nextId: string) {
     setVoiceIdState(nextId)
     setSelectedVoiceId(nextId)
     setVoiceStatus(null)
-  }
-
-  async function handleLoadMyVoices() {
-    setLoadingVoices(true)
-    setVoiceStatus(null)
-    try {
-      const list = await fetchElevenLabsVoices(elevenKey)
-      setAccountVoices(list)
-      setVoiceStatus(`${list.length} stemmen geladen uit jouw ElevenLabs-account!`)
-    } catch {
-      setVoiceStatus(
-        'Kon stemmen niet ophalen. Controleer je API-key (zet evt. Voices-read aan, of kies direct Charlie hierboven).',
-      )
-    } finally {
-      setLoadingVoices(false)
-    }
   }
 
   async function handleTestVoice() {
@@ -99,22 +78,17 @@ export function SettingsScreen() {
         setVoiceEnabled(true)
         setVoice(true)
       }
-      if (isElevenLabsConfigured()) {
-        const ok = await testElevenLabsVoice(
-          `Ka-boem! Hoi ${hero?.display_name ?? 'held'}! Samen zijn wij een topteam!`,
-          voiceId,
-        )
-        setVoiceStatus(
-          ok
-            ? '✅ ElevenLabs-heldenstem klinkt luid en duidelijk!'
-            : '⚠️ ElevenLabs gaf geen audio terug — check of je API-key Text-to-Speech rechten heeft.',
-        )
-      } else {
-        speak(`Ka-boem! Hoi ${hero?.display_name ?? 'held'}! Vul een ElevenLabs key in voor de echte stripheld-stem!`)
-        setVoiceStatus('Standaard browserstem afgespeeld (vul je ElevenLabs API-key in voor Charlie!).')
-      }
+      const mode = await testHeroVoice(
+        `Ka-boem! Hoi ${hero?.display_name ?? 'held'}! Samen zijn wij een topteam!`,
+        voiceId,
+      )
+      setVoiceStatus(
+        mode === 'edge'
+          ? '✅ Heldenstem via server klinkt luid en duidelijk!'
+          : '✅ Nederlandse browserstem afgespeeld (vooraf opgenomen clips en serverstem worden automatisch gebruikt zodra actief).',
+      )
     } catch {
-      setVoiceStatus('Afspelen mislukt — controleer je internetverbinding en API-key.')
+      setVoiceStatus('Afspelen mislukt — probeer nog eens of controleer je geluid.')
     } finally {
       setTestingVoice(false)
     }
@@ -144,7 +118,7 @@ export function SettingsScreen() {
     }
   }
 
-  const elevenActive = isElevenLabsConfigured()
+  const edgeVoiceActive = isEdgeVoiceConfigured()
 
   return (
     <div className="flex flex-col gap-4 p-4 pt-5">
@@ -180,37 +154,22 @@ export function SettingsScreen() {
         </section>
       )}
 
-      {/* ElevenLabs Superhero Voice Studio */}
-      <section className="comic-panel flex flex-col gap-3 p-4" aria-label="Stripheld-stem ElevenLabs">
+      {/* Superhero Voice Studio (client-keyless: static clips -> Edge Function -> Web Speech) */}
+      <section className="comic-panel flex flex-col gap-3 p-4" aria-label="Stripheld-stem">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="comic-heading text-lg text-ink">🎙️ Stripheld-stem (ElevenLabs)</h2>
+          <h2 className="comic-heading text-lg text-ink">🎙️ Stripheld-stem</h2>
           <span
             className={`rounded border-2 border-ink px-2 py-0.5 font-display text-[11px] font-black ${
-              elevenActive ? 'bg-comic-green text-ink' : 'bg-paper text-stone-700'
+              edgeVoiceActive ? 'bg-comic-green text-ink' : 'bg-paper text-stone-700'
             }`}
           >
-            {elevenActive ? '✓ ElevenLabs actief' : 'Browserstem'}
+            {edgeVoiceActive ? '✓ Cloud-stem actief' : 'Lokale stem'}
           </span>
         </div>
 
         <p className="text-xs font-semibold text-stone-700">
-          Plak hier je ElevenLabs API-sleutel voor een echte Nederlandse tekenfilm/stripheld-stem! Je sleutel blijft <strong>alleen lokaal op dit toestel</strong> bewaard en zinnen worden automatisch gecachet.
+          Vaste heldenteksten spelen direct af zonder sleutel. Live-stemmen lopen veilig via de server (Supabase Edge Function), met Nederlandse browserstem als terugval.
         </p>
-
-        <div>
-          <label className="mb-1 block text-xs font-bold text-ink" htmlFor="el-key">
-            ElevenLabs API Key
-          </label>
-          <input
-            id="el-key"
-            type="password"
-            autoComplete="off"
-            className="input-hero font-mono text-sm"
-            placeholder="sk_..."
-            value={elevenKey}
-            onChange={(e) => handleSaveKey(e.target.value)}
-          />
-        </div>
 
         <div>
           <span className="mb-1.5 block text-xs font-bold text-ink">
@@ -228,8 +187,13 @@ export function SettingsScreen() {
                     selected ? 'bg-comic-yellow' : 'bg-white'
                   }`}
                 >
-                  <div className="font-display text-sm font-black text-ink">
-                    {preset.emoji} {preset.name}
+                  <div className="flex items-center gap-1 font-display text-sm font-black text-ink">
+                    {preset.emoji === '⚡' ? (
+                      <ComicBolt className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <span aria-hidden="true">{preset.emoji}</span>
+                    )}
+                    <span>{preset.name}</span>
                   </div>
                   <div className="text-[11px] font-semibold leading-tight text-stone-700">
                     {preset.tagline}
@@ -240,56 +204,13 @@ export function SettingsScreen() {
           </div>
         </div>
 
-        {/* Optional: load custom voices from the user's ElevenLabs account */}
-        {elevenKey.trim().length > 10 && (
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              disabled={loadingVoices}
-              onClick={() => void handleLoadMyVoices()}
-              className="btn-ghost min-h-[40px] py-1.5 text-xs"
-            >
-              {loadingVoices
-                ? 'Stemmen laden…'
-                : '🔄 Laad ook eigen stemmen uit mijn ElevenLabs-account'}
-            </button>
-
-            {accountVoices.length > 0 && (
-              <div>
-                <label className="mb-1 block text-xs font-bold text-ink" htmlFor="el-account-voice">
-                  Of kies uit jouw ElevenLabs Voice Library:
-                </label>
-                <select
-                  id="el-account-voice"
-                  className="input-hero py-2 text-sm"
-                  value={voiceId}
-                  onChange={(e) => handleSelectVoice(e.target.value)}
-                >
-                  {HERO_VOICE_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.emoji} {p.name} (Aanbevolen preset)
-                    </option>
-                  ))}
-                  {accountVoices
-                    .filter((av) => !HERO_VOICE_PRESETS.some((p) => p.id === av.voice_id))
-                    .map((av) => (
-                      <option key={av.voice_id} value={av.voice_id}>
-                        🎤 {av.name} {av.category ? `(${av.category})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            )}
-          </div>
-        )}
-
         <button
           type="button"
           disabled={testingVoice}
           onClick={() => void handleTestVoice()}
           className="btn-hero min-h-[46px] text-base"
         >
-          {testingVoice ? 'Stem genereren… 🎙️' : '🔊 Test stripheld-stem!'}
+          {testingVoice ? 'Stem testen… 🎙️' : '🔊 Test stripheld-stem!'}
         </button>
 
         {voiceStatus && (
@@ -390,6 +311,35 @@ export function SettingsScreen() {
         </div>
       </section>
 
+      {/* Parent-configurable daily Stripgame playtime limit */}
+      <section className="comic-panel flex flex-col gap-2 p-4" aria-label="Dagelijkse speeltijd">
+        <div className="flex items-center justify-between">
+          <h2 className="comic-heading text-lg text-ink">⏱️ Dagelijkse speeltijd</h2>
+          <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
+            {gear.dailyPlayLimitMinutes} min / dag
+          </span>
+        </div>
+        <p className="text-xs font-semibold text-stone-600">
+          Gezond spelen: na deze tijd krijgt Flits een vriendelijke pauzemelding (standaard 15 minuten).
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {[10, 15, 20, 30].map((mins) => (
+            <button
+              key={mins}
+              type="button"
+              onClick={() => void setDailyPlayLimitMinutes(mins)}
+              className={`min-h-[44px] flex-1 rounded-[6px] border-2 border-ink font-display text-sm font-black shadow-comic-sm ${
+                gear.dailyPlayLimitMinutes === mins
+                  ? 'bg-comic-yellow text-ink'
+                  : 'bg-white text-stone-700'
+              }`}
+            >
+              {mins} min
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* family */}
       <section className="comic-panel flex flex-col gap-2 p-4" aria-label={t('settings.family')}>
         <h2 className="comic-heading text-lg text-ink">{t('settings.family')} 🛡️</h2>
@@ -450,6 +400,39 @@ export function SettingsScreen() {
             if (next) sfx.coin()
           }}
         />
+
+        {/* 3-bus audio volume sliders (M1) */}
+        <div className="flex flex-col gap-2 rounded-[8px] border-2 border-ink bg-paper p-3">
+          <div className="font-display text-xs font-black uppercase text-ink">
+            Stripgame geluidsmixer
+          </div>
+          {(
+            [
+              ['music', '🎵 Muziek'],
+              ['sfx', '💥 Geluidseffecten'],
+              ['voice', '🎙️ Stem'],
+            ] as const
+          ).map(([bus, label]) => (
+            <label key={bus} className="flex items-center justify-between gap-3 text-xs font-bold text-ink">
+              <span className="w-32 shrink-0">{label}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(volumes[bus] * 100)}
+                onChange={(e) => {
+                  const val = Number(e.target.value) / 100
+                  setBusVolume(bus, val)
+                  setVolumes((prev) => ({ ...prev, [bus]: val }))
+                }}
+                className="flex-1 accent-comic-red"
+              />
+              <span className="w-9 text-right font-display text-xs font-black tabular-nums">
+                {Math.round(volumes[bus] * 100)}%
+              </span>
+            </label>
+          ))}
+        </div>
 
         {voiceSupported() && (
           <ToggleRow

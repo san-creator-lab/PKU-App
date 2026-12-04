@@ -32,7 +32,8 @@ export const COINS = {
 
 export const MAX_TOKENS = 5
 export const MAX_SHIELDS = 2
-export const DEFAULT_POTION_TARGET = 3
+export const DEFAULT_POTION_TARGET = 2
+export const DEFAULT_DAILY_PLAY_LIMIT_MINUTES = 15
 
 /** Coins for an arcade run: 1 per 10 points, capped. */
 export function coinsForScore(score: number): number {
@@ -58,6 +59,13 @@ export interface GearDaily {
   stampBonusClaimed: boolean
   gamesPlayed: number
   potionsTaken: number
+  /** Seconds spent playing the Stripgame today (checked against dailyPlayLimitMinutes). */
+  playSecondsToday: number
+}
+
+export interface DayLogMeta {
+  potions?: number
+  approved?: boolean
 }
 
 export interface GearStats {
@@ -71,10 +79,27 @@ export interface GearStats {
 export interface Gear {
   owned: string[]
   equipped: Partial<Record<GearSlot, string>>
-  /** Daily amino acid mixture target (0 = disabled, default 3). */
+  /** Daily amino acid mixture target (0 = disabled, default 2). */
   potionTarget: number
+  /** Parent-configurable daily Stripgame playtime limit in minutes (default 15). */
+  dailyPlayLimitMinutes: number
   daily: GearDaily
+  /** Compact per-day history (last 60 days) for fair logstreak evaluation & parent sign-off. */
+  dailyLog: Record<string, DayLogMeta>
   stats: GearStats
+}
+
+/** Keep at most the most recent 60 ISO date entries in dailyLog. */
+export function pruneDailyLog(
+  log: Record<string, DayLogMeta>,
+  maxDays = 60,
+): Record<string, DayLogMeta> {
+  const keys = Object.keys(log).sort()
+  if (keys.length <= maxDays) return log
+  const keep = keys.slice(keys.length - maxDays)
+  const pruned: Record<string, DayLogMeta> = {}
+  for (const k of keep) pruned[k] = log[k]
+  return pruned
 }
 
 const EMPTY_DAILY = (date: string): GearDaily => ({
@@ -85,6 +110,7 @@ const EMPTY_DAILY = (date: string): GearDaily => ({
   stampBonusClaimed: false,
   gamesPlayed: 0,
   potionsTaken: 0,
+  playSecondsToday: 0,
 })
 
 /** Read the jsonb gear bag with defaults; daily resets on a new day. */
@@ -98,11 +124,39 @@ export function parseGear(profile: Profile | null): Gear {
     Number.isFinite(rawTarget) && rawTarget >= 0 && rawTarget <= 5
       ? Math.round(rawTarget)
       : DEFAULT_POTION_TARGET
+  const rawLimit = Number(raw.dailyPlayLimitMinutes)
+  const dailyPlayLimitMinutes =
+    Number.isFinite(rawLimit) && rawLimit >= 5 && rawLimit <= 60
+      ? Math.round(rawLimit)
+      : DEFAULT_DAILY_PLAY_LIMIT_MINUTES
+
+  const rawDailyLog =
+    raw.dailyLog && typeof raw.dailyLog === 'object' ? raw.dailyLog : {}
+  const dailyLog: Record<string, DayLogMeta> = {}
+  for (const [dateKey, meta] of Object.entries(rawDailyLog)) {
+    if (meta && typeof meta === 'object') {
+      dailyLog[dateKey] = {
+        potions:
+          typeof meta.potions === 'number' && Number.isFinite(meta.potions)
+            ? Math.max(0, Math.round(meta.potions))
+            : undefined,
+        approved: Boolean(meta.approved) || undefined,
+      }
+    }
+  }
+  // Preserve previous day's potionsTaken in dailyLog when rolling over to a new day
+  if (raw.daily && raw.daily.date && raw.daily.date !== today && (raw.daily.potionsTaken ?? 0) > 0) {
+    dailyLog[raw.daily.date] = {
+      ...dailyLog[raw.daily.date],
+      potions: Math.max(dailyLog[raw.daily.date]?.potions ?? 0, Number(raw.daily.potionsTaken) || 0),
+    }
+  }
 
   return {
     owned: Array.isArray(raw.owned) ? raw.owned : [],
     equipped: raw.equipped ?? {},
     potionTarget,
+    dailyPlayLimitMinutes,
     daily: {
       date: daily.date,
       claimed: Array.isArray(daily.claimed) ? daily.claimed : [],
@@ -111,7 +165,9 @@ export function parseGear(profile: Profile | null): Gear {
       stampBonusClaimed: Boolean(daily.stampBonusClaimed),
       gamesPlayed: Number(daily.gamesPlayed) || 0,
       potionsTaken: Math.max(0, Number(daily.potionsTaken) || 0),
+      playSecondsToday: Math.max(0, Number(daily.playSecondsToday) || 0),
     },
+    dailyLog: pruneDailyLog(dailyLog),
     stats: {
       coinsEarned: Number(raw.stats?.coinsEarned) || 0,
       allDailiesCount: Number(raw.stats?.allDailiesCount) || 0,

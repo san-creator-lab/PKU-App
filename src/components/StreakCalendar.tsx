@@ -1,7 +1,9 @@
+import { ComicBolt } from '@/components/ComicIcons'
+import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import type { FoodEntry } from '@/lib/backend'
 import { addDays, todayISO } from '@/lib/dates'
-import { dayTotal } from '@/lib/gamification'
-import { streakMultiplier } from '@/lib/economy'
+import { parseGear, streakMultiplier } from '@/lib/economy'
+import { isCompleteLogDay } from '@/lib/gamification'
 
 interface Props {
   entries: FoodEntry[]
@@ -9,25 +11,37 @@ interface Props {
   streak: number
 }
 
-/** Last 14 days at a glance: flames for green days, moons for tough ones. */
-export function StreakCalendar({ entries, limit, streak }: Props) {
+/** Last 14 days at a glance: flames for complete log days, moons for partial/missed ones. */
+export function StreakCalendar({ entries, streak }: Props) {
+  const myProfile = useAppStore((s) => s.myProfile)
+  const familyProfiles = useAppStore((s) => s.familyProfiles)
+  const hero = heroProfileOf({ familyProfiles, myProfile })
+  const gear = parseGear(hero)
   const today = todayISO()
+
   const days = Array.from({ length: 14 }, (_, i) => {
     const date = addDays(today, -(13 - i))
     const has = entries.some((e) => e.date === date)
-    const total = dayTotal(entries, date)
+    const meta = gear.dailyLog[date]
+    const complete = isCompleteLogDay({
+      entries,
+      date,
+      potionsTaken: meta?.potions ?? (gear.daily.date === date ? gear.daily.potionsTaken : 0),
+      potionTarget: gear.potionTarget,
+      parentApproved: Boolean(meta?.approved),
+    })
     const isToday = date === today
-    let icon = '·'
+    let icon: string | 'bolt' = '·'
     let label = 'geen data'
-    if (has && total <= limit) {
+    if (complete) {
       icon = '🔥'
-      label = 'binnen budget'
+      label = 'compleet gelogd'
     } else if (has) {
       icon = '🌙'
-      label = 'zware dag'
+      label = 'deels gelogd'
     }
     if (isToday) {
-      icon = has ? '⚡' : '…'
+      icon = has ? 'bolt' : '…'
       label = 'vandaag'
     }
     return { date, icon, label, isToday }
@@ -38,7 +52,7 @@ export function StreakCalendar({ entries, limit, streak }: Props) {
   return (
     <div className="comic-panel p-4" aria-label="Streak-kalender">
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="comic-heading text-lg text-ink">Jouw streak 🔥</h2>
+        <h2 className="comic-heading text-lg text-ink">Jouw logstreak 🔥</h2>
         {mult > 1 ? (
           <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
             XP ×{mult} actief!
@@ -57,12 +71,18 @@ export function StreakCalendar({ entries, limit, streak }: Props) {
             title={`${d.date}: ${d.label}`}
             aria-label={`${d.date}: ${d.label}`}
           >
-            <span aria-hidden="true">{d.icon}</span>
+            {d.icon === 'bolt' ? (
+              <ComicBolt className="h-5 w-5" />
+            ) : (
+              <span aria-hidden="true">{d.icon}</span>
+            )}
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs font-semibold text-stone-600">
-        🔥 = binnen budget · 🌙 = schild vangt &apos;m op · ⚡ = vandaag
+      <p className="mt-2 flex flex-wrap items-center gap-1 text-xs font-semibold text-stone-600">
+        <span>🔥 = compleet gelogd · 🌙 = schild vangt &apos;m op ·</span>
+        <ComicBolt className="h-3.5 w-3.5" />
+        <span>= vandaag</span>
       </p>
     </div>
   )

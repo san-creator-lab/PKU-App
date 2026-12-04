@@ -1,10 +1,14 @@
 import type { FoodEntry, Profile } from './backend/types'
+import { addDays, weekStartISO } from './dates'
+import { COINS, streakMultiplier, type Gear } from './economy'
 
 // -- XP -----------------------------------------------------------------
 
 export const XP = {
   LOG_MEAL: 10,
   SCAN_LABEL: 15,
+  COMPLETE_LOG_DAY: 50,
+  /** @deprecated Use COMPLETE_LOG_DAY — streaks reward complete logging, never eating less. */
   UNDER_LIMIT_DAY: 50,
   STREAK_MILESTONE: 100,
 } as const
@@ -58,9 +62,154 @@ export const ZONE_COLORS: Record<PowerZone, string> = {
   over: '#64748B',
 }
 
-// -- Streaks ----------------------------------------------------------------
+// -- Streaks (Logstreak: complete logging, NEVER protein budget) ------------
 
 export const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100] as const
+export const MIN_MEALS_FOR_COMPLETE_DAY = 3
+
+/**
+ * A day counts as complete for the child's Logstreak when EITHER:
+ * - A parent signed off the day in HQ (e.g. vacation / sleepover), OR
+ * - At least 3 eating moments were logged AND the daily Superdrankje target
+ *   was reached (or potionTarget === 0).
+ *
+ * Protein total vs. daily budget NEVER affects the Logstreak — going over
+ * budget costs nothing in the game.
+ */
+export function isCompleteLogDay(params: {
+  entries: FoodEntry[]
+  date: string
+  potionsTaken: number
+  potionTarget: number
+  parentApproved?: boolean
+}): boolean {
+  if (params.parentApproved) return true
+  const mealCount = params.entries.filter((e) => e.date === params.date).length
+  const mealsOk = mealCount >= MIN_MEALS_FOR_COMPLETE_DAY
+  const potionsOk =
+    params.potionTarget <= 0 || params.potionsTaken >= params.potionTarget
+  return mealsOk && potionsOk
+}
+
+export interface StreakEvaluationResult {
+  streak: number
+  best: number
+  shields: number
+  lastEvaluated: string | null
+  shieldsRefilledOn: string | null
+  xpEarned: number
+  coinsEarned: number
+  milestonesHit: string[]
+  changed: boolean
+}
+
+/**
+ * Pure Logstreak evaluator: closes out completed days up to yesterday.
+ * Shields protect a missed day and refill to 1 every Monday.
+ */
+export function computeStreakEvaluation(params: {
+  entries: FoodEntry[]
+  hero: Pick<
+    Profile,
+    | 'streak_current'
+    | 'streak_best'
+    | 'streak_shields'
+    | 'streak_last_date'
+    | 'shields_refilled_on'
+  >
+  gear: Pick<Gear, 'potionTarget' | 'daily' | 'dailyLog'>
+  today: string
+  maxCatchupDays?: number
+}): StreakEvaluationResult {
+  const { entries, hero, gear, today, maxCatchupDays = 30 } = params
+  const yesterday = addDays(today, -1)
+
+  const firstEntryDate = entries.length
+    ? entries.reduce((min, e) => (e.date < min ? e.date : min), entries[0].date)
+    : null
+  const logDates = Object.keys(gear.dailyLog).sort()
+  const firstApprovedDate = logDates.find((d) => gear.dailyLog[d]?.approved) ?? null
+  const earliestActivity =
+    firstEntryDate && firstApprovedDate
+      ? firstEntryDate < firstApprovedDate
+        ? firstEntryDate
+        : firstApprovedDate
+      : (firstEntryDate ?? firstApprovedDate)
+
+  let streak = hero.streak_current
+  let best = hero.streak_best
+  let shields = hero.streak_shields
+  let lastEvaluated = hero.streak_last_date
+  let xpEarned = 0
+  let coinsEarned = 0
+  const milestonesHit: string[] = []
+
+  let cursor = lastEvaluated
+    ? addDays(lastEvaluated, 1)
+    : (earliestActivity ?? today)
+  if (cursor < addDays(today, -maxCatchupDays)) {
+    streak = 0
+    cursor = addDays(today, -maxCatchupDays)
+  }
+
+  while (cursor <= yesterday) {
+    const meta = gear.dailyLog[cursor]
+    const potionsTaken =
+      meta?.potions ?? (gear.daily.date === cursor ? gear.daily.potionsTaken : 0)
+    const complete = isCompleteLogDay({
+      entries,
+      date: cursor,
+      potionsTaken,
+      potionTarget: gear.potionTarget,
+      parentApproved: Boolean(meta?.approved),
+    })
+
+    if (complete) {
+      streak += 1
+      best = Math.max(best, streak)
+      xpEarned += Math.round(XP.COMPLETE_LOG_DAY * streakMultiplier(streak))
+      coinsEarned += COINS.GREEN_DAY
+      const badge = streakBadgeType(streak)
+      if (badge) {
+        milestonesHit.push(badge)
+        xpEarned += XP.STREAK_MILESTONE
+        coinsEarned += COINS.STREAK_MILESTONE
+      }
+    } else if (shields > 0) {
+      shields -= 1
+    } else {
+      streak = 0
+    }
+    lastEvaluated = cursor
+    cursor = addDays(cursor, 1)
+  }
+
+  const thisWeek = weekStartISO(today)
+  let shieldsRefilledOn = hero.shields_refilled_on
+  if (shields < 1 && (shieldsRefilledOn === null || shieldsRefilledOn < thisWeek)) {
+    shields = 1
+    shieldsRefilledOn = thisWeek
+  }
+
+  const changed =
+    streak !== hero.streak_current ||
+    best !== hero.streak_best ||
+    shields !== hero.streak_shields ||
+    lastEvaluated !== hero.streak_last_date ||
+    shieldsRefilledOn !== hero.shields_refilled_on
+
+  return {
+    streak,
+    best,
+    shields,
+    lastEvaluated,
+    shieldsRefilledOn,
+    xpEarned,
+    coinsEarned,
+    milestonesHit,
+    changed,
+  }
+}
 
 // -- Badges -------------------------------------------------------------------
 
@@ -82,7 +231,7 @@ export const BADGES: BadgeDef[] = [
     type: 'streak_3',
     emoji: '✨',
     name: 'Goede start',
-    description: '3 dagen op rij binnen je brandstof-budget',
+    description: '3 dagen op rij compleet gelogd',
   },
   {
     type: 'on_fire',
@@ -124,7 +273,7 @@ export const BADGES: BadgeDef[] = [
     type: 'perfect_week',
     emoji: '🌟',
     name: 'Perfecte week',
-    description: 'Een hele week (ma t/m zo) binnen je budget',
+    description: 'Een hele week (ma t/m zo) compleet gelogd',
   },
   {
     type: 'sidekick_helper',
@@ -239,6 +388,42 @@ export const BADGES: BadgeDef[] = [
     emoji: '🔮',
     name: 'Kristalkraker',
     description: 'Breek je eerste dagelijkse Energie-kristal open',
+  },
+  {
+    type: 'district_stroomhuis',
+    emoji: '💡',
+    name: 'Licht in het Stroomhuis',
+    description: 'Zet de wijklamp van Hoofdstuk 1 weer aan!',
+  },
+  {
+    type: 'district_havenbrug',
+    emoji: '🌉',
+    name: 'Held van de Havenbrug',
+    description: 'Zet de wijklamp van Hoofdstuk 2 weer aan!',
+  },
+  {
+    type: 'district_parkweide',
+    emoji: '🌳',
+    name: 'Beschermer van de Parkweide',
+    description: 'Zet de wijklamp van Hoofdstuk 3 weer aan!',
+  },
+  {
+    type: 'district_kometenplein',
+    emoji: '☄️',
+    name: 'Kometen-kampioen',
+    description: 'Zet de wijklamp van Hoofdstuk 4 weer aan!',
+  },
+  {
+    type: 'district_wolkenpiek',
+    emoji: '⛅',
+    name: 'Vlieger van Wolkenpiek',
+    description: 'Zet de wijklamp van Hoofdstuk 5 weer aan!',
+  },
+  {
+    type: 'season1_hero',
+    emoji: '🏆',
+    name: 'Redder van Bliksemstad',
+    description: 'Versla Dr. Duister en voltooi heel Seizoen 1!',
   },
 ]
 

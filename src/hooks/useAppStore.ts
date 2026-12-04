@@ -13,6 +13,8 @@ import type {
   Profile,
   SessionInfo,
   SignUpInput,
+  StoryProgress,
+  StoryProgressUpsert,
   WeeklyChallenge,
 } from '@/lib/backend'
 import { addDays, todayISO, weekStartISO } from '@/lib/dates'
@@ -22,9 +24,9 @@ import {
   MAX_SHIELDS,
   MAX_TOKENS,
   parseGear,
+  pruneDailyLog,
   randomUnownedItem,
   shopItem,
-  streakMultiplier,
   type Gear,
   type GearSlot,
   type ShopItem,
@@ -33,9 +35,9 @@ import {
   badgeDef,
   challengeDef,
   challengeForWeek,
-  dayTotal,
+  computeStreakEvaluation,
+  isCompleteLogDay,
   levelForXp,
-  streakBadgeType,
   XP,
   type BadgeDef,
 } from '@/lib/gamification'
@@ -62,6 +64,7 @@ export interface RewardBurst {
   isCrit: boolean
   isSoloHero: boolean
   newStamp?: MealType | null
+  autoClaimedMissions?: string[]
 }
 
 export interface GameToast {
@@ -93,17 +96,20 @@ interface AppState {
   customFoods: CustomFood[]
   badges: Badge[]
   challenge: WeeklyChallenge | null
+  storyProgress: StoryProgress[]
   online: boolean
   outboxPending: number
   lang: Lang
   largeText: boolean
 
-  // ephemeral UI celebration queue
+  // ephemeral UI celebration queue (centralized: max 1 modal at a time)
   badgeQueue: BadgeDef[]
   celebration: Celebration
+  levelUpPending: boolean
   rewardBurst: RewardBurst | null
   toasts: GameToast[]
   dismissRewardBurst(): void
+  dismissLevelUp(): void
   pushToast(toast: Omit<GameToast, 'id'>): void
   dismissToast(id: string): void
   /** Set right after createFamily() so onboarding can show the code screen. */
@@ -160,10 +166,18 @@ interface AppState {
   /** Awards coins/XP for a finished Astro Sprong run; returns coins earned. */
   finishJumpGame(score: number): Promise<number>
 
-  // -- PKU amino acid mixture ("Superdrankje") ----------------------------
+  // -- stripgame story progression & daily play limit (M1+) ---------------
+  saveStoryProgress(input: Omit<StoryProgressUpsert, 'profile_id'>): Promise<StoryProgress | null>
+  rewardStripLevel(stars: number, xp: number, chapterBadgeId?: string): Promise<void>
+  recordStripPlaySeconds(seconds: number): Promise<void>
+  setDailyPlayLimitMinutes(minutes: number): Promise<void>
+
+  // -- PKU amino acid mixture ("Superdrankje") & parent day sign-off ------
   drinkPotion(): Promise<void>
   undoPotion(): Promise<void>
   setPotionTarget(target: number): Promise<void>
+  /** Parent sign-off in HQ so a day counts for the child's Logstreak (e.g. vacation). */
+  toggleParentDayApproval(date?: string): Promise<void>
 
   // -- instant local demo -------------------------------------------------
   startDemoMode(role?: 'hero' | 'sidekick'): Promise<void>
@@ -186,7 +200,7 @@ export const useAppStore = create<AppState>((set, get) => {
   async function loadFamilyData(profile: Profile): Promise<void> {
     const familyId = profile.family_id!
     const today = todayISO()
-    const [family, familyProfiles, entries, foods, customFoods, badges] =
+    const [family, familyProfiles, entries, foods, customFoods, badges, storyProgress] =
       await Promise.all([
         backend.getFamily(familyId),
         backend.listFamilyProfiles(),
@@ -194,6 +208,7 @@ export const useAppStore = create<AppState>((set, get) => {
         backend.listFoods(),
         backend.listCustomFoods(),
         backend.listFamilyBadges(),
+        backend.listStoryProgress().catch(() => [] as StoryProgress[]),
       ])
     set({
       family,
@@ -202,6 +217,7 @@ export const useAppStore = create<AppState>((set, get) => {
       foods,
       customFoods,
       badges,
+      storyProgress,
       bootStatus: 'ready',
     })
 
@@ -254,6 +270,14 @@ export const useAppStore = create<AppState>((set, get) => {
       if (row.profile_id === hero?.id) {
         set((s) => ({ badgeQueue: [...s.badgeQueue, badgeDef(row.badge_type)] }))
       }
+    } else if (event.table === 'story_progress') {
+      const row = event.row
+      const exists = state.storyProgress.some((r) => r.id === row.id)
+      set({
+        storyProgress: exists
+          ? state.storyProgress.map((r) => (r.id === row.id ? row : r))
+          : [...state.storyProgress, row],
+      })
     }
   }
 
@@ -313,7 +337,7 @@ export const useAppStore = create<AppState>((set, get) => {
     delta.sound?.()
 
     if (leveledTo) {
-      set({ celebration: 'levelup' })
+      set({ celebration: 'confetti', levelUpPending: true })
       sfx.fanfare()
       const levelBadge = [5, 10, 20].includes(leveledTo) ? `level_${leveledTo}` : null
       if (levelBadge) await grantBadge(hero.id, levelBadge)
@@ -356,94 +380,45 @@ export const useAppStore = create<AppState>((set, get) => {
   }
 
   /**
-   * Close out days since the last evaluation: every completed day with
-   * entries within the limit extends the streak (+50 XP, milestone badges);
-   * a missed/over day consumes a shield if available, else resets. Shields
-   * refill to 1 each Monday.
+   * Close out days since the last evaluation using the fair Logstreak rule:
+   * a day is complete when >= 3 meals are logged AND the daily Superdrankje
+   * target is met, OR a parent signed off the day in HQ. Protein budget never
+   * breaks or blocks the streak.
    */
   async function evaluateStreaks(): Promise<void> {
     const state = get()
     const hero = heroProfileOf(state)
     if (!hero) return
     const today = todayISO()
-    const yesterday = addDays(today, -1)
-    const entries = state.entries
-    const firstEntryDate = entries.length
-      ? entries.reduce((min, e) => (e.date < min ? e.date : min), entries[0].date)
-      : null
+    const gear = parseGear(hero)
 
-    let streak = hero.streak_current
-    let best = hero.streak_best
-    let shields = hero.streak_shields
-    let lastEvaluated = hero.streak_last_date
-    let xpEarned = 0
-    let coinsEarned = 0
-    const milestonesHit: string[] = []
+    const result = computeStreakEvaluation({
+      entries: state.entries,
+      hero,
+      gear,
+      today,
+      maxCatchupDays: MAX_CATCHUP_DAYS,
+    })
 
-    let cursor = lastEvaluated
-      ? addDays(lastEvaluated, 1)
-      : (firstEntryDate ?? today)
-    if (cursor < addDays(today, -MAX_CATCHUP_DAYS)) {
-      // long absence: evaluate only the recent window, streak restarts
-      streak = 0
-      cursor = addDays(today, -MAX_CATCHUP_DAYS)
-    }
-
-    while (cursor <= yesterday) {
-      const total = dayTotal(entries, cursor)
-      const hasEntries = entries.some((e) => e.date === cursor)
-      if (hasEntries && total <= Number(hero.daily_protein_limit)) {
-        streak += 1
-        best = Math.max(best, streak)
-        // streaks multiply the daily XP: ×1.5 from 7 days, ×2 from 30
-        xpEarned += Math.round(XP.UNDER_LIMIT_DAY * streakMultiplier(streak))
-        coinsEarned += COINS.GREEN_DAY
-        const badge = streakBadgeType(streak)
-        if (badge) {
-          milestonesHit.push(badge)
-          xpEarned += XP.STREAK_MILESTONE
-          coinsEarned += COINS.STREAK_MILESTONE
-        }
-      } else if (shields > 0) {
-        shields -= 1 // streak survives behind the shield
-      } else {
-        streak = 0
-      }
-      lastEvaluated = cursor
-      cursor = addDays(cursor, 1)
-    }
-
-    // Monday shield refill (1 free shield per week)
-    const thisWeek = weekStartISO(today)
-    let shieldsRefilledOn = hero.shields_refilled_on
-    if (shields < 1 && (shieldsRefilledOn === null || shieldsRefilledOn < thisWeek)) {
-      shields = 1
-      shieldsRefilledOn = thisWeek
-    }
-
-    const changed =
-      streak !== hero.streak_current ||
-      best !== hero.streak_best ||
-      shields !== hero.streak_shields ||
-      lastEvaluated !== hero.streak_last_date ||
-      shieldsRefilledOn !== hero.shields_refilled_on
-    if (changed) {
-      const gear = parseGear(hero)
+    if (result.changed) {
       await safeUpdateProfile(hero.id, {
-        streak_current: streak,
-        streak_best: best,
-        streak_shields: shields,
-        streak_last_date: lastEvaluated,
-        shields_refilled_on: shieldsRefilledOn,
-        xp: hero.xp + xpEarned,
-        avatar_level: levelForXp(hero.xp + xpEarned),
-        coins: Math.max(0, (hero.coins ?? 0) + coinsEarned),
+        streak_current: result.streak,
+        streak_best: result.best,
+        streak_shields: result.shields,
+        streak_last_date: result.lastEvaluated,
+        shields_refilled_on: result.shieldsRefilledOn,
+        xp: hero.xp + result.xpEarned,
+        avatar_level: levelForXp(hero.xp + result.xpEarned),
+        coins: Math.max(0, (hero.coins ?? 0) + result.coinsEarned),
         gear: {
           ...gear,
-          stats: { ...gear.stats, coinsEarned: gear.stats.coinsEarned + coinsEarned },
+          stats: {
+            ...gear.stats,
+            coinsEarned: gear.stats.coinsEarned + result.coinsEarned,
+          },
         } as unknown as Profile['gear'],
       })
-      for (const badge of milestonesHit) await grantBadge(hero.id, badge)
+      for (const badge of result.milestonesHit) await grantBadge(hero.id, badge)
       await checkPerfectWeek()
     }
   }
@@ -452,13 +427,20 @@ export const useAppStore = create<AppState>((set, get) => {
     const state = get()
     const hero = heroProfileOf(state)
     if (!hero) return
+    const gear = parseGear(hero)
     // last completed week (Mon..Sun before this week's Monday)
     const lastWeekStart = addDays(weekStartISO(), -7)
-    const limit = Number(hero.daily_protein_limit)
     for (let i = 0; i < 7; i++) {
       const day = addDays(lastWeekStart, i)
-      const has = state.entries.some((e) => e.date === day)
-      if (!has || dayTotal(state.entries, day) > limit) return
+      const meta = gear.dailyLog[day]
+      const complete = isCompleteLogDay({
+        entries: state.entries,
+        date: day,
+        potionsTaken: meta?.potions ?? 0,
+        potionTarget: gear.potionTarget,
+        parentApproved: Boolean(meta?.approved),
+      })
+      if (!complete) return
     }
     await grantBadge(hero.id, 'perfect_week')
   }
@@ -538,18 +520,24 @@ export const useAppStore = create<AppState>((set, get) => {
     customFoods: [],
     badges: [],
     challenge: null,
+    storyProgress: [],
     online: typeof navigator === 'undefined' ? true : navigator.onLine,
     outboxPending: 0,
     lang: getLang(),
     largeText: false,
     badgeQueue: [],
     celebration: null,
+    levelUpPending: false,
     rewardBurst: null,
     toasts: [],
     freshFamilyCode: null,
 
     dismissRewardBurst() {
       set({ rewardBurst: null })
+    },
+
+    dismissLevelUp() {
+      set({ levelUpPending: false })
     },
 
     pushToast(toast) {
@@ -722,13 +710,42 @@ export const useAppStore = create<AppState>((set, get) => {
       const soloBonus = isSoloHero ? COINS.SOLO_HERO_BONUS : 0
       const rawCoins = COINS.LOG_BASE + comboBonus + soloBonus
       const isCrit = date === today && Math.random() < 0.28
-      const finalCoins = isCrit ? rawCoins * 2 : rawCoins
-      const finalXp = isCrit ? baseXp * 2 : baseXp
+      const logCoins = isCrit ? rawCoins * 2 : rawCoins
+      const logXp = isCrit ? baseXp * 2 : baseXp
+
+      // Auto-claim newly completed daily missions inside the same celebration
+      // so logging produces one calm feast moment instead of toast spam.
+      const newlyCompletedMissions =
+        date === today
+          ? missionStates(today, {
+              entries: updatedTodayEntries,
+              heroId: preHero?.id ?? null,
+              gear: preGear,
+            }).filter(
+              (m) => m.completed && !m.claimed && !prevCompletedMissions.has(m.id),
+            )
+          : []
+      const autoClaimIds = newlyCompletedMissions.map((m) => m.id)
+      const autoClaimTitles = newlyCompletedMissions.map((m) => m.title)
+      const missionCoins = autoClaimIds.length * COINS.MISSION
+      const missionXp = autoClaimIds.length * 10
+      const finalCoins = logCoins + missionCoins
+      const finalXp = logXp + missionXp
 
       await applyHeroDelta({
         xp: finalXp,
         coins: finalCoins,
         tokens: 1,
+        gear:
+          autoClaimIds.length > 0
+            ? (g) => ({
+                ...g,
+                daily: {
+                  ...g.daily,
+                  claimed: Array.from(new Set([...g.daily.claimed, ...autoClaimIds])),
+                },
+              })
+            : undefined,
         sound: isCrit ? sfx.jackpot : () => sfx.combo(todayCount),
       })
 
@@ -753,52 +770,14 @@ export const useAppStore = create<AppState>((set, get) => {
             isCrit,
             isSoloHero,
             newStamp: !hadMealStampBefore ? input.meal_type : null,
+            autoClaimedMissions: autoClaimTitles,
           },
         })
-
-        // Check newly completed daily missions → push interactive claim toast!
-        const postGear = parseGear(hero)
-        const postMissions = missionStates(today, {
-          entries: updatedTodayEntries,
-          heroId: hero?.id ?? null,
-          gear: postGear,
-        })
-        for (const m of postMissions) {
-          if (m.completed && !m.claimed && !prevCompletedMissions.has(m.id)) {
-            setTimeout(() => sfx.notify(), 450)
-            get().pushToast({
-              emoji: m.emoji,
-              title: `Missie gehaald: ${m.title}!`,
-              subtitle: `Je kunt nu +${COINS.MISSION} ⭐ claimen!`,
-              tone: 'gold',
-              actionLabel: `CLAIM +${COINS.MISSION} ⭐`,
-              missionId: m.id,
-            })
-          }
-        }
-
-        // Notify if 1st entry unlocked today's Energy Crystal
-        if (todayCount === 1 && !postGear.daily.crystalOpened) {
-          get().pushToast({
-            emoji: '🔮',
-            title: 'Energie-kristal ontgrendeld!',
-            subtitle: 'Tik 3× op het kristal!',
-            tone: 'electric',
-          })
-        }
 
         // Check if all 4 meal types are now stamped today
         const mealTypesStamped = new Set(updatedTodayEntries.map((e) => e.meal_type))
         if (mealTypesStamped.size >= 4 && hero) {
           await grantBadge(hero.id, 'diary_day_4')
-          if (!postGear.daily.stampBonusClaimed) {
-            get().pushToast({
-              emoji: '📓',
-              title: 'Alle 4 dagboek-stempels vol!',
-              subtitle: `Pak je +${COINS.STAMP_CARD_BONUS} ⭐ Dagboek-bonus!`,
-              tone: 'green',
-            })
-          }
         }
       }
 
@@ -1126,6 +1105,55 @@ export const useAppStore = create<AppState>((set, get) => {
       return coins
     },
 
+    async saveStoryProgress(input) {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return null
+      const saved = await backend.upsertStoryProgress({
+        ...input,
+        profile_id: hero.id,
+      })
+      set((s) => ({
+        storyProgress: s.storyProgress.some((r) => r.id === saved.id)
+          ? s.storyProgress.map((r) => (r.id === saved.id ? saved : r))
+          : [...s.storyProgress, saved],
+      }))
+      return saved
+    },
+
+    async rewardStripLevel(stars, xp, chapterBadgeId) {
+      await applyHeroDelta({
+        coins: Math.max(0, Math.round(stars)),
+        xp: Math.max(0, Math.round(xp)),
+        sound: sfx.jackpot,
+      })
+      if (chapterBadgeId) {
+        const hero = heroProfileOf(get())
+        if (hero) await grantBadge(hero.id, chapterBadgeId)
+      }
+    },
+
+    async recordStripPlaySeconds(seconds) {
+      const clean = Math.max(0, Math.round(seconds))
+      if (clean <= 0) return
+      await applyHeroDelta({
+        gear: (g) => ({
+          ...g,
+          daily: {
+            ...g.daily,
+            playSecondsToday: g.daily.playSecondsToday + clean,
+          },
+        }),
+      })
+    },
+
+    async setDailyPlayLimitMinutes(minutes) {
+      const clamped = Math.max(5, Math.min(60, Math.round(minutes)))
+      await applyHeroDelta({
+        gear: (g) => ({ ...g, dailyPlayLimitMinutes: clamped }),
+      })
+    },
+
     async drinkPotion() {
       const state = get()
       const hero = heroProfileOf(state)
@@ -1138,12 +1166,17 @@ export const useAppStore = create<AppState>((set, get) => {
       const completedAll = nextTaken === gear.potionTarget
       const coins = COINS.POTION + (completedAll ? COINS.POTION_ALL_BONUS : 0)
 
+      const today = todayISO()
       await applyHeroDelta({
         xp: 10,
         coins,
         gear: (g) => ({
           ...g,
           daily: { ...g.daily, potionsTaken: nextTaken },
+          dailyLog: pruneDailyLog({
+            ...g.dailyLog,
+            [today]: { ...g.dailyLog[today], potions: nextTaken },
+          }),
           stats: { ...g.stats, potionsTotal: nextTotal },
         }),
         sound: completedAll ? sfx.jackpot : sfx.claim,
@@ -1178,10 +1211,16 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!hero) return
       const gear = parseGear(hero)
       if (gear.daily.potionsTaken <= 0) return
+      const nextTaken = Math.max(0, gear.daily.potionsTaken - 1)
+      const today = todayISO()
       await applyHeroDelta({
         gear: (g) => ({
           ...g,
-          daily: { ...g.daily, potionsTaken: Math.max(0, g.daily.potionsTaken - 1) },
+          daily: { ...g.daily, potionsTaken: nextTaken },
+          dailyLog: pruneDailyLog({
+            ...g.dailyLog,
+            [today]: { ...g.dailyLog[today], potions: nextTaken },
+          }),
         }),
         sound: sfx.pop,
       })
@@ -1194,6 +1233,26 @@ export const useAppStore = create<AppState>((set, get) => {
       const clamped = Math.max(0, Math.min(5, Math.round(target)))
       await applyHeroDelta({
         gear: (g) => ({ ...g, potionTarget: clamped }),
+      })
+    },
+
+    async toggleParentDayApproval(date = todayISO()) {
+      const state = get()
+      const hero = heroProfileOf(state)
+      if (!hero) return
+      await applyHeroDelta({
+        gear: (g) => {
+          const prev = g.dailyLog[date]
+          const nextApproved = !prev?.approved
+          return {
+            ...g,
+            dailyLog: pruneDailyLog({
+              ...g.dailyLog,
+              [date]: { ...prev, approved: nextApproved || undefined },
+            }),
+          }
+        },
+        sound: sfx.claim,
       })
     },
 
@@ -1263,7 +1322,8 @@ export const useAppStore = create<AppState>((set, get) => {
       const initialGear: Gear = {
         owned: ['suit_paars', 'helm_vizier'],
         equipped: { suit: 'suit_classic', helmet: 'helm_vizier', cape: 'cape_geel' },
-        potionTarget: 3,
+        potionTarget: 2,
+        dailyPlayLimitMinutes: 15,
         daily: {
           date: today,
           claimed: [],
@@ -1272,6 +1332,15 @@ export const useAppStore = create<AppState>((set, get) => {
           stampBonusClaimed: false,
           gamesPlayed: 0,
           potionsTaken: 1,
+          playSecondsToday: 0,
+        },
+        dailyLog: {
+          [addDays(today, -5)]: { potions: 2 },
+          [addDays(today, -4)]: { potions: 2 },
+          [addDays(today, -3)]: { potions: 2 },
+          [addDays(today, -2)]: { potions: 2 },
+          [addDays(today, -1)]: { potions: 2 },
+          [today]: { potions: 1 },
         },
         stats: {
           coinsEarned: 260,

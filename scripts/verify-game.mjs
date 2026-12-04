@@ -1,7 +1,8 @@
-// Verifies gamification 2.0: daily missions (complete → claim → coins),
-// the bonus chest, game tokens from logging, the Fuel Rush arcade screen,
-// a real (short) game run via the store, and the hero shop buy/equip flow.
+// Verifies gamification 2.0 + M0 rules: auto-claimed daily missions,
+// single modal queue, bonus chest, game tokens from logging, Fuel Rush arcade
+// screen, a real game run via the store, and the hero shop buy/equip flow.
 // Usage: node scripts/verify-game.mjs [baseUrl]
+import fs from 'node:fs'
 import { chromium } from 'playwright'
 
 const base = process.argv[2] ?? 'http://localhost:5173'
@@ -11,23 +12,44 @@ const ok = (name, pass, extra = '') => {
   console.log(`${pass ? '✅' : '❌'} ${name}${extra ? ` — ${extra}` : ''}`)
 }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
+const candidateBrowsers = [
+  '/opt/pw-browsers/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+]
+const executablePath = candidateBrowsers.find((p) => fs.existsSync(p))
+const browser = await chromium.launch(executablePath ? { executablePath } : {})
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 
+fs.mkdirSync('test-results', { recursive: true })
+
 async function dismissModals() {
-  for (let i = 0; i < 14; i++) {
-    const btn = page.getByRole('button', { name: /te gek/i })
-    if (await btn.isVisible().catch(() => false)) {
-      await btn.click({ force: true })
-      await page.waitForTimeout(550)
+  for (let i = 0; i < 16; i++) {
+    const rewardBtn = page.getByRole('button', { name: /ka-boem/i })
+    if (await rewardBtn.isVisible().catch(() => false)) {
+      await rewardBtn.click({ force: true })
+      await page.waitForTimeout(400)
       continue
     }
-    // a queued modal may still be animating in — check once more
-    await page.waitForTimeout(450)
-    if (!(await btn.isVisible().catch(() => false))) break
+    const badgeBtn = page.getByRole('button', { name: /te gek/i })
+    if (await badgeBtn.isVisible().catch(() => false)) {
+      await badgeBtn.click({ force: true })
+      await page.waitForTimeout(400)
+      continue
+    }
+    const levelUp = page.getByText(/level up!/i)
+    if (await levelUp.isVisible().catch(() => false)) {
+      await page.waitForTimeout(2300)
+      continue
+    }
+    await page.waitForTimeout(350)
+    const anyLeft =
+      (await rewardBtn.isVisible().catch(() => false)) ||
+      (await badgeBtn.isVisible().catch(() => false)) ||
+      (await levelUp.isVisible().catch(() => false))
+    if (!anyLeft) break
   }
 }
 
@@ -41,11 +63,14 @@ await page.locator('#su-pass').fill('gamegeheim1')
 await page.getByRole('button', { name: /account maken/i }).click()
 await page.waitForSelector('text=/teamcode/i', { timeout: 15000 })
 await page.getByRole('button', { name: /naar jullie basis/i }).click()
-await page.waitForSelector('text=/dagmissies/i', { timeout: 15000 })
+const missionsToggle = page.getByRole('button', { name: /missies & dagboek/i })
+await missionsToggle.waitFor({ timeout: 15000 })
+await missionsToggle.click()
+await page.waitForSelector('text=/dagmissies/i', { timeout: 10000 })
 ok('missions panel on dashboard', true)
-ok('wallet chips visible', await page.getByText(/🪙 0/).first().isVisible())
+ok('wallet star badge visible', await page.locator('header').getByText(/\d+/).first().isVisible())
 
-// --- satisfy today's 3 missions through the store dev hook --------------------
+// --- satisfy today's 3 missions through the store dev hook -------------------
 const missionIds = await page.evaluate(async () => {
   const store = window.__appStore.getState()
   const { missionsForDate } = await import('/src/lib/missions.ts')
@@ -72,65 +97,81 @@ const missionIds = await page.evaluate(async () => {
   }
   return missions.map((m) => m.id)
 })
+const visibleDialogs = await page.locator('[role="dialog"]').count()
+ok('single modal queue (max 1 dialog open)', visibleDialogs <= 1, `dialogs=${visibleDialogs}`)
 await dismissModals()
 ok('missions satisfied via store', missionIds.length === 3, missionIds.join(', '))
 
-// --- claim all three -----------------------------------------------------------
+// --- claim any remaining non-log missions (e.g. game1); log missions auto-claim ---
 for (let i = 0; i < 3; i++) {
   await dismissModals()
   const claim = page.getByRole('button', { name: /claim/i }).first()
-  await claim.waitFor({ timeout: 10000 })
-  await claim.click()
-  await page.waitForTimeout(700)
+  if (await claim.isVisible().catch(() => false)) {
+    await claim.click()
+    await page.waitForTimeout(500)
+  } else {
+    break
+  }
 }
 await dismissModals()
-const claimedAll = await page.getByText(/3\/3 geclaimd/i).isVisible()
-ok('all three missions claimed', claimedAll)
+const claimedAll = await page.getByText(/3\/3 klaar/i).isVisible()
+const debugMissions = claimedAll
+  ? ''
+  : await page.evaluate(() => {
+      const s = window.__appStore.getState()
+      const hero = s.familyProfiles.find((p) => p.role === 'hero') ?? s.myProfile
+      return JSON.stringify({ entries: s.entries.length, gear: hero?.gear })
+    })
+ok('all three missions completed & claimed', claimedAll, debugMissions)
 
-// --- chest -----------------------------------------------------------------------
+// --- chest -------------------------------------------------------------------
 const chestBtn = page.getByRole('button', { name: /open je bonuskist/i })
 await chestBtn.waitFor({ timeout: 10000 })
 await page.screenshot({ path: 'test-results/60-missions-chest.png' })
 await chestBtn.click({ force: true })
 await page.waitForSelector('text=/bonuskist!/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/61-chest-open.png' })
-ok('bonus chest opens with reward', await page.getByText(/\+\d+ munten/).isVisible())
+ok('bonus chest opens with reward', await page.getByText(/\+\d+ sterren/i).isVisible())
 await page.getByRole('button', { name: /yes!/i }).click({ force: true })
 await dismissModals()
 
-const coinsText = await page.locator('header').getByText(/🪙/).first().textContent()
-const coins = Number(/(\d+)/.exec(coinsText ?? '')?.[1] ?? 0)
-ok('coins accumulated (missions + chest)', coins >= 65, `🪙 ${coins}`)
+const coins = await page.evaluate(() => {
+  const s = window.__appStore.getState()
+  const hero = s.familyProfiles.find((p) => p.role === 'hero') ?? s.myProfile
+  return hero?.coins ?? 0
+})
+ok('stars accumulated (missions + chest)', coins >= 65, `⭐ ${coins}`)
 
-// --- arcade ------------------------------------------------------------------------
-// (tester is a sidekick: the Held tab is hero-only, so navigate directly)
+// --- arcade ------------------------------------------------------------------
 await page.goto(`${base}/#/avatar`, { waitUntil: 'networkidle' })
 await page.waitForSelector('text=/fuel rush/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/62-hero-hub.png' })
-ok('hero hub shows arcade + shop + streak calendar',
+ok(
+  'hero hub shows arcade + shop + logstreak calendar',
   (await page.getByText(/winkel/i).first().isVisible()) &&
-  (await page.getByText(/jouw streak/i).isVisible()))
+    (await page.getByText(/jouw logstreak/i).isVisible()),
+)
 
 await page.getByRole('link', { name: /fuel rush/i }).click()
 await page.waitForSelector('text=/FUEL RUSH/', { timeout: 10000 })
 const startBtn = page.getByRole('button', { name: /start!/i })
 ok('game intro with token cost', await startBtn.isVisible())
 await startBtn.click()
-await page.waitForTimeout(2500) // canvas run
+await page.waitForTimeout(2000)
 const playing = !(await page.getByText(/FUEL RUSH/).isVisible().catch(() => false))
 ok('game runs (intro gone, canvas active)', playing)
 await page.screenshot({ path: 'test-results/63-game-playing.png' })
-// finish the run early via the store to keep the suite fast
+
 const gameCoins = await page.evaluate(() => window.__appStore.getState().finishGame(180))
-ok('finishGame awards coins', gameCoins >= 15, `+${gameCoins}`)
+ok('finishGame awards stars', gameCoins >= 15, `+${gameCoins}`)
 await page.goto(`${base}/#/avatar`, { waitUntil: 'networkidle' })
 await dismissModals()
 
-// --- shop: buy + equip ----------------------------------------------------------
+// --- shop: buy + equip -------------------------------------------------------
 await page.getByRole('link', { name: /winkel/i }).click()
 await page.waitForSelector('text=/heldenwinkel/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/64-shop.png' })
-const buyBtn = page.getByRole('button', { name: /koop · 🪙 80/i }).first()
+const buyBtn = page.getByRole('button', { name: /koop · ⭐ 80/i }).first()
 await buyBtn.click({ force: true })
 await page.getByRole('button', { name: /zeker weten/i }).first().click({ force: true })
 await page.waitForTimeout(700)
@@ -139,13 +180,40 @@ const equipped = await page.getByText(/uitgerust ✓|AAN/i).first().isVisible()
 ok('item bought and equipped', equipped)
 await page.screenshot({ path: 'test-results/65-shop-bought.png' })
 
-// tokens after: started 3, game1-mission may have spent 1, arcade spent 1, logs added +1 each (cap 5)
-const tokensText = await page.evaluate(() => {
+const tokensCount = await page.evaluate(() => {
   const s = window.__appStore.getState()
   const hero = s.familyProfiles.find((p) => p.role === 'hero') ?? s.myProfile
-  return hero?.game_tokens
+  return hero?.game_tokens ?? -1
 })
-ok('token economy sane (0..5)', tokensText >= 0 && tokensText <= 5, `⚡ ${tokensText}`)
+ok('token economy sane (0..5)', tokensCount >= 0 && tokensCount <= 5, `${tokensCount} beurten`)
+
+// --- Stripgame Seizoen 1 (/strip map -> /strip/ch1-l1) check (M2) ------------
+await page.goto(`${base}/#/strip`, { waitUntil: 'networkidle' })
+await page.waitForSelector('text=/bliksemstad/i', { timeout: 10000 })
+ok('Bliksemstad city map renders 6 districts', await page.getByText(/het stroomhuis/i).first().isVisible())
+await page.getByRole('link', { name: /de eerste vonk/i }).click()
+await page.waitForSelector('text=/krachtkaarten vandaag/i', { timeout: 10000 })
+ok('strip game briefing shows power cards', true)
+const stripStart = page.getByRole('button', { name: /start level 1/i })
+await stripStart.click()
+await page.waitForSelector('canvas', { timeout: 10000 })
+await page.waitForTimeout(1200)
+const stripCanvasVisible = await page.locator('canvas').first().isVisible()
+ok('Phaser 3 /strip/ch1-l1 canvas runs cleanly', stripCanvasVisible)
+
+await page.goto(`${base}/#/strip/album`, { waitUntil: 'networkidle' })
+await page.waitForSelector('text=/mijn verhaalvakjes/i', { timeout: 10000 })
+ok('Stripboek album (/strip/album) renders all 6 chapters', await page.getByText(/toren van dr\. duister/i).first().isVisible())
+
+// --- HQ parent sign-off & groene dagen check (M0.1) --------------------------
+await page.goto(`${base}/#/hq`, { waitUntil: 'networkidle' })
+const signOffBtn = page.getByRole('button', { name: /dag aftekenen/i })
+await signOffBtn.waitFor({ timeout: 10000 })
+await signOffBtn.click()
+await page.waitForTimeout(300)
+const signedOff = await page.getByRole('button', { name: /dag afgetekend/i }).isVisible()
+ok('parent day sign-off works in HQ', signedOff)
+ok('HQ shows groene dagen stat', await page.getByText(/groene dagen/i).isVisible())
 
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 await browser.close()

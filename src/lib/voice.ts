@@ -2,22 +2,17 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { supabase } from './supabase'
 
 /**
- * Hero Voice Engine:
- * 1. ElevenLabs (`eleven_flash_v2_5`, native Dutch `language_code: 'nl'`) with
- *    curated upbeat comic-hero voices (default: **Charlie** — energetic young
- *    hero!) + IndexedDB MP3 caching so repeated lines play instantaneously,
- *    work offline, and spend zero extra ElevenLabs credits.
- * 2. Supports BOTH a Supabase Edge Function (`hero-voice`, server-side secret)
- *    and a device-local ElevenLabs API key (configured by parents in Settings,
- *    never committed to Git).
- * 3. Automatically falls back to the browser's Dutch Web Speech API when no
- *    ElevenLabs key is configured or when offline on an uncached phrase.
+ * Hero Voice Engine (client-keyless & privacy-safe):
+ * 1. Pre-recorded static audio clips in `public/audio/voice/` (instant, offline, 0 API cost).
+ * 2. Optional live TTS via Supabase Edge Function `hero-voice` (when
+ *    `VITE_VOICE_PROVIDER=supabase`), cached in IndexedDB.
+ * 3. Automatic fallback to the browser's Dutch Web Speech API (`nl-NL`).
+ *
+ * ElevenLabs API keys are NEVER stored in the client bundle or localStorage.
  */
 
 const VOICE_ENABLED_KEY = 'hero-fuel-voice'
-const ELEVEN_KEY_STORAGE = 'hero-fuel-elevenlabs-key'
 const ELEVEN_VOICE_STORAGE = 'hero-fuel-elevenlabs-voice-id'
-
 const ELEVEN_MODEL = 'eleven_flash_v2_5'
 
 export interface HeroVoicePreset {
@@ -27,41 +22,49 @@ export interface HeroVoicePreset {
   emoji: string
 }
 
-/** Curated ElevenLabs voices that fit an upbeat 8-year-old superhero comic! */
+/** Native Dutch ElevenLabs voices chosen from the Dutch Voice Library! */
 export const HERO_VOICE_PRESETS: HeroVoicePreset[] = [
   {
-    id: 'IKne3meq5aSn9XLyUdCD',
-    name: 'Charlie (Aanbevolen)',
-    tagline: 'Jong, energiek & enthousiast — echte stripheld-buddy!',
+    id: 'SFlhmoT9q6x81D3fl3dp',
+    name: 'Daan (Aanbevolen)',
+    tagline: 'Jong, energiek & puur Nederlands — echte Flits-stem!',
     emoji: '⚡',
   },
   {
-    id: 'TX3LPaxmHKxFdv7VOQHJ',
-    name: 'Liam',
-    tagline: 'Vriendelijke, heldere jonge heldenstem',
+    id: 'SpRzmdV0YTgetjcWNbpH',
+    name: 'Dex',
+    tagline: 'Speels, enthousiast & stoere tv-held',
     emoji: '🦸',
   },
   {
-    id: 'N2lVS1w4EtoT3dr4eOWO',
-    name: 'Callum',
-    tagline: 'Stoere cartoon-actieheld met karakter',
-    emoji: '💥',
+    id: 'yO6w2xlECAQRFP6pX7Hw',
+    name: 'Ruth',
+    tagline: 'Vriendelijke Nederlandse kinderboek-verteller',
+    emoji: '📖',
   },
   {
-    id: 'cgSgspJ2msm6clMCkdW9',
-    name: 'Jessica',
-    tagline: 'Supervrolijke, speelse tekenfilmstem',
-    emoji: '🌟',
+    id: 'T6sdx9oLQ9xfxeKIi6AM',
+    name: 'Lucas',
+    tagline: 'Diepe, speelse stripboeken-schurk (Dr. Duister)',
+    emoji: '🌩️',
   },
 ]
 
 export const DEFAULT_ELEVEN_VOICE_ID = HERO_VOICE_PRESETS[0].id
 
-export interface AccountVoice {
-  voice_id: string
-  name: string
-  category?: string
-}
+/** Dedicated native Dutch voice per story-card character. */
+export const STORY_SPEAKER_VOICES = {
+  flits: 'SFlhmoT9q6x81D3fl3dp', // Daan
+  verteller: 'yO6w2xlECAQRFP6pX7Hw', // Ruth
+  dr_duister: 'T6sdx9oLQ9xfxeKIi6AM', // Lucas
+} as const
+
+/**
+ * Optional map of normalized Dutch lines (or clip IDs) to static pre-recorded
+ * MP3 files under `public/audio/voice/`. Populated as story chapters are
+ * rendered offline in M1+.
+ */
+const STATIC_VOICE_CLIPS: Record<string, string> = {}
 
 interface VoiceCacheDB extends DBSchema {
   clips: {
@@ -87,19 +90,6 @@ function getCacheDb(): Promise<IDBPDatabase<VoiceCacheDB>> {
   return cacheDbPromise
 }
 
-export function getElevenLabsKey(): string {
-  const envKey = (import.meta.env.VITE_ELEVENLABS_API_KEY as string | undefined)?.trim()
-  if (envKey) return envKey
-  if (typeof window === 'undefined') return ''
-  return (localStorage.getItem(ELEVEN_KEY_STORAGE) ?? '').trim()
-}
-
-export function setElevenLabsKey(key: string): void {
-  const clean = key.trim()
-  if (clean) localStorage.setItem(ELEVEN_KEY_STORAGE, clean)
-  else localStorage.removeItem(ELEVEN_KEY_STORAGE)
-}
-
 export function getSelectedVoiceId(): string {
   const envVoice = (import.meta.env.VITE_ELEVENLABS_VOICE_ID as string | undefined)?.trim()
   if (typeof window === 'undefined') return envVoice || DEFAULT_ELEVEN_VOICE_ID
@@ -115,9 +105,9 @@ export function setSelectedVoiceId(voiceId: string): void {
   if (clean) localStorage.setItem(ELEVEN_VOICE_STORAGE, clean)
 }
 
-export function isElevenLabsConfigured(): boolean {
-  const useEdge = import.meta.env.VITE_VOICE_PROVIDER === 'supabase' && Boolean(supabase)
-  return useEdge || getElevenLabsKey().length > 10
+/** True when server-side live TTS via Supabase Edge Function `hero-voice` is active. */
+export function isEdgeVoiceConfigured(): boolean {
+  return import.meta.env.VITE_VOICE_PROVIDER === 'supabase' && Boolean(supabase)
 }
 
 export function voiceSupported(): boolean {
@@ -145,26 +135,11 @@ export function speakableText(text: string): string {
     .trim()
 }
 
-/** Fetch the user's own voices from ElevenLabs (including Dutch Voice Library additions). */
-export async function fetchElevenLabsVoices(apiKey?: string): Promise<AccountVoice[]> {
-  const key = (apiKey ?? getElevenLabsKey()).trim()
-  if (!key) return []
-  const res = await fetch('https://api.elevenlabs.io/v1/voices', {
-    headers: { 'xi-api-key': key },
-  })
-  if (!res.ok) throw new Error(`elevenlabs_voices_${res.status}`)
-  const data = (await res.json()) as { voices?: AccountVoice[] }
-  return (data.voices ?? []).map((v) => ({
-    voice_id: v.voice_id,
-    name: v.name,
-    category: v.category,
-  }))
-}
-
-async function synthesizeElevenLabs(cleanText: string, voiceId: string): Promise<Blob | null> {
+async function synthesizeViaEdge(cleanText: string, voiceId: string): Promise<Blob | null> {
+  if (!isEdgeVoiceConfigured() || !supabase) return null
   const cacheKey = `${ELEVEN_MODEL}:${voiceId}:${cleanText.toLowerCase()}`
 
-  // 1. Check IndexedDB cache first (instant + 0 credits!)
+  // 1. Check IndexedDB cache first (instant + 0 credits)
   try {
     const db = await getCacheDb()
     const cached = await db.get('clips', cacheKey)
@@ -172,60 +147,23 @@ async function synthesizeElevenLabs(cleanText: string, voiceId: string): Promise
       return cached.blob
     }
   } catch {
-    // Cache unavailable — proceed to network
+    // Cache unavailable — proceed to Edge Function
   }
 
+  // 2. Call Supabase Edge Function `hero-voice` (server-side secret only)
   let audioBlob: Blob | null = null
-
-  // 2a. Optional Supabase Edge Function (`VITE_VOICE_PROVIDER=supabase`)
-  if (import.meta.env.VITE_VOICE_PROVIDER === 'supabase' && supabase) {
-    try {
-      const { data, error } = await supabase.functions.invoke('hero-voice', {
-        body: { text: cleanText, voice_id: voiceId },
-      })
-      if (!error && data instanceof Blob && data.size > 100) {
-        audioBlob = data
-      }
-    } catch {
-      // Fall through
+  try {
+    const { data, error } = await supabase.functions.invoke('hero-voice', {
+      body: { text: cleanText, voice_id: voiceId },
+    })
+    if (!error && data instanceof Blob && data.size > 100) {
+      audioBlob = data
     }
+  } catch {
+    return null
   }
 
-  // 2b. Direct ElevenLabs API with device-local or .env key
-  if (!audioBlob) {
-    const apiKey = getElevenLabsKey()
-    if (!apiKey) return null
-
-    const res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(
-        voiceId,
-      )}?output_format=mp3_44100_128`,
-      {
-        method: 'POST',
-        headers: {
-          'xi-api-key': apiKey,
-          'Content-Type': 'application/json',
-          Accept: 'audio/mpeg',
-        },
-        body: JSON.stringify({
-          text: cleanText,
-          model_id: ELEVEN_MODEL,
-          language_code: 'nl',
-          voice_settings: {
-            stability: 0.38,
-            similarity_boost: 0.82,
-            style: 0.55,
-            use_speaker_boost: true,
-          },
-        }),
-      },
-    )
-    if (!res.ok) return null
-    const blob = await res.blob()
-    if (blob.size > 100) audioBlob = blob
-  }
-
-  // 3. Persist in IndexedDB cache for instant replay next time
+  // 3. Persist in IndexedDB cache for instant replay
   if (audioBlob) {
     try {
       const db = await getCacheDb()
@@ -242,17 +180,18 @@ async function synthesizeElevenLabs(cleanText: string, voiceId: string): Promise
   return audioBlob
 }
 
-function playBlob(blob: Blob): Promise<void> {
+function playUrl(url: string, revokeOnEnd: boolean): Promise<void> {
   stopSpeaking()
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob)
     const audio = new Audio(url)
     activeAudio = audio
-    activeUrl = url
+    activeUrl = revokeOnEnd ? url : null
     const cleanup = () => {
-      if (activeUrl === url) {
-        URL.revokeObjectURL(url)
-        activeUrl = null
+      if (activeAudio === audio) {
+        if (revokeOnEnd && activeUrl === url) {
+          URL.revokeObjectURL(url)
+          activeUrl = null
+        }
         activeAudio = null
       }
     }
@@ -269,6 +208,11 @@ function playBlob(blob: Blob): Promise<void> {
       reject(err)
     })
   })
+}
+
+function playBlob(blob: Blob): Promise<void> {
+  const url = URL.createObjectURL(blob)
+  return playUrl(url, true)
 }
 
 function dutchBrowserVoice(): SpeechSynthesisVoice | undefined {
@@ -298,8 +242,10 @@ function speakWithBrowser(cleanText: string): void {
 }
 
 /**
- * Speak a hero line out loud: uses ElevenLabs (Charlie or chosen voice) when
- * configured, with automatic fallback to browser Dutch Web Speech.
+ * Speak a hero line out loud:
+ * 1) Static pre-recorded clip (if present in `STATIC_VOICE_CLIPS`),
+ * 2) Supabase Edge Function `hero-voice` (when configured),
+ * 3) Browser Dutch Web Speech (`nl-NL`) fallback.
  */
 export function speak(text: string, overrideVoiceId?: string): void {
   if (!voiceEnabled()) return
@@ -308,9 +254,18 @@ export function speak(text: string, overrideVoiceId?: string): void {
 
   stopSpeaking()
 
-  if (isElevenLabsConfigured()) {
+  const staticRelPath = STATIC_VOICE_CLIPS[clean.toLowerCase()]
+  if (staticRelPath) {
+    const base = import.meta.env.BASE_URL || '/'
+    void playUrl(`${base}${staticRelPath}`, false).catch(() => {
+      speakWithBrowser(clean)
+    })
+    return
+  }
+
+  if (isEdgeVoiceConfigured()) {
     const voiceId = overrideVoiceId ?? getSelectedVoiceId()
-    void synthesizeElevenLabs(clean, voiceId)
+    void synthesizeViaEdge(clean, voiceId)
       .then((blob) => {
         if (blob) return playBlob(blob)
         speakWithBrowser(clean)
@@ -324,16 +279,21 @@ export function speak(text: string, overrideVoiceId?: string): void {
   speakWithBrowser(clean)
 }
 
-/** Test ElevenLabs directly and return true if ElevenLabs audio played (for Settings UI). */
-export async function testElevenLabsVoice(
+/** Test the configured voice (Edge Function if active, else Dutch Web Speech). */
+export async function testHeroVoice(
   sampleText: string,
   voiceId?: string,
-): Promise<boolean> {
+): Promise<'edge' | 'browser'> {
   const clean = speakableText(sampleText)
-  const blob = await synthesizeElevenLabs(clean, voiceId ?? getSelectedVoiceId())
-  if (!blob) return false
-  await playBlob(blob)
-  return true
+  if (isEdgeVoiceConfigured()) {
+    const blob = await synthesizeViaEdge(clean, voiceId ?? getSelectedVoiceId())
+    if (blob) {
+      await playBlob(blob)
+      return 'edge'
+    }
+  }
+  speakWithBrowser(clean)
+  return 'browser'
 }
 
 export function stopSpeaking(): void {

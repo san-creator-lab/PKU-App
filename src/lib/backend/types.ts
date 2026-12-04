@@ -7,6 +7,19 @@ export type CustomFood = Tables<'custom_foods'>
 export type Food = Tables<'foods'>
 export type Badge = Tables<'badges'>
 export type WeeklyChallenge = Tables<'weekly_challenges'>
+export type StoryProgress = Tables<'story_progress'>
+
+export interface StoryProgressUpsert {
+  profile_id: string
+  season_id: string
+  chapter_id: string
+  level_id: string
+  completed_at?: string | null
+  stars_earned: number
+  bolts_found: number[]
+  attempts: number
+  best_time_ms?: number | null
+}
 
 export type UserRole = Enums<'user_role'>
 export type MealType = Enums<'meal_type'>
@@ -52,6 +65,7 @@ export type FamilyDataEvent =
   | { table: 'food_entries'; type: ChangeType; row: FoodEntry }
   | { table: 'profiles'; type: ChangeType; row: Profile }
   | { table: 'badges'; type: ChangeType; row: Badge }
+  | { table: 'story_progress'; type: ChangeType; row: StoryProgress }
 
 export type Unsubscribe = () => void
 
@@ -104,6 +118,10 @@ export interface Backend {
     challengeType: string,
   ): Promise<WeeklyChallenge>
   completeWeeklyChallenge(id: string): Promise<WeeklyChallenge>
+
+  // -- stripgame story progress (M1+) ---------------------------------------
+  listStoryProgress(): Promise<StoryProgress[]>
+  upsertStoryProgress(input: StoryProgressUpsert): Promise<StoryProgress>
 
   // -- realtime -------------------------------------------------------------
   /** Live changes for the family's data; fires for other devices' writes. */

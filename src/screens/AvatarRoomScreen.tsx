@@ -41,12 +41,21 @@ export function AvatarRoomScreen() {
           </p>
         </div>
         <div className="flex flex-col items-end gap-1.5">
-          <Link
-            to="/shop"
-            className="rounded-[6px] border-2 border-ink bg-white px-3 py-1 font-display text-sm font-black text-ink shadow-comic-sm"
-          >
-            ⭐ {hero.coins ?? 0}
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Link
+              to="/settings"
+              aria-label="Stem en instellingen"
+              className="flex h-8 w-8 items-center justify-center rounded-[6px] border-2 border-ink bg-white text-sm shadow-comic-sm"
+            >
+              🎙️
+            </Link>
+            <Link
+              to="/shop"
+              className="rounded-[6px] border-2 border-ink bg-white px-3 py-1 font-display text-sm font-black text-ink shadow-comic-sm"
+            >
+              ⭐ {hero.coins ?? 0}
+            </Link>
+          </div>
           <span className="rounded-[6px] border-2 border-ink bg-comic-yellow px-3 py-1 font-display text-xs font-black text-ink shadow-comic-sm">
             ⚡ {hero.game_tokens ?? 0} speelbeurten
           </span>

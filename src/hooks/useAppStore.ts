@@ -62,6 +62,7 @@ export interface RewardBurst {
   isCrit: boolean
   isSoloHero: boolean
   newStamp?: MealType | null
+  autoClaimedMissions?: string[]
 }
 
 export interface GameToast {
@@ -98,12 +99,14 @@ interface AppState {
   lang: Lang
   largeText: boolean
 
-  // ephemeral UI celebration queue
+  // ephemeral UI celebration queue (centralized: max 1 modal at a time)
   badgeQueue: BadgeDef[]
   celebration: Celebration
+  levelUpPending: boolean
   rewardBurst: RewardBurst | null
   toasts: GameToast[]
   dismissRewardBurst(): void
+  dismissLevelUp(): void
   pushToast(toast: Omit<GameToast, 'id'>): void
   dismissToast(id: string): void
   /** Set right after createFamily() so onboarding can show the code screen. */
@@ -315,7 +318,7 @@ export const useAppStore = create<AppState>((set, get) => {
     delta.sound?.()
 
     if (leveledTo) {
-      set({ celebration: 'levelup' })
+      set({ celebration: 'confetti', levelUpPending: true })
       sfx.fanfare()
       const levelBadge = [5, 10, 20].includes(leveledTo) ? `level_${leveledTo}` : null
       if (levelBadge) await grantBadge(hero.id, levelBadge)
@@ -504,12 +507,17 @@ export const useAppStore = create<AppState>((set, get) => {
     largeText: false,
     badgeQueue: [],
     celebration: null,
+    levelUpPending: false,
     rewardBurst: null,
     toasts: [],
     freshFamilyCode: null,
 
     dismissRewardBurst() {
       set({ rewardBurst: null })
+    },
+
+    dismissLevelUp() {
+      set({ levelUpPending: false })
     },
 
     pushToast(toast) {
@@ -682,13 +690,42 @@ export const useAppStore = create<AppState>((set, get) => {
       const soloBonus = isSoloHero ? COINS.SOLO_HERO_BONUS : 0
       const rawCoins = COINS.LOG_BASE + comboBonus + soloBonus
       const isCrit = date === today && Math.random() < 0.28
-      const finalCoins = isCrit ? rawCoins * 2 : rawCoins
-      const finalXp = isCrit ? baseXp * 2 : baseXp
+      const logCoins = isCrit ? rawCoins * 2 : rawCoins
+      const logXp = isCrit ? baseXp * 2 : baseXp
+
+      // Auto-claim newly completed daily missions inside the same celebration
+      // so logging produces one calm feast moment instead of toast spam.
+      const newlyCompletedMissions =
+        date === today
+          ? missionStates(today, {
+              entries: updatedTodayEntries,
+              heroId: preHero?.id ?? null,
+              gear: preGear,
+            }).filter(
+              (m) => m.completed && !m.claimed && !prevCompletedMissions.has(m.id),
+            )
+          : []
+      const autoClaimIds = newlyCompletedMissions.map((m) => m.id)
+      const autoClaimTitles = newlyCompletedMissions.map((m) => m.title)
+      const missionCoins = autoClaimIds.length * COINS.MISSION
+      const missionXp = autoClaimIds.length * 10
+      const finalCoins = logCoins + missionCoins
+      const finalXp = logXp + missionXp
 
       await applyHeroDelta({
         xp: finalXp,
         coins: finalCoins,
         tokens: 1,
+        gear:
+          autoClaimIds.length > 0
+            ? (g) => ({
+                ...g,
+                daily: {
+                  ...g.daily,
+                  claimed: Array.from(new Set([...g.daily.claimed, ...autoClaimIds])),
+                },
+              })
+            : undefined,
         sound: isCrit ? sfx.jackpot : () => sfx.combo(todayCount),
       })
 
@@ -713,52 +750,14 @@ export const useAppStore = create<AppState>((set, get) => {
             isCrit,
             isSoloHero,
             newStamp: !hadMealStampBefore ? input.meal_type : null,
+            autoClaimedMissions: autoClaimTitles,
           },
         })
-
-        // Check newly completed daily missions → push interactive claim toast!
-        const postGear = parseGear(hero)
-        const postMissions = missionStates(today, {
-          entries: updatedTodayEntries,
-          heroId: hero?.id ?? null,
-          gear: postGear,
-        })
-        for (const m of postMissions) {
-          if (m.completed && !m.claimed && !prevCompletedMissions.has(m.id)) {
-            setTimeout(() => sfx.notify(), 450)
-            get().pushToast({
-              emoji: m.emoji,
-              title: `Missie gehaald: ${m.title}!`,
-              subtitle: `Je kunt nu +${COINS.MISSION} ⭐ claimen!`,
-              tone: 'gold',
-              actionLabel: `CLAIM +${COINS.MISSION} ⭐`,
-              missionId: m.id,
-            })
-          }
-        }
-
-        // Notify if 1st entry unlocked today's Energy Crystal
-        if (todayCount === 1 && !postGear.daily.crystalOpened) {
-          get().pushToast({
-            emoji: '🔮',
-            title: 'Energie-kristal ontgrendeld!',
-            subtitle: 'Tik 3× op het kristal!',
-            tone: 'electric',
-          })
-        }
 
         // Check if all 4 meal types are now stamped today
         const mealTypesStamped = new Set(updatedTodayEntries.map((e) => e.meal_type))
         if (mealTypesStamped.size >= 4 && hero) {
           await grantBadge(hero.id, 'diary_day_4')
-          if (!postGear.daily.stampBonusClaimed) {
-            get().pushToast({
-              emoji: '📓',
-              title: 'Alle 4 dagboek-stempels vol!',
-              subtitle: `Pak je +${COINS.STAMP_CARD_BONUS} ⭐ Dagboek-bonus!`,
-              tone: 'green',
-            })
-          }
         }
       }
 

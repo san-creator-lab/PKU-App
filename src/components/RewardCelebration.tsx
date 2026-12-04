@@ -99,6 +99,20 @@ export function RewardCelebration({
               </motion.div>
             )}
 
+            {burst.autoClaimedMissions && burst.autoClaimedMissions.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
+                {burst.autoClaimedMissions.map((title) => (
+                  <span
+                    key={title}
+                    className="inline-flex items-center gap-1 rounded border-2 border-ink bg-ink px-2.5 py-0.5 font-display text-xs font-black text-comic-yellow shadow-comic-sm"
+                  >
+                    <span>🎯</span>
+                    <span>Missie gehaald: {title}!</span>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* Loot chips */}
             <div className="mt-4 flex items-center justify-center gap-2">
               <div className="flex-1 rounded-[8px] border-[3px] border-ink bg-white px-2 py-2.5 shadow-comic-sm">

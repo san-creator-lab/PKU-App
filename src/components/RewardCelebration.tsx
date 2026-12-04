@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect } from 'react'
+import { ComicBolt } from '@/components/ComicIcons'
 import type { RewardBurst } from '@/hooks/useAppStore'
 import { buzz, HAPTIC } from '@/lib/haptics'
 import { MEAL_EMOJI, MEAL_LABELS, t } from '@/lib/i18n'
@@ -148,13 +149,14 @@ export function RewardCelebration({
             <button
               type="button"
               onClick={onDone}
-              className={`mt-4 min-h-[48px] w-full rounded-[8px] border-[3px] border-ink font-display text-lg font-black uppercase shadow-comic transition active:translate-x-[1px] active:translate-y-[1px] ${
+              className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] border-[3px] border-ink font-display text-lg font-black uppercase shadow-comic transition active:translate-x-[1px] active:translate-y-[1px] ${
                 burst.isCrit
                   ? 'bg-comic-red text-white'
                   : 'bg-comic-yellow text-ink'
               }`}
             >
-              KA-BOEM! ⚡
+              <span>KA-BOEM!</span>
+              <ComicBolt className="h-5 w-5 shrink-0" />
             </button>
           </motion.div>
         </motion.div>

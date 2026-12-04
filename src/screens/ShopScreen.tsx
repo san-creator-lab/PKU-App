@@ -89,7 +89,9 @@ export function ShopScreen() {
             disabled={coins < COINS.SHIELD_PRICE}
             onClick={() => void buyShield()}
           >
-            ⭐ {COINS.SHIELD_PRICE}
+            <span className="inline-flex items-center gap-1 rounded border border-ink bg-ink px-2 py-0.5 text-xs font-black text-comic-yellow">
+              ★ {COINS.SHIELD_PRICE}
+            </span>
           </button>
         )}
       </div>

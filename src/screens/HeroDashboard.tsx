@@ -275,10 +275,12 @@ export function HeroDashboard() {
           type="button"
           whileTap={{ scale: 0.95 }}
           onClick={() => void claimStampBonus()}
-          className="comic-panel flex min-h-[54px] w-full animate-pulse-glow items-center justify-center gap-2 bg-comic-yellow font-display text-base font-black uppercase text-ink"
+          className="comic-panel flex min-h-[54px] w-full animate-pulse-glow items-center justify-center gap-2 bg-comic-yellow px-3 font-display text-sm font-black uppercase text-ink"
         >
-          <span>🌟</span>
-          <span>ALLE 4 STEMPELS VOL — PAK +25 ⭐ BONUS!</span>
+          <span>ALLE 4 STEMPELS VOL —</span>
+          <span className="rounded border-2 border-ink bg-ink px-2 py-0.5 text-comic-yellow">
+            +25 ★ BONUS!
+          </span>
         </motion.button>
       )}
 

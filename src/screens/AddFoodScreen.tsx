@@ -521,7 +521,7 @@ function MealBuilderTab({ presetMeal }: { presetMeal?: MealType }) {
           >
             {busy
               ? t('common.loading')
-              : `+${totalFuel.toFixed(1).replace('.', ',')} g — Maaltijd loggen! ⚡`}
+              : `+${totalFuel.toFixed(1).replace('.', ',')} brandstof — Loggen!`}
           </button>
         </div>
       )}

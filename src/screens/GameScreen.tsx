@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ComicBolt } from '@/components/ComicIcons'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { parseGear } from '@/lib/economy'
 import { sfx } from '@/lib/sfx'
@@ -456,14 +457,22 @@ export function GameScreen() {
                 Record: {gear.stats.hiscore} punten
               </p>
               {tokens > 0 ? (
-                <button className="btn-hero w-full text-lg" onClick={() => void beginRun()}>
-                  Start! (1 ⚡ beurt)
+                <button
+                  className="btn-hero w-full whitespace-nowrap text-lg"
+                  onClick={() => void beginRun()}
+                >
+                  <ComicBolt className="h-5 w-5 shrink-0" />
+                  <span>START! (1 beurt)</span>
                 </button>
               ) : (
                 <div className="rounded-[8px] border-2 border-ink bg-paper p-3 text-xs font-bold text-ink">
                   Geen speelbeurten meer! Log brandstof om nieuwe te verdienen.
-                  <button className="btn-gold mt-2 w-full text-sm" onClick={() => navigate('/add')}>
-                    Brandstof loggen ⚡
+                  <button
+                    className="btn-gold mt-2 w-full whitespace-nowrap text-sm"
+                    onClick={() => navigate('/add')}
+                  >
+                    <ComicBolt className="h-4 w-4 shrink-0" />
+                    <span>Brandstof loggen</span>
                   </button>
                 </div>
               )}
@@ -508,8 +517,12 @@ export function GameScreen() {
               </p>
               <div className="mt-2 flex w-full flex-col gap-2">
                 {tokens > 0 && (
-                  <button className="btn-hero w-full" onClick={() => void beginRun()}>
-                    Nog een keer! ({tokens} ⚡)
+                  <button
+                    className="btn-hero w-full whitespace-nowrap"
+                    onClick={() => void beginRun()}
+                  >
+                    <ComicBolt className="h-4 w-4 shrink-0" />
+                    <span>Nog eens! ({tokens} over)</span>
                   </button>
                 )}
                 <button className="btn-ghost w-full" onClick={() => navigate('/avatar')}>

@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
+import { ComicStar } from '@/components/ComicIcons'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { parseGear, type ShopItem } from '@/lib/economy'
 import { todayISO } from '@/lib/dates'
@@ -87,14 +88,15 @@ export function MissionsPanel() {
               <span className="font-display text-xs font-black text-ink">+15 ⭐</span>
             ) : mission.completed ? (
               <motion.button
-                className="min-h-[38px] rounded-[6px] border-2 border-ink bg-comic-yellow px-3 font-display text-xs font-black text-ink shadow-comic-sm"
+                className="flex min-h-[38px] items-center gap-1 rounded-[6px] border-2 border-ink bg-ink px-3 font-display text-xs font-black text-comic-yellow shadow-comic-sm"
                 whileTap={{ scale: 0.92 }}
                 onClick={() => {
                   buzz()
                   void claimMission(mission.id)
                 }}
               >
-                CLAIM ⭐
+                <span>CLAIM</span>
+                <ComicStar className="h-3.5 w-3.5 shrink-0" />
               </motion.button>
             ) : (
               <span className="font-display text-xs font-black tabular-nums text-stone-500">
@@ -139,8 +141,9 @@ export function MissionsPanel() {
             >
               <div className="text-7xl" aria-hidden="true">🎁</div>
               <h2 className="comic-heading mt-2 text-3xl text-ink">Bonuskist!</h2>
-              <p className="mt-2 font-display text-2xl font-black text-ink">
-                ⭐ +{chestResult.coins} sterren
+              <p className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-[8px] border-2 border-ink bg-ink px-4 py-1.5 font-display text-2xl font-black text-comic-yellow shadow-comic-sm">
+                <ComicStar className="h-6 w-6 shrink-0" />
+                <span>+{chestResult.coins} sterren</span>
               </p>
               {chestResult.item && (
                 <div className="mt-3 rounded-[8px] border-2 border-ink bg-white p-3 shadow-comic-sm">

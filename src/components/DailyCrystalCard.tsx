@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ComicBolt } from '@/components/ComicIcons'
 import {
   heroProfileOf,
   useAppStore,
@@ -78,10 +79,11 @@ export function DailyCrystalCard() {
           </div>
           <button
             type="button"
-            className="btn-hero min-h-[40px] shrink-0 px-3 py-1.5 text-xs"
+            className="btn-hero min-h-[40px] shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
             onClick={() => navigate('/add')}
           >
-            ⚡ Log nu
+            <ComicBolt className="h-3.5 w-3.5 shrink-0" />
+            <span>Log nu</span>
           </button>
         </section>
       ) : (

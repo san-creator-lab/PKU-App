@@ -285,7 +285,7 @@ export function OnboardingScreen() {
               autoComplete="new-password" />
             {error && <p className="text-hero-400" role="alert">{error}</p>}
             <button className="btn-hero mt-2" disabled={busy}>
-              {busy ? t('common.loading') : `${t('auth.signup')} ⚡`}
+              {busy ? t('common.loading') : t('auth.signup')}
             </button>
             <button type="button" className="btn-ghost" onClick={() => setStep('choice')}>
               {t('common.back')}

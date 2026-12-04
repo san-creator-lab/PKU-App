@@ -263,12 +263,12 @@ export function StripGameScreen() {
                       : 'bg-paper/60 opacity-75'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-display text-xs font-black text-ink">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="min-w-0 truncate font-display text-xs font-black text-ink">
                       {card.name}
                     </span>
                     <span
-                      className={`rounded border border-ink px-1.5 py-0.5 font-display text-[10px] font-black ${
+                      className={`shrink-0 rounded border border-ink px-1.5 py-0.5 font-display text-[10px] font-black ${
                         card.active
                           ? 'bg-ink text-comic-yellow'
                           : 'bg-white text-stone-600'

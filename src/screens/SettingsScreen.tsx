@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ComicBolt } from '@/components/ComicIcons'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { getAlertPrefs, setAlertPrefs } from '@/hooks/useAlerts'
 import { backend } from '@/lib/backend'
@@ -179,8 +180,13 @@ export function SettingsScreen() {
                     selected ? 'bg-comic-yellow' : 'bg-white'
                   }`}
                 >
-                  <div className="font-display text-sm font-black text-ink">
-                    {preset.emoji} {preset.name}
+                  <div className="flex items-center gap-1 font-display text-sm font-black text-ink">
+                    {preset.emoji === '⚡' ? (
+                      <ComicBolt className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <span aria-hidden="true">{preset.emoji}</span>
+                    )}
+                    <span>{preset.name}</span>
                   </div>
                   <div className="text-[11px] font-semibold leading-tight text-stone-700">
                     {preset.tagline}

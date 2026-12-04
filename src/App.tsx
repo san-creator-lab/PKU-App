@@ -36,7 +36,7 @@ const ShopScreen = lazy(() =>
 function Splash() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
-      <div className="animate-pulse font-display text-3xl text-gold-500">
+      <div className="comic-heading animate-pulse text-4xl text-comic-red">
         Hero Fuel ⚡
       </div>
     </div>

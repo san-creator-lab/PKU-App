@@ -33,7 +33,8 @@ interface Meteor {
 }
 
 const SUIT_COLORS: Record<string, { main: string; dark: string }> = {
-  suit_classic: { main: '#00D4FF', dark: '#00A8CC' },
+  suit_classic: { main: '#FFD60A', dark: '#D97706' },
+  suit_blauw: { main: '#00A8E8', dark: '#0077B6' },
   suit_rood: { main: '#FF5A5A', dark: '#D43C3C' },
   suit_groen: { main: '#35D46A', dark: '#22A34E' },
   suit_zwart: { main: '#4A5568', dark: '#2D3748' },
@@ -427,25 +428,25 @@ export function AstroJumpScreen() {
   }
 
   return (
-    <div className="relative mx-auto flex h-dvh max-w-lg select-none flex-col overflow-hidden bg-navy-950">
+    <div className="relative mx-auto flex h-dvh max-w-lg select-none flex-col overflow-hidden bg-[#0A1220] text-white">
       {/* Top HUD */}
-      <header className="relative z-20 flex items-center justify-between bg-navy-950/85 px-4 py-3 backdrop-blur">
+      <header className="relative z-20 flex items-center justify-between border-b-[3px] border-ink bg-white px-4 py-2.5 text-ink">
         <button
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-lg"
+          className="flex h-10 w-10 items-center justify-center rounded-[6px] border-2 border-ink bg-paper text-lg font-black text-ink shadow-comic-sm"
           onClick={() => navigate('/avatar')}
           aria-label="Terug naar heldenkamer"
         >
           ←
         </button>
         <div className="flex items-center gap-3 font-display">
-          <span className="text-lg font-bold text-electric-400">🚀 {hudScore}</span>
-          <span className="text-sm text-gold-400">
+          <span className="text-lg font-black text-ink">🚀 {hudScore}</span>
+          <span className="text-sm">
             {'🛡️'.repeat(hudShields) || '—'}
           </span>
         </div>
         <Link
           to="/game"
-          className="rounded-full bg-white/10 px-3 py-1.5 font-display text-xs font-semibold text-slate-200"
+          className="rounded-[6px] border-2 border-ink bg-comic-yellow px-3 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
         >
           🕹️ Fuel Rush
         </Link>
@@ -466,34 +467,30 @@ export function AstroJumpScreen() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-navy-950/85 p-6 text-center backdrop-blur-sm"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#0A1220]/80 p-6 text-center backdrop-blur-sm"
             >
-              <div className="text-6xl" aria-hidden="true">🚀</div>
-              <h1 className="font-display text-4xl font-bold text-electric-400">
-                Astro Sprong
-              </h1>
-              <p className="max-w-xs text-sm text-slate-300">
-                Spring van platform naar platform de ruimte in! Pak ⚡ en ⭐ voor bonuspunten, gebruik gouden raket-platforms en ontwijk kometen.
-              </p>
-              <div className="rounded-full bg-white/10 px-4 py-1.5 text-xs text-slate-300">
-                Record: <strong className="text-gold-400">{gear.stats.jumpHiscore}</strong> punten · Tokens:{' '}
-                <strong className="text-electric-400">⚡ {tokens}</strong>
-              </div>
-              {tokens > 0 ? (
-                <button className="btn-hero w-full max-w-xs text-lg" onClick={() => void beginRun()}>
-                  Start lancering! (1 ⚡)
-                </button>
-              ) : (
-                <div className="glass-card max-w-xs p-4 text-sm text-slate-300">
-                  Je ⚡ game-tokens zijn even op! Log vandaag je brandstof om nieuwe tokens te verdienen.
-                  <button className="btn-gold mt-3 w-full" onClick={() => navigate('/add')}>
-                    ⚡ Brandstof loggen
-                  </button>
+              <div className="comic-panel flex max-w-xs flex-col items-center gap-3 p-6 text-ink">
+                <div className="text-5xl" aria-hidden="true">🚀</div>
+                <h1 className="comic-heading text-3xl text-comic-red">Astro Sprong</h1>
+                <p className="text-xs font-semibold text-stone-700">
+                  Spring omhoog door de ruimte! Pak ⚡ en ⭐ voor bonuspunten en ontwijk kometen.
+                </p>
+                <div className="rounded-[6px] border-2 border-ink bg-paper px-3 py-1 font-display text-xs font-black text-ink">
+                  Record: {gear.stats.jumpHiscore} pt · ⚡ {tokens} speelbeurten
                 </div>
-              )}
-              <p className="text-xs text-slate-500">
-                Sleep met je vinger/muis of gebruik ◀ ▶ pijltjestoetsen.
-              </p>
+                {tokens > 0 ? (
+                  <button className="btn-hero w-full text-base" onClick={() => void beginRun()}>
+                    Start lancering! (1 ⚡)
+                  </button>
+                ) : (
+                  <div className="rounded-[8px] border-2 border-ink bg-paper p-3 text-xs font-bold text-ink">
+                    Je speelbeurten zijn op. Log je brandstof voor nieuwe!
+                    <button className="btn-gold mt-2 w-full text-sm" onClick={() => navigate('/add')}>
+                      ⚡ Brandstof loggen
+                    </button>
+                  </div>
+                )}
+              </div>
             </motion.div>
           )}
 
@@ -501,39 +498,38 @@ export function AstroJumpScreen() {
             <motion.div
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-navy-950/90 p-6 text-center backdrop-blur-sm"
+              className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#0A1220]/85 p-6 text-center backdrop-blur-sm"
             >
-              <div className="text-5xl" aria-hidden="true">
-                {isNewHiscore ? '🏆' : '🌟'}
-              </div>
-              <h2 className="font-display text-3xl font-bold text-gold-400">
-                {isNewHiscore ? 'Nieuw hoogterecord!' : 'Super gesprongen!'}
-              </h2>
-              <div className="glass-card w-full max-w-xs p-4">
-                <div className="text-xs text-slate-400">Eindscore</div>
-                <div className="font-display text-5xl font-bold text-electric-400">
+              <div className="comic-panel flex w-full max-w-xs flex-col items-center gap-2.5 p-6 text-ink">
+                <div className="text-4xl" aria-hidden="true">
+                  {isNewHiscore ? '🏆' : '🌟'}
+                </div>
+                <h2 className="comic-heading text-2xl text-comic-red">
+                  {isNewHiscore ? 'Nieuw hoogterecord!' : 'Super gesprongen!'}
+                </h2>
+                <div className="font-display text-5xl font-black text-ink">
                   {finalScore}
                 </div>
                 {coinsWon !== null && (
-                  <div className="mt-2 font-display text-lg text-gold-400">
-                    +{coinsWon} 🪙 verdiend &amp; +10 XP!
+                  <div className="font-display text-base font-black text-ink">
+                    ⭐ +{coinsWon} sterren &amp; +10 XP!
                   </div>
                 )}
-              </div>
 
-              <div className="flex w-full max-w-xs gap-2">
-                <button className="btn-ghost flex-1" onClick={() => navigate('/avatar')}>
-                  Klaar
-                </button>
-                {tokens > 0 ? (
-                  <button className="btn-hero flex-[2]" onClick={() => void beginRun()}>
-                    Nog eens! (1 ⚡)
+                <div className="mt-2 flex w-full gap-2">
+                  <button className="btn-ghost flex-1" onClick={() => navigate('/avatar')}>
+                    Klaar
                   </button>
-                ) : (
-                  <button className="btn-gold flex-[2]" onClick={() => navigate('/shop')}>
-                    🛍️ Naar winkel
-                  </button>
-                )}
+                  {tokens > 0 ? (
+                    <button className="btn-hero flex-[2]" onClick={() => void beginRun()}>
+                      Nog eens! (1 ⚡)
+                    </button>
+                  ) : (
+                    <button className="btn-gold flex-[2]" onClick={() => navigate('/shop')}>
+                      🛍️ Winkel
+                    </button>
+                  )}
+                </div>
               </div>
             </motion.div>
           )}

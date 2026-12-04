@@ -26,17 +26,26 @@ export function AddFoodScreen() {
   const navigate = useNavigate()
 
   return (
-    <div className="flex flex-col gap-4 p-4 pt-6">
+    <div className="flex flex-col gap-4 p-4 pt-5">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="font-display text-3xl">{t('add.title')} ⚡</h1>
-        {presetMeal && (
-          <span className="rounded-full bg-gold-500/20 px-3 py-1 font-display text-xs font-bold text-gold-300">
-            {MEAL_EMOJI[presetMeal]} {t(MEAL_LABELS[presetMeal])}
-          </span>
-        )}
+        <h1 className="comic-heading text-3xl text-ink">{t('add.title')}</h1>
+        <div className="flex items-center gap-1.5">
+          {presetMeal && (
+            <span className="rounded-[6px] border-2 border-ink bg-comic-yellow px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm">
+              {MEAL_EMOJI[presetMeal]} {t(MEAL_LABELS[presetMeal])}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate('/library')}
+            className="rounded-[6px] border-2 border-ink bg-white px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
+          >
+            📖 Handboek
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-1 rounded-hero bg-navy-800 p-1" role="tablist">
+      <div className="grid grid-cols-4 gap-1 rounded-hero border-[3px] border-ink bg-white p-1 shadow-comic-sm" role="tablist">
         {(
           [
             ['scan', '📊 Scan'],
@@ -49,8 +58,8 @@ export function AddFoodScreen() {
             key={key}
             role="tab"
             aria-selected={tab === key}
-            className={`min-h-[48px] rounded-hero px-1 font-display text-xs font-semibold transition ${
-              tab === key ? 'bg-electric-500 text-navy-950' : 'text-slate-300'
+            className={`min-h-[44px] rounded-[6px] px-1 font-display text-xs font-black transition ${
+              tab === key ? 'border-2 border-ink bg-comic-yellow text-ink' : 'text-stone-600'
             }`}
             onClick={() =>
               key === 'scan'
@@ -590,13 +599,13 @@ function ManualTab({ presetMeal }: { presetMeal?: MealType }) {
 
   return (
     <form className="flex flex-col gap-4" onSubmit={submit}>
-      <div className="grid grid-cols-2 gap-1 rounded-hero bg-navy-800 p-1" role="tablist">
+      <div className="grid grid-cols-2 gap-1 rounded-hero border-[3px] border-ink bg-white p-1 shadow-comic-sm" role="tablist">
         <button
           type="button"
           role="tab"
           aria-selected={calcMode === 'scale'}
-          className={`min-h-[42px] rounded-hero font-display text-xs font-semibold transition ${
-            calcMode === 'scale' ? 'bg-gold-500 text-navy-950' : 'text-slate-300'
+          className={`min-h-[42px] rounded-[6px] font-display text-xs font-black transition ${
+            calcMode === 'scale' ? 'border-2 border-ink bg-comic-yellow text-ink' : 'text-stone-600'
           }`}
           onClick={() => setCalcMode('scale')}
         >
@@ -606,8 +615,8 @@ function ManualTab({ presetMeal }: { presetMeal?: MealType }) {
           type="button"
           role="tab"
           aria-selected={calcMode === 'direct'}
-          className={`min-h-[42px] rounded-hero font-display text-xs font-semibold transition ${
-            calcMode === 'direct' ? 'bg-gold-500 text-navy-950' : 'text-slate-300'
+          className={`min-h-[42px] rounded-[6px] font-display text-xs font-black transition ${
+            calcMode === 'direct' ? 'border-2 border-ink bg-comic-yellow text-ink' : 'text-stone-600'
           }`}
           onClick={() => setCalcMode('direct')}
         >
@@ -616,15 +625,15 @@ function ManualTab({ presetMeal }: { presetMeal?: MealType }) {
       </div>
 
       {calcMode === 'scale' ? (
-        <div className="glass-card flex flex-col gap-3 p-4 shadow-glow-soft">
+        <div className="comic-panel flex flex-col gap-3 p-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="m-per100">
+              <label className="mb-1 block text-xs font-bold text-ink" htmlFor="m-per100">
                 Op verpakking (per 100 g)
               </label>
               <input
                 id="m-per100"
-                className="input-hero text-center font-display text-2xl text-electric-400"
+                className="input-hero text-center font-display text-2xl font-black text-ink"
                 inputMode="decimal"
                 placeholder="bijv. 2,4"
                 value={per100}
@@ -632,12 +641,12 @@ function ManualTab({ presetMeal }: { presetMeal?: MealType }) {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="m-weight">
+              <label className="mb-1 block text-xs font-bold text-ink" htmlFor="m-weight">
                 Weegschaal (gram)
               </label>
               <input
                 id="m-weight"
-                className="input-hero text-center font-display text-2xl text-electric-400"
+                className="input-hero text-center font-display text-2xl font-black text-ink"
                 inputMode="decimal"
                 placeholder="bijv. 65"
                 value={weight}
@@ -645,9 +654,9 @@ function ManualTab({ presetMeal }: { presetMeal?: MealType }) {
               />
             </div>
           </div>
-          <div className="rounded-hero bg-navy-950/60 p-3 text-center">
-            <span className="text-xs text-slate-400">Berekende brandstof: </span>
-            <strong className="font-display text-3xl text-gold-400">
+          <div className="rounded-hero border-2 border-ink bg-comic-yellow p-3 text-center">
+            <span className="text-xs font-bold text-ink">Berekende brandstof: </span>
+            <strong className="font-display text-3xl font-black text-ink">
               {scaleResult !== null ? `${scaleResult.toFixed(1).replace('.', ',')} g` : '— g'}
             </strong>
           </div>

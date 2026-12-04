@@ -137,7 +137,8 @@ export interface ShopItem {
 
 export const SHOP_ITEMS: ShopItem[] = [
   // suits (suit color of the avatar)
-  { id: 'suit_classic', slot: 'suit', name: 'Klassiek pak', description: 'Het originele elektrisch-blauwe heldenpak.', emoji: '🦸', price: 0, free: true },
+  { id: 'suit_classic', slot: 'suit', name: 'Bliksempak', description: 'Het knalgele stripheldenpak met rode bliksem.', emoji: '⚡', price: 0, free: true },
+  { id: 'suit_blauw', slot: 'suit', name: 'Turbo-blauw pak', description: 'Elektrisch blauw voor supersnelle missies.', emoji: '🦸', price: 100 },
   { id: 'suit_rood', slot: 'suit', name: 'Vuurpak', description: 'Roodgloeiend — voor helden met een warm hart.', emoji: '🔥', price: 120 },
   { id: 'suit_groen', slot: 'suit', name: 'Jungle-pak', description: 'Groen als de jungle, snel als een panter.', emoji: '🐊', price: 120 },
   { id: 'suit_zwart', slot: 'suit', name: 'Stealth-pak', description: 'Nachtzwart. Niemand ziet je aankomen.', emoji: '🥷', price: 150 },

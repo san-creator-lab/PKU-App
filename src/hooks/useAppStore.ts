@@ -769,9 +769,9 @@ export const useAppStore = create<AppState>((set, get) => {
             get().pushToast({
               emoji: m.emoji,
               title: `Missie gehaald: ${m.title}!`,
-              subtitle: `Je kunt nu +${COINS.MISSION} 🪙 claimen!`,
+              subtitle: `Je kunt nu +${COINS.MISSION} ⭐ claimen!`,
               tone: 'gold',
-              actionLabel: `CLAIM +${COINS.MISSION} 🪙`,
+              actionLabel: `CLAIM +${COINS.MISSION} ⭐`,
               missionId: m.id,
             })
           }
@@ -782,7 +782,7 @@ export const useAppStore = create<AppState>((set, get) => {
           get().pushToast({
             emoji: '🔮',
             title: 'Energie-kristal ontgrendeld!',
-            subtitle: 'Tik 3× op het kristal op je scherm voor verrassingsbuit!',
+            subtitle: 'Tik 3× op het kristal!',
             tone: 'electric',
           })
         }
@@ -795,7 +795,7 @@ export const useAppStore = create<AppState>((set, get) => {
             get().pushToast({
               emoji: '📓',
               title: 'Alle 4 dagboek-stempels vol!',
-              subtitle: `Pak je +${COINS.STAMP_CARD_BONUS} 🪙 Dagboek-bonus op je stempelkaart!`,
+              subtitle: `Pak je +${COINS.STAMP_CARD_BONUS} ⭐ Dagboek-bonus!`,
               tone: 'green',
             })
           }

@@ -138,13 +138,13 @@ export function ServingsSheet({
           </p>
 
           {canUseScale && (
-            <div className="grid grid-cols-2 gap-1 rounded-hero bg-navy-800 p-1" role="tablist">
+            <div className="grid grid-cols-2 gap-1.5 rounded-hero border-[3px] border-ink bg-white p-1" role="tablist">
               <button
                 type="button"
                 role="tab"
                 aria-selected={mode === 'servings'}
-                className={`min-h-[42px] rounded-hero font-display text-xs font-semibold transition ${
-                  mode === 'servings' ? 'bg-electric-500 text-navy-950' : 'text-slate-300'
+                className={`min-h-[42px] rounded-[6px] font-display text-xs font-black transition ${
+                  mode === 'servings' ? 'border-2 border-ink bg-comic-yellow text-ink' : 'text-stone-600'
                 }`}
                 onClick={() => setMode('servings')}
               >
@@ -154,8 +154,8 @@ export function ServingsSheet({
                 type="button"
                 role="tab"
                 aria-selected={mode === 'scale'}
-                className={`min-h-[42px] rounded-hero font-display text-xs font-semibold transition ${
-                  mode === 'scale' ? 'bg-electric-500 text-navy-950' : 'text-slate-300'
+                className={`min-h-[42px] rounded-[6px] font-display text-xs font-black transition ${
+                  mode === 'scale' ? 'border-2 border-ink bg-comic-yellow text-ink' : 'text-stone-600'
                 }`}
                 onClick={() => setMode('scale')}
               >
@@ -168,21 +168,21 @@ export function ServingsSheet({
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center gap-3">
                 <div className="flex-1">
-                  <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="ss-scale-g">
+                  <label className="mb-1 block text-xs font-bold text-ink" htmlFor="ss-scale-g">
                     Gewicht op de weegschaal (g)
                   </label>
                   <input
                     id="ss-scale-g"
-                    className="input-hero text-center font-display text-2xl text-electric-400"
+                    className="input-hero text-center font-display text-2xl font-black text-ink"
                     inputMode="decimal"
                     value={weighed}
                     onChange={(e) => setWeighed(e.target.value.replace(/[^0-9.,]/g, ''))}
                     placeholder="100"
                   />
                 </div>
-                <div className="rounded-hero border border-gold-500/30 bg-gold-500/10 px-4 py-2.5 text-center">
-                  <div className="text-[11px] font-semibold text-gold-400">Brandstof</div>
-                  <div className="font-display text-2xl font-bold text-gold-400">
+                <div className="rounded-hero border-[3px] border-ink bg-comic-yellow px-4 py-2.5 text-center shadow-comic-sm">
+                  <div className="text-[11px] font-black uppercase text-ink">Brandstof</div>
+                  <div className="font-display text-2xl font-black text-ink">
                     {grams.toFixed(1).replace('.', ',')} g
                   </div>
                 </div>
@@ -192,10 +192,10 @@ export function ServingsSheet({
                   <button
                     key={preset}
                     type="button"
-                    className={`min-h-[38px] flex-1 rounded-hero border px-2 text-xs font-semibold transition ${
+                    className={`min-h-[38px] flex-1 rounded-[6px] border-2 border-ink px-2 font-display text-xs font-black transition ${
                       weighed === String(preset)
-                        ? 'border-electric-500 bg-electric-500/20 text-electric-300'
-                        : 'border-white/15 bg-white/5 text-slate-300'
+                        ? 'bg-comic-yellow text-ink'
+                        : 'bg-white text-ink'
                     }`}
                     onClick={() => setWeighed(String(preset))}
                   >
@@ -212,10 +212,10 @@ export function ServingsSheet({
                   type="button"
                   role="radio"
                   aria-checked={qty === q}
-                  className={`min-h-[52px] flex-1 rounded-hero border-2 font-display text-lg font-semibold transition ${
+                  className={`min-h-[52px] flex-1 rounded-hero border-[3px] border-ink font-display text-lg font-black shadow-comic-sm transition ${
                     qty === q
-                      ? 'border-electric-500 bg-electric-500/15 text-electric-400'
-                      : 'border-white/15 bg-white/5 text-slate-300'
+                      ? 'bg-comic-yellow text-ink'
+                      : 'bg-white text-ink'
                   }`}
                   onClick={() => setQty(q)}
                 >
@@ -233,15 +233,15 @@ export function ServingsSheet({
                   type="button"
                   role="radio"
                   aria-checked={mealType === mt}
-                  className={`flex min-h-[64px] flex-col items-center justify-center rounded-hero border-2 p-1 transition ${
+                  className={`flex min-h-[64px] flex-col items-center justify-center rounded-hero border-[3px] border-ink p-1 shadow-comic-sm transition ${
                     mealType === mt
-                      ? 'border-gold-500 bg-gold-500/15'
-                      : 'border-white/15 bg-white/5'
+                      ? 'bg-comic-yellow text-ink'
+                      : 'bg-white text-ink'
                   }`}
                   onClick={() => setMealType(mt)}
                 >
                   <span className="text-xl" aria-hidden="true">{MEAL_EMOJI[mt]}</span>
-                  <span className="text-[10px] font-semibold leading-tight text-slate-300">
+                  <span className="text-[10px] font-black leading-tight text-ink">
                     {t(MEAL_LABELS[mt])}
                   </span>
                 </button>

@@ -146,7 +146,7 @@ export function LibraryScreen() {
   return (
     <div className="flex flex-col gap-3 p-4 pt-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="font-display text-3xl">{t('lib.title')} 📖</h1>
+        <h1 className="comic-heading text-3xl text-ink">{t('lib.title')}</h1>
         <div className="flex gap-1.5">
           <button
             className="btn-ghost min-h-[44px] px-3 py-2 text-sm"
@@ -156,7 +156,7 @@ export function LibraryScreen() {
             📊
           </button>
           <button
-            className="btn-gold min-h-[44px] px-4 py-2 text-sm"
+            className="btn-hero min-h-[44px] px-4 py-2 text-sm"
             onClick={() => setEditing('new')}
           >
             + {t('lib.custom')}
@@ -179,10 +179,10 @@ export function LibraryScreen() {
             key={cat}
             role="tab"
             aria-selected={filter === cat}
-            className={`min-h-[40px] shrink-0 rounded-full border px-4 font-display text-sm font-semibold transition ${
+            className={`min-h-[40px] shrink-0 rounded-[6px] border-2 border-ink px-3.5 font-display text-sm font-black shadow-comic-sm transition ${
               filter === cat
-                ? 'border-electric-500 bg-electric-500/20 text-electric-300'
-                : 'border-white/15 bg-white/5 text-slate-300'
+                ? 'bg-comic-yellow text-ink'
+                : 'bg-white text-ink'
             }`}
             onClick={() => setFilter(cat)}
           >

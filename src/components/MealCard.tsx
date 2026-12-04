@@ -18,8 +18,8 @@ export function MealCard({ entry, profiles, onClick }: Props) {
     <motion.button
       type="button"
       onClick={onClick}
-      className="glass-card relative w-40 shrink-0 snap-start border-2 border-white/15 p-3 text-left"
-      initial={{ opacity: 0, y: 40, rotate: -2 }}
+      className="comic-panel relative w-40 shrink-0 snap-start p-3 text-left"
+      initial={{ opacity: 0, y: 20, rotate: -1 }}
       animate={{ opacity: 1, y: 0, rotate: 0 }}
       transition={{ type: 'spring', stiffness: 260, damping: 22 }}
       whileTap={{ scale: 0.96 }}
@@ -28,19 +28,19 @@ export function MealCard({ entry, profiles, onClick }: Props) {
         <span className="text-3xl" aria-hidden="true">
           {MEAL_EMOJI[entry.meal_type]}
         </span>
-        <span className="rounded-full bg-electric-500/15 px-2 py-0.5 font-display text-sm font-semibold text-electric-400">
+        <span className="rounded border-2 border-ink bg-comic-yellow px-1.5 py-0.5 font-display text-xs font-black text-ink">
           +{Number(entry.protein_grams).toFixed(1).replace('.', ',')}
         </span>
       </div>
-      <div className="mt-2 line-clamp-2 min-h-[2.5rem] font-display font-medium leading-tight">
+      <div className="mt-2 line-clamp-2 min-h-[2.5rem] font-display text-sm font-black leading-tight text-ink">
         {entry.food_name || t(MEAL_LABELS[entry.meal_type])}
       </div>
-      <div className="mt-1 flex items-center gap-1 text-xs text-slate-400">
+      <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-stone-500">
         <span>{formatTimeNL(entry.created_at)}</span>
         {entry.source === 'scan' && <span aria-label="gescand">📸</span>}
         {bySidekick && (
-          <span className="ml-auto rounded-full bg-gold-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-gold-400">
-            🦸 {logger?.display_name}
+          <span className="ml-auto rounded border border-ink bg-paper px-1.5 py-0.5 text-[10px] font-bold text-ink">
+            {logger?.display_name}
           </span>
         )}
       </div>

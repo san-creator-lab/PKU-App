@@ -16,7 +16,7 @@ import { dayTotal, zoneFor } from '@/lib/gamification'
 
 const SLOT_ORDER: GearSlot[] = ['suit', 'helmet', 'cape', 'pet', 'aura']
 
-/** Hero shop: spend coins on gear (live preview on your own hero) + shields. */
+/** Hero shop: spend stars on gear (live preview on your own hero) + shields. */
 export function ShopScreen() {
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
@@ -45,51 +45,59 @@ export function ShopScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 pt-6">
+    <div className="flex flex-col gap-4 p-4 pt-5">
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link to="/avatar" className="text-2xl" aria-label="Terug">←</Link>
-          <h1 className="font-display text-3xl">Heldenwinkel 🛍️</h1>
+          <Link
+            to="/avatar"
+            className="flex h-10 w-10 items-center justify-center rounded-[6px] border-2 border-ink bg-white font-black text-ink shadow-comic-sm"
+            aria-label="Terug"
+          >
+            ←
+          </Link>
+          <h1 className="comic-heading text-3xl text-ink">Heldenwinkel</h1>
         </div>
-        <span className="rounded-full bg-gold-500/15 px-3 py-1.5 font-display font-bold text-gold-400">
-          🪙 {coins}
+        <span className="rounded-[6px] border-[3px] border-ink bg-white px-3 py-1 font-display text-lg font-black text-ink shadow-comic-sm">
+          ⭐ {coins}
         </span>
       </header>
 
       {/* live preview */}
       <div className="flex justify-center">
-        <HeroAvatar state={state} level={hero.avatar_level} size={140} gear={gear.equipped} />
+        <HeroAvatar state={state} level={hero.avatar_level} size={150} gear={gear.equipped} />
       </div>
-      <p className="-mt-2 text-center text-xs text-slate-400">
-        Alles wat je koopt zie je meteen op je held!
+      <p className="-mt-2 text-center text-xs font-bold text-stone-600">
+        Alles wat je koopt zie je meteen op je stripheld!
       </p>
 
       {/* extra shield */}
-      <div className="glass-card flex items-center gap-3 p-4">
+      <div className="comic-panel flex items-center gap-3 p-4">
         <span className="text-3xl" aria-hidden="true">🛡️</span>
         <div className="min-w-0 flex-1">
-          <div className="font-display font-semibold">Extra streak-schild</div>
-          <div className="text-xs text-slate-400">
+          <div className="font-display font-black text-ink">Extra streak-schild</div>
+          <div className="text-xs font-semibold text-stone-600">
             Beschermt je streak bij een gemiste dag (max {MAX_SHIELDS})
           </div>
         </div>
         {hero.streak_shields >= MAX_SHIELDS ? (
-          <span className="text-xs font-semibold text-power-green">MAX ✓</span>
+          <span className="rounded border-2 border-ink bg-comic-green px-2 py-1 font-display text-xs font-black text-ink">
+            MAX ✓
+          </span>
         ) : (
           <button
-            className="btn-gold min-h-[44px] px-3 py-1 text-sm"
+            className="btn-hero min-h-[42px] px-3 py-1 text-sm"
             disabled={coins < COINS.SHIELD_PRICE}
             onClick={() => void buyShield()}
           >
-            🪙 {COINS.SHIELD_PRICE}
+            ⭐ {COINS.SHIELD_PRICE}
           </button>
         )}
       </div>
 
       {SLOT_ORDER.map((slot) => (
         <section key={slot} aria-label={SLOT_LABELS[slot]}>
-          <h2 className="mb-2 font-display text-lg">{SLOT_LABELS[slot]}</h2>
-          <div className="grid grid-cols-2 gap-2">
+          <h2 className="comic-heading mb-2 text-lg text-ink">{SLOT_LABELS[slot]}</h2>
+          <div className="grid grid-cols-2 gap-3">
             {SHOP_ITEMS.filter((item) => item.slot === slot).map((item) => {
               const owned = item.free || gear.owned.includes(item.id)
               const equipped =
@@ -99,28 +107,28 @@ export function ShopScreen() {
               return (
                 <motion.div
                   key={item.id}
-                  className={`glass-card flex flex-col gap-1 p-3 ${
-                    equipped ? 'border-electric-500/70 shadow-glow-soft' : ''
+                  className={`comic-panel flex flex-col gap-1 p-3 ${
+                    equipped ? 'bg-paper' : 'bg-white'
                   }`}
                   whileTap={{ scale: 0.97 }}
                 >
                   <div className="flex items-start justify-between">
                     <span className="text-3xl" aria-hidden="true">{item.emoji}</span>
                     {equipped && (
-                      <span className="rounded-full bg-electric-500/20 px-2 py-0.5 text-[10px] font-bold text-electric-300">
+                      <span className="rounded border-2 border-ink bg-comic-green px-2 py-0.5 font-display text-[10px] font-black text-ink">
                         AAN
                       </span>
                     )}
                   </div>
-                  <div className="font-display text-sm font-semibold leading-tight">
+                  <div className="font-display text-sm font-black leading-tight text-ink">
                     {item.name}
                   </div>
-                  <div className="min-h-[2rem] text-[11px] leading-snug text-slate-400">
+                  <div className="min-h-[2rem] text-[11px] font-semibold leading-snug text-stone-600">
                     {item.description}
                   </div>
                   {owned ? (
                     equipped ? (
-                      <span className="mt-1 text-center text-xs font-semibold text-slate-500">
+                      <span className="mt-1 text-center font-display text-xs font-black text-stone-500">
                         Uitgerust ✓
                       </span>
                     ) : (
@@ -133,17 +141,17 @@ export function ShopScreen() {
                     )
                   ) : (
                     <button
-                      className={`mt-1 min-h-[40px] rounded-hero py-1 font-display text-sm font-bold transition ${
+                      className={`mt-1 min-h-[40px] rounded-[6px] border-2 border-ink py-1 font-display text-sm font-black shadow-comic-sm transition ${
                         affordable
                           ? confirmItem === item.id
-                            ? 'bg-power-green text-navy-950'
-                            : 'bg-gold-500 text-navy-950'
-                          : 'bg-white/10 text-slate-500'
+                            ? 'bg-comic-green text-ink'
+                            : 'bg-comic-yellow text-ink'
+                          : 'bg-stone-200 text-stone-500'
                       }`}
                       disabled={!affordable}
                       onClick={() => void handleBuy(item.id)}
                     >
-                      {confirmItem === item.id ? 'Zeker weten?' : `Koop · 🪙 ${item.price}`}
+                      {confirmItem === item.id ? 'Zeker weten?' : `Koop · ⭐ ${item.price}`}
                     </button>
                   )}
                 </motion.div>
@@ -152,11 +160,6 @@ export function ShopScreen() {
           </div>
         </section>
       ))}
-
-      <p className="text-center text-xs text-slate-500">
-        Munten verdien je met dagmissies, groene dagen, streaks en Fuel Rush.
-        Geen echt geld — alleen echte heldenmoed. 💪
-      </p>
     </div>
   )
 }

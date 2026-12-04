@@ -36,23 +36,23 @@ export function StreakCalendar({ entries, limit, streak }: Props) {
   const mult = streakMultiplier(streak)
 
   return (
-    <div className="glass-card p-4" aria-label="Streak-kalender">
+    <div className="comic-panel p-4" aria-label="Streak-kalender">
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="font-display text-lg">Jouw streak 🔥</h2>
+        <h2 className="comic-heading text-lg text-ink">Jouw streak 🔥</h2>
         {mult > 1 ? (
-          <span className="rounded-full bg-gold-500/15 px-2 py-0.5 font-display text-xs font-bold text-gold-400">
-            XP ×{mult} bonus actief!
+          <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
+            XP ×{mult} actief!
           </span>
         ) : (
-          <span className="text-xs text-slate-400">7 dagen = XP ×1,5</span>
+          <span className="text-xs font-bold text-stone-600">7 dagen = XP ×1,5</span>
         )}
       </div>
       <div className="grid grid-cols-7 gap-1.5">
         {days.map((d) => (
           <div
             key={d.date}
-            className={`flex h-10 items-center justify-center rounded-lg text-lg ${
-              d.isToday ? 'border border-electric-500/60 bg-electric-500/10' : 'bg-white/5'
+            className={`flex h-10 items-center justify-center rounded-[5px] border-2 border-ink text-lg font-black ${
+              d.isToday ? 'bg-comic-yellow' : 'bg-paper'
             }`}
             title={`${d.date}: ${d.label}`}
             aria-label={`${d.date}: ${d.label}`}
@@ -61,8 +61,8 @@ export function StreakCalendar({ entries, limit, streak }: Props) {
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-slate-400">
-        🔥 = dag binnen budget · 🌙 = zware dag (schild vangt &apos;m op) · ⚡ = vandaag
+      <p className="mt-2 text-xs font-semibold text-stone-600">
+        🔥 = binnen budget · 🌙 = schild vangt &apos;m op · ⚡ = vandaag
       </p>
     </div>
   )

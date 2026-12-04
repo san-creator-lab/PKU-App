@@ -7,25 +7,27 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* keyboard/switch-access users get a clear focus ring everywhere */
   :focus-visible {
-    outline: 3px solid #00d4ff;
+    outline: 3px solid #141414;
     outline-offset: 2px;
-    border-radius: 8px;
+    border-radius: 6px;
   }
 
   body {
-    @apply bg-navy-900 font-body text-slate-100 antialiased;
+    background-color: #fff8dc;
+    background-image: radial-gradient(#ebd8a0 1.4px, transparent 1.4px);
+    background-size: 14px 14px;
+    color: #141414;
+    @apply font-body antialiased;
     overscroll-behavior-y: contain;
   }
 
   h1,
   h2,
   h3 {
-    @apply font-display font-semibold;
+    @apply font-display font-black tracking-tight text-ink;
   }
 
-  /* Large-text accessibility option toggled from settings */
   html.text-lg-mode {
     font-size: 112.5%;
   }
@@ -43,28 +45,54 @@
 }
 
 @layer components {
-  .glass-card {
-    @apply rounded-card border border-white/10 bg-white/5 shadow-card backdrop-blur-md;
+  /* Comic book panel — replaces old dark glass-card across the entire app */
+  .glass-card,
+  .comic-panel {
+    background-color: #ffffff;
+    border: 3px solid #141414;
+    border-radius: 10px;
+    box-shadow: 4px 4px 0px #141414;
+    color: #141414;
+  }
+
+  /* Bold comic-book italic uppercase headline */
+  .comic-heading {
+    font-family: 'Nunito', 'Fredoka', system-ui, sans-serif;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
   }
 
   .btn-hero {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-hero bg-electric-500 px-6 py-3 font-display text-lg font-semibold text-navy-950 transition active:scale-95 disabled:opacity-40;
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-hero border-[3px] border-ink bg-comic-yellow px-6 py-3 font-display text-lg font-black uppercase tracking-wide text-ink shadow-comic transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-comic-sm disabled:opacity-45;
   }
 
   .btn-gold {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-hero bg-gold-500 px-6 py-3 font-display text-lg font-semibold text-navy-950 transition active:scale-95 disabled:opacity-40;
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-hero border-[3px] border-ink bg-comic-red px-6 py-3 font-display text-lg font-black uppercase tracking-wide text-white shadow-comic transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-comic-sm disabled:opacity-45;
   }
 
   .btn-ghost {
-    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-hero border border-white/15 bg-white/5 px-6 py-3 font-display text-lg font-medium text-slate-100 transition active:scale-95 disabled:opacity-40;
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-hero border-[3px] border-ink bg-white px-5 py-2.5 font-display text-base font-extrabold text-ink shadow-comic-sm transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-45;
   }
 
   .input-hero {
-    @apply block w-full rounded-hero border border-white/15 bg-navy-800 px-4 py-3 text-lg text-slate-100 placeholder:text-slate-400 focus:border-electric-500 focus:outline-none focus:ring-2 focus:ring-electric-500/40;
+    @apply block w-full rounded-hero border-[3px] border-ink bg-white px-4 py-3 font-semibold text-lg text-ink placeholder:text-stone-400 focus:bg-paper focus:outline-none;
     min-height: 48px;
+    box-shadow: inset 2px 2px 0px rgba(20, 20, 20, 0.06);
   }
 
   .safe-bottom {
-    padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+    padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
   }
+}
+
+/* Ensure legacy slate text classes stay readable on cream/white comic paper */
+.text-slate-200,
+.text-slate-300 {
+  color: #292524 !important;
+}
+.text-slate-400,
+.text-slate-500 {
+  color: #57534e !important;
 }

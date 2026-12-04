@@ -67,14 +67,14 @@ export function SidekickDashboard() {
     <div className="flex flex-col gap-4 p-4 pt-6">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-3xl">Sidekick HQ 🛰️</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="comic-heading text-3xl text-ink">Ouders HQ 🛰️</h1>
+          <p className="text-sm font-bold text-stone-600">
             Overzicht van {hero?.display_name ?? 'jullie held'}
           </p>
         </div>
         <Link
           to="/settings"
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-xl"
+          className="flex h-11 w-11 items-center justify-center rounded-[6px] border-2 border-ink bg-white text-xl shadow-comic-sm"
           aria-label="Instellingen"
         >
           ⚙️
@@ -192,17 +192,17 @@ export function SidekickDashboard() {
       )}
 
       {/* trends */}
-      <div className="glass-card p-4">
+      <div className="comic-panel p-4">
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="font-display text-lg">Trend</h2>
-          <div className="flex gap-1 rounded-full bg-white/5 p-1" role="tablist">
+          <h2 className="comic-heading text-lg text-ink">Trend</h2>
+          <div className="flex gap-1 rounded-[6px] border-2 border-ink bg-paper p-1" role="tablist">
             {([7, 14, 30] as const).map((d) => (
               <button
                 key={d}
                 role="tab"
                 aria-selected={range === d}
-                className={`min-h-[36px] rounded-full px-3 font-display text-xs font-semibold ${
-                  range === d ? 'bg-electric-500 text-navy-950' : 'text-slate-300'
+                className={`min-h-[34px] rounded-[4px] px-3 font-display text-xs font-black ${
+                  range === d ? 'border border-ink bg-comic-yellow text-ink' : 'text-stone-600'
                 }`}
                 onClick={() => setRange(d)}
               >
@@ -213,22 +213,22 @@ export function SidekickDashboard() {
         </div>
         <WeekChart entries={entries} limit={limit} days={range} />
         <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-hero bg-white/5 p-2">
-            <dt className="text-[11px] text-slate-400">gem./dag</dt>
-            <dd className="font-display text-lg font-semibold text-electric-400">
+          <div className="rounded-[6px] border-2 border-ink bg-paper p-2">
+            <dt className="text-[11px] font-bold text-stone-600">gem./dag</dt>
+            <dd className="font-display text-lg font-black text-ink">
               {String(stats.avg).replace('.', ',')} g
             </dd>
-            <dd className="text-[10px] text-slate-500">≈ {gramsToPhe(stats.avg)} mg Phe</dd>
+            <dd className="text-[10px] font-bold text-stone-500">≈ {gramsToPhe(stats.avg)} mg Phe</dd>
           </div>
-          <div className="rounded-hero bg-white/5 p-2">
-            <dt className="text-[11px] text-slate-400">binnen budget</dt>
-            <dd className="font-display text-lg font-semibold text-power-green">
+          <div className="rounded-[6px] border-2 border-ink bg-comic-green/25 p-2">
+            <dt className="text-[11px] font-bold text-stone-700">binnen budget</dt>
+            <dd className="font-display text-lg font-black text-ink">
               {stats.under} dgn
             </dd>
           </div>
-          <div className="rounded-hero bg-white/5 p-2">
-            <dt className="text-[11px] text-slate-400">erboven</dt>
-            <dd className="font-display text-lg font-semibold text-power-red">
+          <div className="rounded-[6px] border-2 border-ink bg-comic-red/15 p-2">
+            <dt className="text-[11px] font-bold text-stone-700">erboven</dt>
+            <dd className="font-display text-lg font-black text-comic-red">
               {stats.over} dgn
             </dd>
           </div>

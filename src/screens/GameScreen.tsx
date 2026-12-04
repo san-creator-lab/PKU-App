@@ -51,7 +51,8 @@ const ITEM_META: Record<ItemKind, { emoji: string; points: number }> = {
 }
 
 const SUIT_COLORS: Record<string, { main: string; dark: string }> = {
-  suit_classic: { main: '#00D4FF', dark: '#00A8CC' },
+  suit_classic: { main: '#FFD60A', dark: '#D97706' },
+  suit_blauw: { main: '#00A8E8', dark: '#0077B6' },
   suit_rood: { main: '#FF5A5A', dark: '#D43C3C' },
   suit_groen: { main: '#35D46A', dark: '#22A34E' },
   suit_zwart: { main: '#4A5568', dark: '#2D3748' },
@@ -421,17 +422,17 @@ export function GameScreen() {
   }, [endRun, suit])
 
   return (
-    <div className="relative mx-auto flex h-dvh max-w-lg flex-col bg-navy-950">
+    <div className="relative mx-auto flex h-dvh max-w-lg flex-col bg-[#0A1220] text-white">
       <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3">
         <button
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-navy-900/80 text-lg backdrop-blur"
+          className="flex h-11 w-11 items-center justify-center rounded-[6px] border-2 border-ink bg-white text-lg font-black text-ink shadow-comic-sm"
           onClick={() => navigate('/avatar')}
           aria-label="Terug"
         >
           ✕
         </button>
-        <span className="rounded-full bg-navy-900/80 px-3 py-1.5 font-display text-sm font-semibold text-gold-400 backdrop-blur">
-          ⚡ {tokens} tokens
+        <span className="rounded-[6px] border-2 border-ink bg-comic-yellow px-3 py-1 font-display text-sm font-black text-ink shadow-comic-sm">
+          ⚡ {tokens} speelbeurten
         </span>
       </div>
 
@@ -440,95 +441,81 @@ export function GameScreen() {
       <AnimatePresence>
         {phase === 'intro' && (
           <motion.div
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-navy-950/70 p-6 text-center backdrop-blur-sm"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#0A1220]/80 p-6 text-center backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <motion.h1
-              className="font-display text-5xl font-bold text-electric-400"
-              initial={{ y: 30, scale: 0.8 }}
-              animate={{ y: 0, scale: 1 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 16 }}
-            >
-              FUEL RUSH
-            </motion.h1>
-            <p className="max-w-xs text-slate-300">
-              Vang <strong>⚡ bliksems</strong>, <strong>⭐ sterren</strong> en{' '}
-              <strong>🍎 powerfruit</strong>. Ontwijk <strong>☄️ meteoren</strong>!
-              Sleep met je duim of gebruik de pijltjes.
-            </p>
-            <p className="text-sm text-slate-400">
-              Beste score: <strong className="text-gold-400">{gear.stats.hiscore}</strong>
-            </p>
-            {tokens > 0 ? (
-              <button className="btn-hero w-full max-w-xs text-xl" onClick={() => void beginRun()}>
-                Start! (kost 1 ⚡token)
-              </button>
-            ) : (
-              <div className="glass-card max-w-xs p-4">
-                <p className="font-display text-gold-400">Geen tokens meer!</p>
-                <p className="mt-1 text-sm text-slate-300">
-                  Log brandstof om nieuwe speel-tokens te verdienen — elke missie is er één.
-                </p>
-                <button className="btn-gold mt-3 w-full" onClick={() => navigate('/add')}>
-                  Brandstof loggen ⚡
+            <div className="comic-panel flex max-w-xs flex-col items-center gap-3 p-6 text-ink">
+              <h1 className="comic-heading text-4xl text-comic-red">FUEL RUSH</h1>
+              <p className="text-sm font-semibold text-stone-700">
+                Vang <strong>⚡ bliksems</strong>, <strong>⭐ sterren</strong> en{' '}
+                <strong>🍎 powerfruit</strong>. Ontwijk <strong>☄️ meteoren</strong>!
+              </p>
+              <p className="font-display text-sm font-black text-ink">
+                Record: {gear.stats.hiscore} punten
+              </p>
+              {tokens > 0 ? (
+                <button className="btn-hero w-full text-lg" onClick={() => void beginRun()}>
+                  Start! (1 ⚡ beurt)
                 </button>
-              </div>
-            )}
+              ) : (
+                <div className="rounded-[8px] border-2 border-ink bg-paper p-3 text-xs font-bold text-ink">
+                  Geen speelbeurten meer! Log brandstof om nieuwe te verdienen.
+                  <button className="btn-gold mt-2 w-full text-sm" onClick={() => navigate('/add')}>
+                    Brandstof loggen ⚡
+                  </button>
+                </div>
+              )}
+            </div>
           </motion.div>
         )}
 
         {phase === 'paused' && (
           <motion.div
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-navy-950/80 backdrop-blur-sm"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#0A1220]/80 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <h2 className="font-display text-3xl">Gepauzeerd ⏸️</h2>
-            <button className="btn-hero" onClick={() => setPhase('playing')}>
-              Verder spelen
-            </button>
+            <div className="comic-panel flex flex-col items-center gap-3 p-6 text-ink">
+              <h2 className="comic-heading text-3xl text-ink">Gepauzeerd ⏸️</h2>
+              <button className="btn-hero" onClick={() => setPhase('playing')}>
+                Verder spelen
+              </button>
+            </div>
           </motion.div>
         )}
 
         {phase === 'done' && (
           <motion.div
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-navy-950/80 p-6 text-center backdrop-blur-sm"
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#0A1220]/85 p-6 text-center backdrop-blur-sm"
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
           >
-            <h2 className="font-display text-4xl text-electric-400">
-              {finalScore >= 100 ? 'SUPERVLUCHT! 🚀' : 'Goed gevlogen! 🦸'}
-            </h2>
-            {isNewHiscore && (
-              <motion.p
-                className="font-display text-xl text-gold-400"
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 15 }}
-              >
-                🏆 NIEUW RECORD!
-              </motion.p>
-            )}
-            <p className="font-display text-6xl font-bold">{finalScore}</p>
-            <p className="text-slate-300">
-              {coinsWon === null ? '…' : (
-                <>
-                  Verdiend: <strong className="text-gold-400">🪙 {coinsWon} munten</strong> · +10 XP
-                </>
+            <div className="comic-panel flex w-full max-w-xs flex-col items-center gap-2.5 p-6 text-ink">
+              <h2 className="comic-heading text-3xl text-comic-red">
+                {finalScore >= 100 ? 'SUPERVLUCHT! 🚀' : 'Goed gevlogen! 🦸'}
+              </h2>
+              {isNewHiscore && (
+                <span className="rounded border-2 border-ink bg-comic-yellow px-2.5 py-0.5 font-display text-sm font-black text-ink">
+                  🏆 NIEUW RECORD!
+                </span>
               )}
-            </p>
-            <div className="mt-2 flex w-full max-w-xs flex-col gap-2">
-              {tokens > 0 && (
-                <button className="btn-hero" onClick={() => void beginRun()}>
-                  Nog een keer! ({tokens} ⚡)
+              <p className="font-display text-5xl font-black text-ink">{finalScore}</p>
+              <p className="font-display text-sm font-bold text-stone-700">
+                {coinsWon === null ? '…' : `Verdiend: ⭐ +${coinsWon} sterren · +10 XP`}
+              </p>
+              <div className="mt-2 flex w-full flex-col gap-2">
+                {tokens > 0 && (
+                  <button className="btn-hero w-full" onClick={() => void beginRun()}>
+                    Nog een keer! ({tokens} ⚡)
+                  </button>
+                )}
+                <button className="btn-ghost w-full" onClick={() => navigate('/avatar')}>
+                  Terug naar je held
                 </button>
-              )}
-              <button className="btn-ghost" onClick={() => navigate('/avatar')}>
-                Terug naar je basis
-              </button>
+              </div>
             </div>
           </motion.div>
         )}

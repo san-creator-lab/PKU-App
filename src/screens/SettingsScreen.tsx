@@ -9,6 +9,7 @@ import { parseGear } from '@/lib/economy'
 import { gramsToPhe } from '@/lib/gamification'
 import { t, type Lang } from '@/lib/i18n'
 import { setSoundEnabled, sfx, soundEnabled } from '@/lib/sfx'
+import { setVoiceEnabled, speak, voiceEnabled, voiceSupported } from '@/lib/voice'
 
 export function SettingsScreen() {
   const navigate = useNavigate()
@@ -33,6 +34,7 @@ export function SettingsScreen() {
   const [name, setName] = useState(myProfile?.display_name ?? '')
   const [alerts, setAlerts] = useState(getAlertPrefs())
   const [sound, setSound] = useState(soundEnabled())
+  const [voice, setVoice] = useState(voiceEnabled())
   const [exporting, setExporting] = useState(false)
 
   async function adjustLimit(delta: number) {
@@ -66,23 +68,25 @@ export function SettingsScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 pt-6">
+    <div className="flex flex-col gap-4 p-4 pt-5">
       <header className="flex items-center gap-3">
-        <Link to={isSidekick ? '/hq' : '/'} className="text-2xl" aria-label={t('common.back')}>
+        <Link
+          to={isSidekick ? '/hq' : '/'}
+          className="flex h-10 w-10 items-center justify-center rounded-[6px] border-2 border-ink bg-white font-black text-ink shadow-comic-sm"
+          aria-label={t('common.back')}
+        >
           ←
         </Link>
-        <h1 className="font-display text-3xl">{t('settings.title')} ⚙️</h1>
+        <h1 className="comic-heading text-3xl text-ink">{t('settings.title')}</h1>
       </header>
 
       {/* Local demo quick role switcher */}
       {backend.kind === 'local' && (
-        <section className="glass-card flex items-center justify-between gap-3 border-electric-500/30 p-4">
+        <section className="comic-panel flex items-center justify-between gap-3 bg-paper p-4">
           <div>
-            <h2 className="font-display text-base text-electric-300">
-              🎮 Lokale testmodus
-            </h2>
-            <p className="text-xs text-slate-400">
-              Je kijkt nu als <strong>{isSidekick ? 'Sidekick (ouder)' : 'Held (kind)'}</strong>.
+            <h2 className="comic-heading text-base text-ink">🎮 Testmodus</h2>
+            <p className="text-xs font-bold text-stone-700">
+              Actief als <strong>{isSidekick ? 'Ouder (Sidekick)' : 'Held (kind)'}</strong>
             </p>
           </div>
           <button
@@ -92,15 +96,15 @@ export function SettingsScreen() {
               void switchDemoRole().then(() => navigate(isSidekick ? '/' : '/hq'))
             }}
           >
-            Wissel naar {isSidekick ? 'Held 🦸' : 'Sidekick 🛰️'}
+            Wissel rol 🔄
           </button>
         </section>
       )}
 
       {/* profile */}
-      <section className="glass-card flex flex-col gap-3 p-4" aria-label="Profiel">
-        <h2 className="font-display text-lg">Profiel</h2>
-        <label className="text-xs font-semibold text-slate-300" htmlFor="s-name">
+      <section className="comic-panel flex flex-col gap-3 p-4" aria-label="Profiel">
+        <h2 className="comic-heading text-lg text-ink">Profiel</h2>
+        <label className="text-xs font-bold text-stone-700" htmlFor="s-name">
           {t('auth.yourName')}
         </label>
         <div className="flex gap-2">
@@ -124,8 +128,8 @@ export function SettingsScreen() {
       </section>
 
       {/* fuel budget */}
-      <section className="glass-card flex flex-col gap-2 p-4" aria-label="Brandstof-budget">
-        <h2 className="font-display text-lg">{t('settings.limit')}</h2>
+      <section className="comic-panel flex flex-col gap-2 p-4" aria-label="Brandstof-budget">
+        <h2 className="comic-heading text-lg text-ink">{t('settings.limit')}</h2>
         <div className="flex items-center justify-center gap-4">
           <button
             className="btn-ghost h-14 w-14 p-0 text-2xl"
@@ -136,11 +140,13 @@ export function SettingsScreen() {
             −
           </button>
           <div className="text-center">
-            <output className="block font-display text-4xl font-bold text-gold-500">
+            <output className="block font-display text-4xl font-black text-ink">
               {limit.toFixed(1).replace('.', ',')} g
             </output>
             {isSidekick && (
-              <span className="text-xs text-slate-400">≈ {gramsToPhe(limit)} mg Phe / dag</span>
+              <span className="text-xs font-bold text-stone-600">
+                ≈ {gramsToPhe(limit)} mg Phe / dag
+              </span>
             )}
           </div>
           <button
@@ -152,18 +158,18 @@ export function SettingsScreen() {
             +
           </button>
         </div>
-        <p className="text-center text-xs text-slate-400">
+        <p className="text-center text-xs font-semibold text-stone-600">
           {isSidekick
             ? 'Stel dit in samen met jullie diëtist.'
-            : 'Alleen je sidekicks kunnen dit aanpassen.'}
+            : 'Alleen je ouders kunnen dit aanpassen.'}
         </p>
       </section>
 
       {/* amino acid mixture ("Superdrankje") */}
-      <section className="glass-card flex flex-col gap-2.5 p-4" aria-label="Superdrankjes">
-        <h2 className="font-display text-lg">🧪 Aminozuurmengsel (&ldquo;Superdrankje&rdquo;)</h2>
-        <p className="text-xs text-slate-400">
-          Hoe vaak per dag drinkt de held een aminozuurmengsel? Staat los van het brandstof-budget en levert extra XP en munten op.
+      <section className="comic-panel flex flex-col gap-2.5 p-4" aria-label="Superdrankjes">
+        <h2 className="comic-heading text-lg text-ink">🧪 Superdrankjes per dag</h2>
+        <p className="text-xs font-semibold text-stone-600">
+          Hoe vaak per dag drinkt de held een aminozuurmengsel? Staat los van het brandstof-budget en levert extra XP en sterren op.
         </p>
         <div className="grid grid-cols-6 gap-1.5" role="radiogroup" aria-label="Aantal superdrankjes per dag">
           {[0, 1, 2, 3, 4, 5].map((n) => (
@@ -174,10 +180,10 @@ export function SettingsScreen() {
               aria-checked={gear.potionTarget === n}
               disabled={!isSidekick}
               onClick={() => void setPotionTarget(n)}
-              className={`min-h-[44px] rounded-hero border font-display text-sm font-semibold transition ${
+              className={`min-h-[44px] rounded-[6px] border-2 border-ink font-display text-sm font-black shadow-comic-sm transition ${
                 gear.potionTarget === n
-                  ? 'border-electric-500 bg-electric-500/20 text-electric-300'
-                  : 'border-white/15 bg-white/5 text-slate-300'
+                  ? 'bg-comic-yellow text-ink'
+                  : 'bg-white text-ink'
               } disabled:opacity-50`}
             >
               {n === 0 ? 'Uit' : `${n}×`}
@@ -187,23 +193,23 @@ export function SettingsScreen() {
       </section>
 
       {/* family */}
-      <section className="glass-card flex flex-col gap-2 p-4" aria-label={t('settings.family')}>
-        <h2 className="font-display text-lg">{t('settings.family')} 🛡️</h2>
+      <section className="comic-panel flex flex-col gap-2 p-4" aria-label={t('settings.family')}>
+        <h2 className="comic-heading text-lg text-ink">{t('settings.family')} 🛡️</h2>
         {family && (
-          <div className="text-center">
-            <p className="text-xs text-slate-400">Teamcode voor nieuwe apparaten:</p>
-            <p className="font-display text-3xl font-bold tracking-[0.3em] text-electric-400">
+          <div className="rounded-[8px] border-2 border-ink bg-paper p-3 text-center">
+            <p className="text-xs font-bold text-stone-600">Teamcode voor nieuwe apparaten:</p>
+            <p className="font-display text-3xl font-black tracking-[0.3em] text-ink">
               {family.family_code}
             </p>
           </div>
         )}
         <ul className="mt-1 flex flex-col gap-1">
           {familyProfiles.map((p) => (
-            <li key={p.id} className="flex items-center gap-2 text-sm">
+            <li key={p.id} className="flex items-center gap-2 text-sm font-bold">
               <span aria-hidden="true">{p.role === 'hero' ? '🦸' : '🧢'}</span>
-              <span className="flex-1">{p.display_name}</span>
-              <span className="text-xs text-slate-400">
-                {p.role === 'hero' ? 'Held' : 'Sidekick'}
+              <span className="flex-1 text-ink">{p.display_name}</span>
+              <span className="text-xs text-stone-600">
+                {p.role === 'hero' ? 'Held' : 'Ouder'}
                 {p.id === myProfile?.id ? ' (jij)' : ''}
               </span>
             </li>
@@ -212,14 +218,14 @@ export function SettingsScreen() {
       </section>
 
       {/* preferences */}
-      <section className="glass-card flex flex-col gap-3 p-4" aria-label="Voorkeuren">
-        <h2 className="font-display text-lg">Voorkeuren</h2>
+      <section className="comic-panel flex flex-col gap-3 p-4" aria-label="Voorkeuren">
+        <h2 className="comic-heading text-lg text-ink">Voorkeuren</h2>
 
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="s-lang" className="text-sm">{t('settings.language')}</label>
+          <label htmlFor="s-lang" className="text-sm font-bold">{t('settings.language')}</label>
           <select
             id="s-lang"
-            className="input-hero w-40"
+            className="input-hero w-40 py-2 text-base"
             value={lang}
             onChange={(e) => void setLanguage(e.target.value as Lang)}
           >
@@ -237,7 +243,7 @@ export function SettingsScreen() {
 
         <ToggleRow
           id="s-sound"
-          label="Geluidjes (munten, missies, arcade)"
+          label="Geluid en trillen (sterren, missies, arcade)"
           checked={sound}
           onChange={() => {
             const next = !sound
@@ -247,9 +253,23 @@ export function SettingsScreen() {
           }}
         />
 
-        <h3 className="mt-1 text-sm font-semibold text-slate-300">
+        {voiceSupported() && (
+          <ToggleRow
+            id="s-voice"
+            label="Voorleesstem (de held praat)"
+            checked={voice}
+            onChange={() => {
+              const next = !voice
+              setVoiceEnabled(next)
+              setVoice(next)
+              if (next) speak('Ka-boem! Ik ben je held!')
+            }}
+          />
+        )}
+
+        <h3 className="mt-1 text-sm font-black text-ink">
           {t('settings.notifications')}{' '}
-          <span className="font-normal text-slate-500">(op dit apparaat, als de app open is)</span>
+          <span className="font-semibold text-stone-500">(als de app open is)</span>
         </h3>
         <ToggleRow
           id="s-alert-limit"
@@ -266,20 +286,20 @@ export function SettingsScreen() {
       </section>
 
       {/* export */}
-      <section className="glass-card flex flex-col gap-2 p-4" aria-label="Export">
-        <h2 className="font-display text-lg">Voor de diëtist</h2>
-        <button className="btn-gold" disabled={exporting} onClick={() => void exportCsv()}>
+      <section className="comic-panel flex flex-col gap-2 p-4" aria-label="Export">
+        <h2 className="comic-heading text-lg text-ink">Voor de diëtist</h2>
+        <button className="btn-hero" disabled={exporting} onClick={() => void exportCsv()}>
           {exporting ? t('common.loading') : `📄 ${t('settings.export')}`}
         </button>
-        <p className="text-xs text-slate-400">{t('settings.disclaimer')}</p>
+        <p className="text-xs font-semibold text-stone-600">{t('settings.disclaimer')}</p>
       </section>
 
-      <button className="btn-ghost text-hero-400" onClick={() => void signOut()}>
+      <button className="btn-ghost text-comic-red" onClick={() => void signOut()}>
         {t('settings.logout')}
       </button>
 
-      <p className="text-center text-xs text-slate-600">
-        Hero Fuel v2.0 · modus: {backend.kind === 'local' ? 'lokaal (demo/offline)' : 'Supabase'}
+      <p className="text-center text-xs font-bold text-stone-500">
+        Hero Fuel v2.1 · modus: {backend.kind === 'local' ? 'lokaal (demo/offline)' : 'Supabase'}
       </p>
     </div>
   )
@@ -298,19 +318,20 @@ function ToggleRow({
 }) {
   return (
     <div className="flex min-h-[44px] items-center justify-between gap-2">
-      <label htmlFor={id} className="text-sm">{label}</label>
+      <label htmlFor={id} className="text-sm font-bold text-ink">{label}</label>
       <button
         id={id}
+        type="button"
         role="switch"
         aria-checked={checked}
-        className={`relative h-8 w-14 rounded-full transition ${
-          checked ? 'bg-electric-500' : 'bg-white/15'
+        className={`relative h-8 w-14 shrink-0 rounded-full border-2 border-ink transition ${
+          checked ? 'bg-comic-green' : 'bg-stone-200'
         }`}
         onClick={onChange}
       >
         <span
-          className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-all ${
-            checked ? 'left-7' : 'left-1'
+          className={`absolute top-0.5 h-6 w-6 rounded-full border-2 border-ink bg-white transition-all ${
+            checked ? 'left-6' : 'left-0.5'
           }`}
         />
       </button>

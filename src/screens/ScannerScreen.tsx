@@ -332,28 +332,28 @@ export function ScannerScreen() {
   const totalPreview = computedTotalGrams()
 
   return (
-    <div className="relative mx-auto flex min-h-dvh max-w-lg flex-col bg-navy-950">
+    <div className="relative mx-auto flex min-h-dvh max-w-lg flex-col bg-[#0A1220]">
       {/* top bar with mode switcher */}
       <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-4">
         <button
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy-900/85 text-xl backdrop-blur"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-2 border-ink bg-white text-xl font-black text-ink shadow-comic-sm"
           onClick={() => navigate(-1)}
           aria-label={t('common.back')}
         >
           ✕
         </button>
         <div
-          className="flex rounded-full bg-navy-900/90 p-1 backdrop-blur"
+          className="flex rounded-[8px] border-2 border-ink bg-white p-1 shadow-comic-sm"
           role="tablist"
           aria-label="Scanmodus"
         >
           <button
             role="tab"
             aria-selected={mode === 'barcode'}
-            className={`min-h-[40px] rounded-full px-3.5 font-display text-xs font-semibold transition ${
+            className={`min-h-[38px] rounded-[5px] px-3 font-display text-xs font-black transition ${
               mode === 'barcode'
-                ? 'bg-electric-500 text-navy-950'
-                : 'text-slate-300'
+                ? 'border border-ink bg-comic-yellow text-ink'
+                : 'text-stone-600'
             }`}
             onClick={() => resetScanner('barcode')}
           >
@@ -362,10 +362,10 @@ export function ScannerScreen() {
           <button
             role="tab"
             aria-selected={mode === 'ocr'}
-            className={`min-h-[40px] rounded-full px-3.5 font-display text-xs font-semibold transition ${
+            className={`min-h-[38px] rounded-[5px] px-3 font-display text-xs font-black transition ${
               mode === 'ocr'
-                ? 'bg-electric-500 text-navy-950'
-                : 'text-slate-300'
+                ? 'border border-ink bg-comic-yellow text-ink'
+                : 'text-stone-600'
             }`}
             onClick={() => resetScanner('ocr')}
           >
@@ -445,7 +445,7 @@ export function ScannerScreen() {
       </div>
 
       {/* bottom controls */}
-      <div className="safe-bottom relative z-20 bg-navy-950 p-4">
+      <div className="safe-bottom relative z-20 border-t-[3px] border-ink bg-paper p-4 text-ink">
         {phase === 'camera' && mode === 'barcode' && (
           <div className="flex flex-col gap-3">
             <form className="flex gap-2" onSubmit={submitManualBarcode}>
@@ -604,15 +604,15 @@ export function ScannerScreen() {
 
               {/* Portion vs Kitchen scale toggle when per-100g is known */}
               {phase === 'confirm' && per100State !== null && (
-                <div className="grid grid-cols-2 gap-1 rounded-hero bg-navy-800 p-1" role="tablist">
+                <div className="grid grid-cols-2 gap-1 rounded-hero border-2 border-ink bg-white p-1" role="tablist">
                   <button
                     type="button"
                     role="tab"
                     aria-selected={portionMode === 'servings'}
-                    className={`min-h-[40px] rounded-hero font-display text-xs font-semibold transition ${
+                    className={`min-h-[38px] rounded-[6px] font-display text-xs font-black transition ${
                       portionMode === 'servings'
-                        ? 'bg-electric-500 text-navy-950'
-                        : 'text-slate-300'
+                        ? 'border border-ink bg-comic-yellow text-ink'
+                        : 'text-stone-600'
                     }`}
                     onClick={() => setPortionMode('servings')}
                   >
@@ -622,10 +622,10 @@ export function ScannerScreen() {
                     type="button"
                     role="tab"
                     aria-selected={portionMode === 'scale'}
-                    className={`min-h-[40px] rounded-hero font-display text-xs font-semibold transition ${
+                    className={`min-h-[38px] rounded-[6px] font-display text-xs font-black transition ${
                       portionMode === 'scale'
-                        ? 'bg-electric-500 text-navy-950'
-                        : 'text-slate-300'
+                        ? 'border border-ink bg-comic-yellow text-ink'
+                        : 'text-stone-600'
                     }`}
                     onClick={() => setPortionMode('scale')}
                   >

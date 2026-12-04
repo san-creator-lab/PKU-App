@@ -19,7 +19,7 @@ interface Props {
   days: number
 }
 
-/** Daily protein bars + rolling average line vs. the limit. */
+/** Daily protein bars + rolling average line vs. the limit (comic ink contrast). */
 export function WeekChart({ entries, limit, days }: Props) {
   const today = todayISO()
   const data = Array.from({ length: days }, (_, i) => {
@@ -38,32 +38,37 @@ export function WeekChart({ entries, limit, days }: Props) {
   })
 
   return (
-    <div className="h-56 w-full" role="img"
-      aria-label={`Grafiek van eiwit-inname per dag over ${days} dagen`}>
+    <div
+      className="h-56 w-full"
+      role="img"
+      aria-label={`Grafiek van eiwit-inname per dag over ${days} dagen`}
+    >
       <ResponsiveContainer>
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+          <CartesianGrid stroke="rgba(20,20,20,0.12)" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fill: '#8B94A8', fontSize: 10 }}
+            tick={{ fill: '#141414', fontSize: 10, fontWeight: 700 }}
             tickLine={false}
-            axisLine={{ stroke: 'rgba(255,255,255,0.15)' }}
+            axisLine={{ stroke: '#141414', strokeWidth: 2 }}
             interval={days > 14 ? 4 : 1}
           />
           <YAxis
-            tick={{ fill: '#8B94A8', fontSize: 10 }}
+            tick={{ fill: '#141414', fontSize: 10, fontWeight: 700 }}
             tickLine={false}
             axisLine={false}
             domain={[0, Math.max(limit * 1.4, 10)]}
           />
           <Tooltip
-            cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+            cursor={{ fill: 'rgba(255,214,10,0.2)' }}
             contentStyle={{
-              background: '#16263D',
-              border: '1px solid rgba(255,255,255,0.15)',
-              borderRadius: 12,
-              color: '#E2E8F0',
+              background: '#FFFFFF',
+              border: '3px solid #141414',
+              borderRadius: 8,
+              boxShadow: '3px 3px 0px #141414',
+              color: '#141414',
               fontSize: 12,
+              fontWeight: 700,
             }}
             formatter={(value: number, name: string) => [
               `${String(value).replace('.', ',')} g`,
@@ -73,23 +78,46 @@ export function WeekChart({ entries, limit, days }: Props) {
           />
           <ReferenceLine
             y={limit}
-            stroke="#FFD700"
+            stroke="#E62E2D"
+            strokeWidth={2}
             strokeDasharray="6 4"
-            label={{ value: 'budget', fill: '#FFD700', fontSize: 10, position: 'right' }}
+            label={{ value: 'budget', fill: '#E62E2D', fontSize: 10, fontWeight: 800, position: 'right' }}
           />
-          <Bar dataKey="total" radius={[4, 4, 0, 0]} isAnimationActive={false}
-            // per-day zone colors
-            fill="#00D4FF"
+          <Bar
+            dataKey="total"
+            radius={[4, 4, 0, 0]}
+            isAnimationActive={false}
+            fill="#2ECC71"
             shape={(props: unknown) => {
-              const p = props as { x: number; y: number; width: number; height: number; payload: { color: string } }
+              const p = props as {
+                x: number
+                y: number
+                width: number
+                height: number
+                payload: { color: string }
+              }
               return (
-                <rect x={p.x} y={p.y} width={p.width} height={Math.max(p.height, 0)}
-                  rx={4} fill={p.payload.color} opacity={0.85} />
+                <rect
+                  x={p.x}
+                  y={p.y}
+                  width={p.width}
+                  height={Math.max(p.height, 0)}
+                  rx={3}
+                  fill={p.payload.color}
+                  stroke="#141414"
+                  strokeWidth={p.height > 1 ? 1.5 : 0}
+                />
               )
             }}
           />
-          <Line type="monotone" dataKey="avg" stroke="#7DE9FF" strokeWidth={2}
-            dot={false} isAnimationActive={false} />
+          <Line
+            type="monotone"
+            dataKey="avg"
+            stroke="#141414"
+            strokeWidth={2.5}
+            dot={false}
+            isAnimationActive={false}
+          />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

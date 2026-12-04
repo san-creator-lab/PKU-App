@@ -8,21 +8,21 @@ interface Props {
   children: ReactNode
 }
 
-/** Bottom sheet with a drag-friendly grab bar; the app's modal workhorse. */
+/** Comic-styled bottom sheet with thick ink top border. */
 export function Sheet({ open, onClose, title, children }: Props) {
   return (
     <AnimatePresence>
       {open && (
         <>
           <motion.div
-            className="fixed inset-0 z-40 bg-navy-950/70 backdrop-blur-sm"
+            className="fixed inset-0 z-40 bg-black/55 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
           />
           <motion.div
-            className="safe-bottom fixed inset-x-0 bottom-0 z-50 max-h-[88vh] overflow-y-auto rounded-t-card border-t border-white/10 bg-navy-800 p-5"
+            className="safe-bottom fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[88vh] max-w-lg overflow-y-auto rounded-t-[16px] border-x-[3px] border-t-[4px] border-ink bg-paper p-5 text-ink"
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -31,8 +31,8 @@ export function Sheet({ open, onClose, title, children }: Props) {
             aria-modal="true"
             aria-label={title}
           >
-            <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/20" />
-            {title && <h2 className="mb-4 font-display text-2xl">{title}</h2>}
+            <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-ink/30" />
+            {title && <h2 className="comic-heading mb-4 text-2xl text-ink">{title}</h2>}
             {children}
           </motion.div>
         </>

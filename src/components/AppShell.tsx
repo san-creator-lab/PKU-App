@@ -1,41 +1,22 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAlerts } from '@/hooks/useAlerts'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { todayISO } from '@/lib/dates'
 import { parseGear, SHOP_ITEMS } from '@/lib/economy'
+import { buzz } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
 import { allMissionsClaimed, missionStates } from '@/lib/missions'
+import { sfx } from '@/lib/sfx'
 import { BadgeModal } from './BadgeModal'
 import { Confetti } from './Confetti'
 import { GameToastStack } from './GameToastStack'
 import { LevelUpOverlay } from './LevelUpOverlay'
 import { RewardCelebration } from './RewardCelebration'
 
-interface Tab {
-  to: string
-  icon: string
-  labelKey: Parameters<typeof t>[0]
-}
-
-const HERO_TABS: Tab[] = [
-  { to: '/', icon: '🏠', labelKey: 'nav.home' },
-  { to: '/add', icon: '⚡', labelKey: 'nav.add' },
-  { to: '/library', icon: '📖', labelKey: 'nav.library' },
-  { to: '/badges', icon: '🏆', labelKey: 'nav.badges' },
-  { to: '/avatar', icon: '🦸', labelKey: 'nav.avatar' },
-]
-
-const SIDEKICK_TABS: Tab[] = [
-  { to: '/', icon: '🏠', labelKey: 'nav.home' },
-  { to: '/add', icon: '⚡', labelKey: 'nav.add' },
-  { to: '/library', icon: '📖', labelKey: 'nav.library' },
-  { to: '/badges', icon: '🏆', labelKey: 'nav.badges' },
-  { to: '/hq', icon: '🛰️', labelKey: 'nav.hq' },
-]
-
 export function AppShell() {
+  const navigate = useNavigate()
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
   const entries = useAppStore((s) => s.entries)
@@ -50,11 +31,8 @@ export function AppShell() {
   const location = useLocation()
   useAlerts()
 
-  const role = myProfile?.role
-  const tabs = role === 'sidekick' ? SIDEKICK_TABS : HERO_TABS
   const hero = heroProfileOf({ familyProfiles, myProfile })
 
-  // Compute gaming notification pip counts for Home (claimables) & Hero (shop/arcade)
   const { homePips, heroPip } = useMemo(() => {
     if (!hero) return { homePips: 0, heroPip: false }
     const today = todayISO()
@@ -92,7 +70,7 @@ export function AppShell() {
             initial={{ y: -40 }}
             animate={{ y: 0 }}
             exit={{ y: -40 }}
-            className="sticky top-0 z-30 bg-gold-500/95 px-4 py-1.5 text-center font-display text-sm font-semibold text-navy-950"
+            className="sticky top-0 z-30 border-b-[3px] border-ink bg-comic-yellow px-4 py-1.5 text-center font-display text-sm font-black text-ink"
             role="status"
           >
             {!online
@@ -102,76 +80,143 @@ export function AppShell() {
         )}
       </AnimatePresence>
 
-      <main className="flex-1 pb-24">
+      <main className="flex-1 pb-28">
         <AnimatePresence mode="wait">
           <motion.div
             key={location.pathname}
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16 }}
           >
             <Outlet />
           </motion.div>
         </AnimatePresence>
       </main>
 
+      {/* Comic-book bottom navigation bar with raised tilted yellow ⚡ button */}
       <nav
-        className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-navy-950/95 backdrop-blur-lg"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t-[3px] border-ink bg-white"
         aria-label="Hoofdnavigatie"
       >
-        <div className="mx-auto flex max-w-lg items-stretch justify-around px-2 pt-1.5">
-          {tabs.map((tab) => {
-            const badgeCount = tab.to === '/' ? homePips : 0
-            const showDot = tab.to === '/avatar' && heroPip
-            return (
-              <NavLink
-                key={tab.to}
-                to={tab.to}
-                end={tab.to === '/'}
-                className={({ isActive }) =>
-                  `relative flex min-h-[52px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-hero px-2 transition ${
-                    isActive ? 'text-electric-400' : 'text-slate-400'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <div className="relative">
-                      <motion.span
-                        className="block text-2xl"
-                        animate={isActive ? { scale: [1, 1.25, 1] } : { scale: 1 }}
-                        transition={{ duration: 0.3 }}
-                        aria-hidden="true"
-                      >
-                        {tab.icon}
-                      </motion.span>
-                      {badgeCount > 0 && (
-                        <span className="absolute -right-2.5 -top-1 flex h-5 min-w-[20px] animate-bounce items-center justify-center rounded-full bg-gold-500 px-1 font-display text-[10px] font-bold text-navy-950 shadow">
-                          {badgeCount}
-                        </span>
-                      )}
-                      {showDot && (
-                        <span
-                          className="absolute -right-1.5 -top-0.5 h-3 w-3 animate-ping rounded-full bg-hero-400"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {showDot && (
-                        <span
-                          className="absolute -right-1.5 -top-0.5 h-3 w-3 rounded-full border border-navy-950 bg-hero-400"
-                          aria-label="Nieuwe actie beschikbaar"
-                        />
-                      )}
-                    </div>
-                    <span className="font-display text-[11px] font-semibold">
-                      {t(tab.labelKey)}
-                    </span>
-                  </>
-                )}
-              </NavLink>
-            )
-          })}
+        <div className="mx-auto grid max-w-lg grid-cols-5 items-end px-2 pt-1.5">
+          {/* 1. Basis */}
+          <ComicNavTab to="/" end label={t('nav.home')} badge={homePips}>
+            {(active) => (
+              <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
+                <polygon
+                  points="14,3 3,13 6,13 6,25 22,25 22,13 25,13"
+                  fill={active ? '#E62E2D' : '#FFFFFF'}
+                  stroke="#141414"
+                  strokeWidth="2.8"
+                  strokeLinejoin="round"
+                />
+                <rect
+                  x="11.5"
+                  y="16"
+                  width="5"
+                  height="9"
+                  fill={active ? '#FFD60A' : '#141414'}
+                  stroke="#141414"
+                  strokeWidth="2"
+                />
+              </svg>
+            )}
+          </ComicNavTab>
+
+          {/* 2. Kaarten */}
+          <ComicNavTab to="/badges" label={t('nav.badges')}>
+            {(active) => (
+              <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
+                <rect
+                  x="8"
+                  y="3"
+                  width="14"
+                  height="19"
+                  rx="2"
+                  fill="#FFFFFF"
+                  stroke="#141414"
+                  strokeWidth="2.6"
+                />
+                <rect
+                  x="5"
+                  y="6"
+                  width="14"
+                  height="19"
+                  rx="2"
+                  fill={active ? '#FFD60A' : '#FFFFFF'}
+                  stroke="#141414"
+                  strokeWidth="2.8"
+                />
+              </svg>
+            )}
+          </ComicNavTab>
+
+          {/* 3. Giant Center Raised Tilted Yellow Lightning Button */}
+          <div className="flex justify-center">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92, rotate: 0 }}
+              onClick={() => {
+                sfx.pop()
+                buzz()
+                navigate('/add')
+              }}
+              aria-label={t('nav.add')}
+              className="-mt-7 mb-1 flex h-16 w-16 -rotate-3 items-center justify-center rounded-[6px] border-[3.5px] border-ink bg-comic-yellow shadow-[4px_4px_0_#141414] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#141414]"
+            >
+              <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
+                <polygon
+                  points="18,2 7,18 15,18 12,30 25,13 17,13"
+                  fill="#E62E2D"
+                  stroke="#141414"
+                  strokeWidth="2.8"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </motion.button>
+          </div>
+
+          {/* 4. Held */}
+          <ComicNavTab to="/avatar" label={t('nav.avatar')} dot={heroPip}>
+            {(active) => (
+              <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
+                <circle
+                  cx="14"
+                  cy="9.5"
+                  r="5"
+                  fill={active ? '#FFD60A' : '#141414'}
+                  stroke="#141414"
+                  strokeWidth="2.5"
+                />
+                <path
+                  d="M5 25 Q5 17 14 17 Q23 17 23 25 Z"
+                  fill={active ? '#E62E2D' : '#141414'}
+                  stroke="#141414"
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
+          </ComicNavTab>
+
+          {/* 5. Ouders (Sidekick HQ) */}
+          <ComicNavTab to="/hq" label={t('nav.hq')}>
+            {(active) => (
+              <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
+                <circle cx="10" cy="10" r="3.8" fill={active ? '#E62E2D' : '#141414'} />
+                <circle cx="19" cy="11.5" r="3.2" fill={active ? '#FFD60A' : '#141414'} stroke="#141414" strokeWidth="1.5" />
+                <path
+                  d="M3 24 Q3 17 10 17 Q17 17 17 24 Z"
+                  fill={active ? '#E62E2D' : '#141414'}
+                />
+                <path
+                  d="M14 24 Q14 18.5 19.5 18.5 Q25 18.5 25 24 Z"
+                  fill="#141414"
+                />
+              </svg>
+            )}
+          </ComicNavTab>
         </div>
       </nav>
 
@@ -181,5 +226,55 @@ export function AppShell() {
       <RewardCelebration burst={rewardBurst} onDone={dismissRewardBurst} />
       <BadgeModal badge={badgeQueue[0] ?? null} onClose={popBadge} />
     </div>
+  )
+}
+
+function ComicNavTab({
+  to,
+  end,
+  label,
+  badge = 0,
+  dot = false,
+  children,
+}: {
+  to: string
+  end?: boolean
+  label: string
+  badge?: number
+  dot?: boolean
+  children: (isActive: boolean) => React.ReactNode
+}) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className="flex min-h-[54px] flex-col items-center justify-center gap-0.5 py-1"
+    >
+      {({ isActive }) => (
+        <>
+          <div className="relative">
+            {children(isActive)}
+            {badge > 0 && (
+              <span className="absolute -right-2.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-ink bg-comic-yellow px-1 font-display text-[10px] font-black text-ink">
+                {badge}
+              </span>
+            )}
+            {dot && badge === 0 && (
+              <span
+                className="absolute -right-1.5 -top-1 h-3 w-3 rounded-full border-2 border-ink bg-comic-red"
+                aria-label="Nieuwe actie beschikbaar"
+              />
+            )}
+          </div>
+          <span
+            className={`font-display text-xs font-black tracking-tight ${
+              isActive ? 'text-comic-red' : 'text-ink'
+            }`}
+          >
+            {label}
+          </span>
+        </>
+      )}
+    </NavLink>
   )
 }

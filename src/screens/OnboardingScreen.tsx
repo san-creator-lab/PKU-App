@@ -172,12 +172,12 @@ export function OnboardingScreen() {
               <HeroAvatar state="green" level={8} size={190} />
             </motion.div>
             <motion.h1
-              className="font-display text-5xl font-bold text-gold-500"
+              className="comic-heading text-5xl text-comic-red"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.25 }}
             >
-              Hero Fuel <span aria-hidden="true">⚡</span>
+              Hero Fuel ⚡
             </motion.h1>
             <motion.p
               className="max-w-xs text-lg text-slate-300"

@@ -52,10 +52,10 @@ export function zoneFor(total: number, limit: number): PowerZone {
 }
 
 export const ZONE_COLORS: Record<PowerZone, string> = {
-  green: '#2EE66B',
-  yellow: '#FFC93C',
-  red: '#FF5D5D',
-  over: '#8B94A8',
+  green: '#2ECC71',
+  yellow: '#FF9F1C',
+  red: '#E62E2D',
+  over: '#64748B',
 }
 
 // -- Streaks ----------------------------------------------------------------
@@ -194,9 +194,9 @@ export const BADGES: BadgeDef[] = [
   },
   {
     type: 'rich_500',
-    emoji: '🪙',
+    emoji: '⭐',
     name: 'Spaarheld',
-    description: 'Verdien in totaal 500 munten',
+    description: 'Verdien in totaal 500 sterren',
   },
   {
     type: 'potion_first',

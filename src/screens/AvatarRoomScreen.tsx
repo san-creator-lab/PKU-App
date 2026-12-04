@@ -14,7 +14,7 @@ import {
   zoneFor,
 } from '@/lib/gamification'
 
-/** Hero hub: your hero up close, XP, arcade, shop, streak and gear roadmap. */
+/** Hero hub: your comic hero up close, XP, arcade games, shop, streak and gear roadmap. */
 export function AvatarRoomScreen() {
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
@@ -32,41 +32,42 @@ export function AvatarRoomScreen() {
     : 'charging'
 
   return (
-    <div className="flex flex-col gap-4 p-4 pt-6">
-      <header className="flex items-center justify-between">
+    <div className="flex flex-col gap-4 p-4 pt-5">
+      <header className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="font-display text-3xl">{hero.display_name} 🦸</h1>
-          <p className="text-sm text-slate-400">
+          <h1 className="comic-heading text-3xl text-ink">{hero.display_name}</h1>
+          <p className="text-sm font-bold text-stone-600">
             Level {level} · {stage.label}
           </p>
         </div>
-        <div className="flex flex-col items-end gap-1">
-          <span className="rounded-full bg-gold-500/15 px-3 py-1 font-display text-sm font-bold text-gold-400">
-            🪙 {hero.coins ?? 0}
-          </span>
-          <span className="rounded-full bg-electric-500/15 px-3 py-1 font-display text-sm font-bold text-electric-400">
-            ⚡ {hero.game_tokens ?? 0} tokens
+        <div className="flex flex-col items-end gap-1.5">
+          <Link
+            to="/shop"
+            className="rounded-[6px] border-2 border-ink bg-white px-3 py-1 font-display text-sm font-black text-ink shadow-comic-sm"
+          >
+            ⭐ {hero.coins ?? 0}
+          </Link>
+          <span className="rounded-[6px] border-2 border-ink bg-comic-yellow px-3 py-1 font-display text-xs font-black text-ink shadow-comic-sm">
+            ⚡ {hero.game_tokens ?? 0} speelbeurten
           </span>
         </div>
       </header>
 
-      <div className="flex justify-center">
-        <HeroAvatar state={state} level={level} size={200} gear={gear.equipped} />
+      <div className="relative flex justify-center py-2">
+        <HeroAvatar state={state} level={level} size={196} gear={gear.equipped} />
       </div>
 
       {/* XP bar */}
-      <div className="glass-card p-4">
-        <div className="mb-1 flex items-baseline justify-between">
-          <span className="font-display font-semibold text-electric-400">
-            Level {level}
-          </span>
-          <span className="text-sm text-slate-400">
+      <div className="comic-panel p-4">
+        <div className="mb-1.5 flex items-baseline justify-between">
+          <span className="comic-heading text-base text-ink">Level {level}</span>
+          <span className="font-display text-xs font-black text-stone-600">
             {current}/{needed} XP naar level {level + 1}
           </span>
         </div>
-        <div className="h-4 overflow-hidden rounded-full bg-white/10">
+        <div className="h-4 overflow-hidden rounded-[3px] border-[3px] border-ink bg-white">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-electric-500 to-gold-500"
+            className="h-full bg-comic-yellow"
             initial={{ width: 0 }}
             animate={{ width: `${(current / needed) * 100}%` }}
             transition={{ type: 'spring', stiffness: 60, damping: 16 }}
@@ -74,51 +75,31 @@ export function AvatarRoomScreen() {
         </div>
       </div>
 
-      {/* arcade + shop */}
+      {/* Arcade + Shop */}
       <nav className="flex flex-col gap-3" aria-label="Arcade en winkel">
         <div className="grid grid-cols-2 gap-3">
           <Link
             to="/game"
-            className="glass-card relative flex min-h-[108px] flex-col justify-between overflow-hidden border-electric-500/40 p-4"
+            className="comic-panel relative flex min-h-[108px] flex-col justify-between overflow-hidden bg-[#BAE6FD] p-3.5"
           >
-            <motion.span
-              className="absolute -right-3 -top-3 text-6xl opacity-20"
-              animate={{ rotate: [0, 10, 0] }}
-              transition={{ duration: 3, repeat: Infinity }}
-              aria-hidden="true"
-            >
-              🕹️
-            </motion.span>
-            <span className="font-display text-lg font-bold text-electric-400">
-              Fuel Rush
+            <span className="comic-heading text-lg text-ink">🕹️ Fuel Rush</span>
+            <span className="text-xs font-bold text-stone-800">
+              Vang bliksems &amp; ontwijk kometen!
             </span>
-            <span className="text-xs text-slate-300">
-              Vang bliksems &amp; ontwijk kometen
-            </span>
-            <span className="text-xs text-slate-500">
+            <span className="font-display text-xs font-black text-ink">
               Record: {gear.stats.hiscore} pt
             </span>
           </Link>
 
           <Link
             to="/game/jump"
-            className="glass-card relative flex min-h-[108px] flex-col justify-between overflow-hidden border-purple-400/40 p-4"
+            className="comic-panel relative flex min-h-[108px] flex-col justify-between overflow-hidden bg-[#E9D5FF] p-3.5"
           >
-            <motion.span
-              className="absolute -right-2 -top-2 text-5xl opacity-25"
-              animate={{ y: [0, -6, 0] }}
-              transition={{ duration: 2.2, repeat: Infinity }}
-              aria-hidden="true"
-            >
-              🚀
-            </motion.span>
-            <span className="font-display text-lg font-bold text-purple-300">
-              Astro Sprong
-            </span>
-            <span className="text-xs text-slate-300">
+            <span className="comic-heading text-lg text-ink">🚀 Astro Sprong</span>
+            <span className="text-xs font-bold text-stone-800">
               Spring omhoog door de ruimte!
             </span>
-            <span className="text-xs text-slate-500">
+            <span className="font-display text-xs font-black text-ink">
               Record: {gear.stats.jumpHiscore} pt
             </span>
           </Link>
@@ -126,18 +107,16 @@ export function AvatarRoomScreen() {
 
         <Link
           to="/shop"
-          className="glass-card relative flex min-h-[76px] items-center justify-between overflow-hidden border-gold-500/40 p-4"
+          className="comic-panel flex min-h-[76px] items-center justify-between bg-comic-yellow p-4"
         >
           <div>
-            <div className="font-display text-xl font-bold text-gold-400">
-              🛍️ Heldenwinkel
-            </div>
-            <div className="text-xs text-slate-300">
-              Nieuwe pakken, kronen, plasma-capes &amp; ruimte-vrienden!
+            <div className="comic-heading text-xl text-ink">🛍️ Heldenwinkel</div>
+            <div className="text-xs font-bold text-stone-800">
+              Pakken, kronen, capes &amp; ruimte-vrienden!
             </div>
           </div>
-          <span className="shrink-0 rounded-full bg-gold-500/20 px-3 py-1 font-display text-sm font-bold text-gold-300">
-            🪙 {hero.coins ?? 0}
+          <span className="shrink-0 rounded-[6px] border-2 border-ink bg-white px-3 py-1 font-display text-sm font-black text-ink shadow-comic-sm">
+            ⭐ {hero.coins ?? 0}
           </span>
         </Link>
       </nav>
@@ -148,33 +127,30 @@ export function AvatarRoomScreen() {
         streak={hero.streak_current}
       />
 
-      {/* gear roadmap */}
+      {/* Gear roadmap */}
       <section aria-label="Uitrusting">
-        <h2 className="mb-2 font-display text-xl">Level-uitrusting</h2>
+        <h2 className="comic-heading mb-2 text-xl text-ink">Level-uitrusting</h2>
         <div className="flex flex-col gap-2">
           {AVATAR_STAGES.map((s) => {
             const unlocked = level >= s.level
             return (
               <div
                 key={s.key}
-                className={`glass-card flex items-center gap-3 px-4 py-3 ${
-                  unlocked ? 'border-electric-500/40' : 'opacity-60'
+                className={`comic-panel flex items-center gap-3 px-4 py-3 ${
+                  unlocked ? 'bg-white' : 'bg-stone-100 opacity-70'
                 }`}
               >
                 <span className="text-2xl" aria-hidden="true">
                   {unlocked ? '✅' : '🔒'}
                 </span>
-                <span className="flex-1 font-display font-medium">{s.label}</span>
-                <span className={`font-display text-sm font-semibold ${unlocked ? 'text-electric-400' : 'text-slate-400'}`}>
-                  Level {s.level}
+                <span className="flex-1 font-display font-black text-ink">{s.label}</span>
+                <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
+                  Lvl {s.level}
                 </span>
               </div>
             )
           })}
         </div>
-        <p className="mt-2 text-xs text-slate-400">
-          XP: +10 per missie, +15 per scan, +50 per groene dag (×{'{'}1,5–2{'}'} met streak-bonus!)
-        </p>
       </section>
     </div>
   )

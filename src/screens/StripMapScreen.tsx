@@ -211,7 +211,7 @@ export function StripMapScreen() {
                             🔒 {level.number}. {level.title}
                           </div>
                           <div className="text-[11px] font-bold">
-                            Haal eerst level {level.number - 1} (en {level.unlockDayIndex} logdagen)
+                            Haal eerst {level.number > 1 ? `level ${level.number - 1}` : 'de vorige wijk'} (en {level.unlockDayIndex} logdagen)
                           </div>
                         </div>
                       </div>

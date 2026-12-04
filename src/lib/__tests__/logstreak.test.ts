@@ -56,6 +56,7 @@ describe('Logstreak (M0.1)', () => {
           stampBonusClaimed: false,
           gamesPlayed: 0,
           potionsTaken: 0,
+          playSecondsToday: 0,
         },
         dailyLog: {
           '2026-12-03': { potions: 2 },
@@ -102,6 +103,7 @@ describe('Logstreak (M0.1)', () => {
           stampBonusClaimed: false,
           gamesPlayed: 0,
           potionsTaken: 0,
+          playSecondsToday: 0,
         },
         dailyLog: {
           '2026-12-03': { potions: 2 },
@@ -148,6 +150,7 @@ describe('Logstreak (M0.1)', () => {
           stampBonusClaimed: false,
           gamesPlayed: 0,
           potionsTaken: 0,
+          playSecondsToday: 0,
         },
         dailyLog: {
           '2026-12-03': { potions: 1 },
@@ -191,6 +194,7 @@ describe('Logstreak (M0.1)', () => {
           stampBonusClaimed: false,
           gamesPlayed: 0,
           potionsTaken: 0,
+          playSecondsToday: 0,
         },
         dailyLog: {
           '2026-12-03': { approved: true },

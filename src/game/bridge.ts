@@ -1,0 +1,48 @@
+import type { LevelDef } from './content/types'
+import type { HeroPowerLoadout } from './loadout'
+
+export interface StripHudSnapshot {
+  panelIndex: number
+  totalPanels: number
+  hearts: number
+  maxHearts: number
+  shieldActive: boolean
+  superCharges: number
+  sparks: number
+  boltsFound: number[]
+}
+
+export interface StripLevelCompleteResult {
+  levelId: string
+  chapterId: string
+  seasonId: string
+  sparks: number
+  boltsFound: number[]
+  starsEarned: number
+  elapsedMs: number
+  attempts: number
+}
+
+export interface StripGameInitConfig {
+  level: LevelDef
+  loadout: HeroPowerLoadout
+  equippedAura?: string
+  reducedMotion: boolean
+  flitsSpriteUrl: string
+  botSpriteUrl: string
+  onHudChange: (hud: StripHudSnapshot) => void
+  onPanelCheckpoint: (panelIndex: number) => void
+  onLevelComplete: (result: StripLevelCompleteResult) => void
+}
+
+/**
+ * Typed bridge between React (`StripGameScreen`) and Phaser (`PanelRunScene`).
+ * Phaser never imports `useAppStore` or `backend`.
+ */
+export interface StripGameHandle {
+  pause(): void
+  resume(): void
+  triggerSuperPower(): void
+  restartLevel(): void
+  destroy(): void
+}

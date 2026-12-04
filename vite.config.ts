@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath } from 'node:url'
@@ -6,8 +6,22 @@ import { fileURLToPath } from 'node:url'
 const base = process.env.VITE_BASE_PATH || '/'
 
 // https://vite.dev/config/
-export default defineConfig({
-  base,
+export default defineConfig(({ command, mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const leakedVoiceKey =
+    (process.env.VITE_ELEVENLABS_API_KEY ?? '').trim() ||
+    (env.VITE_ELEVENLABS_API_KEY ?? '').trim()
+
+  if (command === 'build' && leakedVoiceKey) {
+    throw new Error(
+      '[Hero Fuel Security Guard] VITE_ELEVENLABS_API_KEY must NEVER be set in client builds. ' +
+        'Store ELEVENLABS_API_KEY (without VITE_ prefix) only in Supabase Edge Function secrets ' +
+        'or local offline audio scripts.',
+    )
+  }
+
+  return {
+    base,
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -85,4 +99,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })

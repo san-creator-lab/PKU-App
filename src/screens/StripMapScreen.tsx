@@ -74,9 +74,17 @@ export function StripMapScreen() {
             Bliksemstad
           </h1>
         </div>
-        <div className="flex items-center gap-1.5 rounded-[8px] border-2 border-ink bg-comic-yellow px-2.5 py-1.5 font-display text-xs font-black text-ink shadow-comic-sm">
-          <ComicBolt className="h-4 w-4" />
-          <span>{totalBolts}</span>
+        <div className="flex items-center gap-1.5">
+          <Link
+            to="/strip/album"
+            className="flex h-10 items-center rounded-[8px] border-2 border-ink bg-white px-2.5 font-display text-xs font-black text-ink shadow-comic-sm"
+          >
+            📖 Album
+          </Link>
+          <div className="flex h-10 items-center gap-1 rounded-[8px] border-2 border-ink bg-comic-yellow px-2.5 font-display text-xs font-black text-ink shadow-comic-sm">
+            <ComicBolt className="h-4 w-4" />
+            <span>{totalBolts}</span>
+          </div>
         </div>
       </header>
 
@@ -138,6 +146,9 @@ export function StripMapScreen() {
                 </div>
                 {chapter.id === 'stroomhuis' && (
                   <Art name="boss-mega-vonk" className="h-12 w-12 shrink-0" />
+                )}
+                {chapter.id === 'toren_duister' && (
+                  <Art name="boss-dr-duister" className="h-12 w-12 shrink-0" />
                 )}
               </div>
 

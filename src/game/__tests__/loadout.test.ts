@@ -101,17 +101,23 @@ describe('powerLoadoutForDay & level unlock (M1)', () => {
     ).toBe(true)
   })
 
-  it('defines 6 districts in Season 1 and 5 complete levels (including Mega-Vonk boss) in Chapter 1', () => {
+  it('defines all 6 chapters (20 levels) culminating in Dr. Duister finale', () => {
     const season = season1Raw as SeasonDef
     expect(season.chapters).toHaveLength(6)
+    const totalLevels = season.chapters.reduce((sum, ch) => sum + ch.levels.length, 0)
+    expect(totalLevels).toBe(20)
     const ch1 = season.chapters[0]
-    expect(ch1.levels).toHaveLength(5)
-    const bossLevel = ch1.levels[4]
-    expect(bossLevel.isBossLevel).toBe(true)
-    expect(bossLevel.panels[4].boss?.name).toBe('Mega-Vonk')
-    for (const lvl of ch1.levels) {
-      expect(lvl.panels).toHaveLength(5)
-      expect(lvl.storyCard.lines.length).toBeGreaterThanOrEqual(3)
+    expect(ch1.levels[4].panels[4].boss?.name).toBe('Mega-Vonk')
+    const finale = season.chapters[5].levels[2]
+    expect(finale.isBossLevel).toBe(true)
+    expect(finale.panels[4].boss?.name).toBe('Dr. Duister')
+    expect(finale.panels[4].boss?.maxHits).toBe(4)
+    for (const ch of season.chapters) {
+      expect(ch.levels.length).toBeGreaterThanOrEqual(3)
+      for (const lvl of ch.levels) {
+        expect(lvl.panels).toHaveLength(5)
+        expect(lvl.storyCard.lines.length).toBeGreaterThanOrEqual(3)
+      }
     }
   })
 })

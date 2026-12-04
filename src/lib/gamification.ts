@@ -389,6 +389,42 @@ export const BADGES: BadgeDef[] = [
     name: 'Kristalkraker',
     description: 'Breek je eerste dagelijkse Energie-kristal open',
   },
+  {
+    type: 'district_stroomhuis',
+    emoji: '💡',
+    name: 'Licht in het Stroomhuis',
+    description: 'Zet de wijklamp van Hoofdstuk 1 weer aan!',
+  },
+  {
+    type: 'district_havenbrug',
+    emoji: '🌉',
+    name: 'Held van de Havenbrug',
+    description: 'Zet de wijklamp van Hoofdstuk 2 weer aan!',
+  },
+  {
+    type: 'district_parkweide',
+    emoji: '🌳',
+    name: 'Beschermer van de Parkweide',
+    description: 'Zet de wijklamp van Hoofdstuk 3 weer aan!',
+  },
+  {
+    type: 'district_kometenplein',
+    emoji: '☄️',
+    name: 'Kometen-kampioen',
+    description: 'Zet de wijklamp van Hoofdstuk 4 weer aan!',
+  },
+  {
+    type: 'district_wolkenpiek',
+    emoji: '⛅',
+    name: 'Vlieger van Wolkenpiek',
+    description: 'Zet de wijklamp van Hoofdstuk 5 weer aan!',
+  },
+  {
+    type: 'season1_hero',
+    emoji: '🏆',
+    name: 'Redder van Bliksemstad',
+    description: 'Versla Dr. Duister en voltooi heel Seizoen 1!',
+  },
 ]
 
 export function badgeDef(type: string): BadgeDef {

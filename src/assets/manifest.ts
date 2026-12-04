@@ -29,6 +29,12 @@ export const ART_MANIFEST = {
     width: 256,
     height: 256,
   },
+  'boss-dr-duister': {
+    path: 'assets/game/ch1/boss-dr-duister.webp',
+    alt: 'Eindbaas Dr. Duister',
+    width: 256,
+    height: 256,
+  },
 } as const
 
 export type ArtName = keyof typeof ART_MANIFEST

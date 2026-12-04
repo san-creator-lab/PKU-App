@@ -201,6 +201,10 @@ await page.waitForTimeout(1200)
 const stripCanvasVisible = await page.locator('canvas').first().isVisible()
 ok('Phaser 3 /strip/ch1-l1 canvas runs cleanly', stripCanvasVisible)
 
+await page.goto(`${base}/#/strip/album`, { waitUntil: 'networkidle' })
+await page.waitForSelector('text=/mijn verhaalvakjes/i', { timeout: 10000 })
+ok('Stripboek album (/strip/album) renders all 6 chapters', await page.getByText(/toren van dr\. duister/i).first().isVisible())
+
 // --- HQ parent sign-off & groene dagen check (M0.1) --------------------------
 await page.goto(`${base}/#/hq`, { waitUntil: 'networkidle' })
 const signOffBtn = page.getByRole('button', { name: /dag aftekenen/i })

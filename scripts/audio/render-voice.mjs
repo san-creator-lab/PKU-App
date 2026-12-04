@@ -1,7 +1,11 @@
 /**
  * Offline ElevenLabs Dutch voice renderer for Season 1 story cards.
- * Reads `src/game/content/season-1.json` and renders fixed lines with Charlie
- * into `public/audio/voice/`. Requires local ELEVENLABS_API_KEY (non-VITE_).
+ * Uses dedicated native Dutch voices per speaker:
+ * - flits:      Daan  (SFlhmoT9q6x81D3fl3dp)
+ * - verteller:  Ruth  (yO6w2xlECAQRFP6pX7Hw)
+ * - dr_duister: Lucas (T6sdx9oLQ9xfxeKIi6AM)
+ *
+ * Requires local ELEVENLABS_API_KEY (non-VITE_).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,7 +16,12 @@ if (!apiKey) {
   process.exit(0)
 }
 
-const voiceId = process.env.ELEVENLABS_VOICE_ID?.trim() || 'IKne3meq5aSn9XLyUdCD'
+const SPEAKER_VOICES = {
+  flits: process.env.ELEVENLABS_VOICE_FLITS?.trim() || 'SFlhmoT9q6x81D3fl3dp',
+  verteller: process.env.ELEVENLABS_VOICE_VERTELLER?.trim() || 'yO6w2xlECAQRFP6pX7Hw',
+  dr_duister: process.env.ELEVENLABS_VOICE_DUISTER?.trim() || 'T6sdx9oLQ9xfxeKIi6AM',
+}
+
 const season = JSON.parse(fs.readFileSync(path.resolve('src/game/content/season-1.json'), 'utf8'))
 const outDir = path.resolve('public/audio/voice')
 fs.mkdirSync(outDir, { recursive: true })
@@ -21,6 +30,7 @@ for (const chapter of season.chapters) {
   for (const level of chapter.levels) {
     for (let i = 0; i < level.storyCard.lines.length; i++) {
       const line = level.storyCard.lines[i]
+      const voiceId = SPEAKER_VOICES[line.speaker] ?? SPEAKER_VOICES.flits
       const file = `${level.id}-line-${i + 1}.mp3`
       const res = await fetch(
         `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
@@ -40,7 +50,7 @@ for (const chapter of season.chapters) {
       }
       const buf = Buffer.from(await res.arrayBuffer())
       fs.writeFileSync(path.join(outDir, file), buf)
-      console.log(`Rendered public/audio/voice/${file}`)
+      console.log(`Rendered public/audio/voice/${file} (${line.speaker})`)
     }
   }
 }

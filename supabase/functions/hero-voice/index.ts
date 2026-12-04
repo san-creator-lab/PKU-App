@@ -8,7 +8,7 @@
 //   npx supabase functions deploy hero-voice
 //   # and set VITE_VOICE_PROVIDER=supabase in .env
 
-const DEFAULT_VOICE_ID = 'IKne3meq5aSn9XLyUdCD' // Charlie — energetic young hero
+const DEFAULT_VOICE_ID = 'SFlhmoT9q6x81D3fl3dp' // Daan — energetic native Dutch hero
 const MODEL_ID = 'eleven_flash_v2_5'
 
 const corsHeaders = {

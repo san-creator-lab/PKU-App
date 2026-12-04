@@ -120,6 +120,9 @@ export function StripGameScreen() {
     runStartMsRef.current = Date.now()
     startLevelMusic()
 
+    const bossAsset =
+      chapter.id === 'toren_duister' ? 'boss-dr-duister' : 'boss-mega-vonk'
+
     handleRef.current = mountStripGame(containerRef.current, {
       level,
       loadout,
@@ -129,7 +132,7 @@ export function StripGameScreen() {
       flitsSpriteUrl: artUrl('flits-hero'),
       botSpriteUrl: artUrl('vonk-kruiper'),
       cloudSpriteUrl: artUrl('knetter-wolk'),
-      bossSpriteUrl: artUrl('boss-mega-vonk'),
+      bossSpriteUrl: artUrl(bossAsset),
       onHudChange: (nextHud) => setHud(nextHud),
       onPanelCheckpoint: () => buzz(HAPTIC.tap),
       onLevelComplete: (done) => {
@@ -157,7 +160,12 @@ export function StripGameScreen() {
           attempts: done.attempts,
           best_time_ms: done.elapsedMs,
         })
-        void rewardStripLevel(done.starsEarned, 25)
+        const chapterBadgeId = level.isBossLevel
+          ? chapter.id === 'toren_duister'
+            ? 'season1_hero'
+            : `district_${chapter.id}`
+          : undefined
+        void rewardStripLevel(done.starsEarned, 25, chapterBadgeId)
 
         // Read the unlocked comic story card aloud with music ducked
         duckMusic(true)
@@ -169,6 +177,7 @@ export function StripGameScreen() {
   }, [
     phase,
     level,
+    chapter.id,
     chapter.panelBg,
     loadout,
     gear.equipped.aura,

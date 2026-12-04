@@ -22,35 +22,42 @@ export interface HeroVoicePreset {
   emoji: string
 }
 
-/** Curated ElevenLabs voices that fit an upbeat 8-year-old superhero comic! */
+/** Native Dutch ElevenLabs voices chosen from the Dutch Voice Library! */
 export const HERO_VOICE_PRESETS: HeroVoicePreset[] = [
   {
-    id: 'IKne3meq5aSn9XLyUdCD',
-    name: 'Charlie (Aanbevolen)',
-    tagline: 'Jong, energiek & enthousiast — echte stripheld-buddy!',
+    id: 'SFlhmoT9q6x81D3fl3dp',
+    name: 'Daan (Aanbevolen)',
+    tagline: 'Jong, energiek & puur Nederlands — echte Flits-stem!',
     emoji: '⚡',
   },
   {
-    id: 'TX3LPaxmHKxFdv7VOQHJ',
-    name: 'Liam',
-    tagline: 'Vriendelijke, heldere jonge heldenstem',
+    id: 'SpRzmdV0YTgetjcWNbpH',
+    name: 'Dex',
+    tagline: 'Speels, enthousiast & stoere tv-held',
     emoji: '🦸',
   },
   {
-    id: 'N2lVS1w4EtoT3dr4eOWO',
-    name: 'Callum',
-    tagline: 'Stoere cartoon-actieheld met karakter',
-    emoji: '💥',
+    id: 'yO6w2xlECAQRFP6pX7Hw',
+    name: 'Ruth',
+    tagline: 'Vriendelijke Nederlandse kinderboek-verteller',
+    emoji: '📖',
   },
   {
-    id: 'cgSgspJ2msm6clMCkdW9',
-    name: 'Jessica',
-    tagline: 'Supervrolijke, speelse tekenfilmstem',
-    emoji: '🌟',
+    id: 'T6sdx9oLQ9xfxeKIi6AM',
+    name: 'Lucas',
+    tagline: 'Diepe, speelse stripboeken-schurk (Dr. Duister)',
+    emoji: '🌩️',
   },
 ]
 
 export const DEFAULT_ELEVEN_VOICE_ID = HERO_VOICE_PRESETS[0].id
+
+/** Dedicated native Dutch voice per story-card character. */
+export const STORY_SPEAKER_VOICES = {
+  flits: 'SFlhmoT9q6x81D3fl3dp', // Daan
+  verteller: 'yO6w2xlECAQRFP6pX7Hw', // Ruth
+  dr_duister: 'T6sdx9oLQ9xfxeKIi6AM', // Lucas
+} as const
 
 /**
  * Optional map of normalized Dutch lines (or clip IDs) to static pre-recorded

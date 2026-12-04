@@ -168,6 +168,7 @@ interface AppState {
 
   // -- stripgame story progression & daily play limit (M1+) ---------------
   saveStoryProgress(input: Omit<StoryProgressUpsert, 'profile_id'>): Promise<StoryProgress | null>
+  rewardStripLevel(stars: number, xp: number): Promise<void>
   recordStripPlaySeconds(seconds: number): Promise<void>
   setDailyPlayLimitMinutes(minutes: number): Promise<void>
 
@@ -1118,6 +1119,14 @@ export const useAppStore = create<AppState>((set, get) => {
           : [...s.storyProgress, saved],
       }))
       return saved
+    },
+
+    async rewardStripLevel(stars, xp) {
+      await applyHeroDelta({
+        coins: Math.max(0, Math.round(stars)),
+        xp: Math.max(0, Math.round(xp)),
+        sound: sfx.jackpot,
+      })
     },
 
     async recordStripPlaySeconds(seconds) {

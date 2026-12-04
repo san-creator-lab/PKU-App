@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Art } from '@/components/Art'
+import { ComicBolt } from '@/components/ComicIcons'
 import { DailyCrystalCard } from '@/components/DailyCrystalCard'
 import { FuelTank } from '@/components/FuelTank'
 import { HeroAvatar, type AvatarState } from '@/components/HeroAvatar'
@@ -284,7 +286,7 @@ export function HeroDashboard() {
         </motion.button>
       )}
 
-      {/* 4. CLEAN 3-TILE COMIC ACTION ROW (Ontbijt · Drankje X/3 · Avondeten) */}
+      {/* 4. CLEAN 3-TILE COMIC ACTION ROW (Ontbijt · Drankje X/2 · Avondeten) */}
       <section aria-label="Snelle dagboek-acties" className="grid grid-cols-3 gap-2.5">
         {/* Tile 1: Ontbijt */}
         <ComicActionTile
@@ -340,6 +342,23 @@ export function HeroDashboard() {
           icon={rightSlot.done ? <CheckCircleSvg /> : <TargetCircleSvg />}
         />
       </section>
+
+      {/* Stripgame Seizoen 1 entry banner */}
+      <Link
+        to="/strip"
+        className="comic-panel flex min-h-[68px] items-center gap-3 bg-comic-yellow px-3.5 py-2.5 transition active:translate-y-0.5"
+      >
+        <Art name="flits-hero" className="h-14 w-10 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <div className="font-display text-[10px] font-black uppercase tracking-wide text-comic-red">
+            Bliksemstad · Hoofdstuk 1
+          </div>
+          <div className="comic-heading text-lg leading-tight text-ink">
+            SPEEL LEVEL 1: DE EERSTE VONK
+          </div>
+        </div>
+        <ComicBolt className="h-6 w-6 shrink-0" />
+      </Link>
 
       {/* Extra meal chips (Middag / Tussendoor) + Dagmissies drawer toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">

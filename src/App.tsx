@@ -32,6 +32,9 @@ const AstroJumpScreen = lazy(() =>
 const ShopScreen = lazy(() =>
   import('@/screens/ShopScreen').then((m) => ({ default: m.ShopScreen })),
 )
+const StripGameScreen = lazy(() =>
+  import('@/screens/StripGameScreen').then((m) => ({ default: m.StripGameScreen })),
+)
 
 function Splash() {
   return (
@@ -60,6 +63,7 @@ export default function App() {
       <Suspense fallback={<Splash />}>
         <Routes>
           <Route path="/scan" element={<ScannerScreen />} />
+          <Route path="/strip" element={<StripGameScreen />} />
           <Route path="/game" element={<GameScreen />} />
           <Route path="/game/jump" element={<AstroJumpScreen />} />
           <Route element={<AppShell />}>

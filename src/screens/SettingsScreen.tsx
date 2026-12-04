@@ -9,6 +9,7 @@ import { addDays, todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { gramsToPhe } from '@/lib/gamification'
 import { t, type Lang } from '@/lib/i18n'
+import { getBusVolume, setBusVolume, type AudioBus } from '@/lib/audio'
 import { setSoundEnabled, sfx, soundEnabled } from '@/lib/sfx'
 import {
   getSelectedVoiceId,
@@ -30,6 +31,7 @@ export function SettingsScreen() {
   const entries = useAppStore((s) => s.entries)
   const updateProfile = useAppStore((s) => s.updateProfile)
   const setPotionTarget = useAppStore((s) => s.setPotionTarget)
+  const setDailyPlayLimitMinutes = useAppStore((s) => s.setDailyPlayLimitMinutes)
   const switchDemoRole = useAppStore((s) => s.switchDemoRole)
   const setLanguage = useAppStore((s) => s.setLanguage)
   const lang = useAppStore((s) => s.lang)
@@ -46,6 +48,11 @@ export function SettingsScreen() {
   const [alerts, setAlerts] = useState(getAlertPrefs())
   const [sound, setSound] = useState(soundEnabled())
   const [voice, setVoice] = useState(voiceEnabled())
+  const [volumes, setVolumes] = useState<Record<AudioBus, number>>({
+    music: getBusVolume('music'),
+    sfx: getBusVolume('sfx'),
+    voice: getBusVolume('voice'),
+  })
   const [voiceId, setVoiceIdState] = useState(getSelectedVoiceId())
   const [testingVoice, setTestingVoice] = useState(false)
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null)
@@ -304,6 +311,35 @@ export function SettingsScreen() {
         </div>
       </section>
 
+      {/* Parent-configurable daily Stripgame playtime limit */}
+      <section className="comic-panel flex flex-col gap-2 p-4" aria-label="Dagelijkse speeltijd">
+        <div className="flex items-center justify-between">
+          <h2 className="comic-heading text-lg text-ink">⏱️ Dagelijkse speeltijd</h2>
+          <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
+            {gear.dailyPlayLimitMinutes} min / dag
+          </span>
+        </div>
+        <p className="text-xs font-semibold text-stone-600">
+          Gezond spelen: na deze tijd krijgt Flits een vriendelijke pauzemelding (standaard 15 minuten).
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {[10, 15, 20, 30].map((mins) => (
+            <button
+              key={mins}
+              type="button"
+              onClick={() => void setDailyPlayLimitMinutes(mins)}
+              className={`min-h-[44px] flex-1 rounded-[6px] border-2 border-ink font-display text-sm font-black shadow-comic-sm ${
+                gear.dailyPlayLimitMinutes === mins
+                  ? 'bg-comic-yellow text-ink'
+                  : 'bg-white text-stone-700'
+              }`}
+            >
+              {mins} min
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* family */}
       <section className="comic-panel flex flex-col gap-2 p-4" aria-label={t('settings.family')}>
         <h2 className="comic-heading text-lg text-ink">{t('settings.family')} 🛡️</h2>
@@ -364,6 +400,39 @@ export function SettingsScreen() {
             if (next) sfx.coin()
           }}
         />
+
+        {/* 3-bus audio volume sliders (M1) */}
+        <div className="flex flex-col gap-2 rounded-[8px] border-2 border-ink bg-paper p-3">
+          <div className="font-display text-xs font-black uppercase text-ink">
+            Stripgame geluidsmixer
+          </div>
+          {(
+            [
+              ['music', '🎵 Muziek'],
+              ['sfx', '💥 Geluidseffecten'],
+              ['voice', '🎙️ Stem'],
+            ] as const
+          ).map(([bus, label]) => (
+            <label key={bus} className="flex items-center justify-between gap-3 text-xs font-bold text-ink">
+              <span className="w-32 shrink-0">{label}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(volumes[bus] * 100)}
+                onChange={(e) => {
+                  const val = Number(e.target.value) / 100
+                  setBusVolume(bus, val)
+                  setVolumes((prev) => ({ ...prev, [bus]: val }))
+                }}
+                className="flex-1 accent-comic-red"
+              />
+              <span className="w-9 text-right font-display text-xs font-black tabular-nums">
+                {Math.round(volumes[bus] * 100)}%
+              </span>
+            </label>
+          ))}
+        </div>
 
         {voiceSupported() && (
           <ToggleRow

@@ -5,7 +5,7 @@ import season1Raw from '@/game/content/season-1.json'
 import type { SeasonDef } from '@/game/content/types'
 import { useAppStore } from '@/hooks/useAppStore'
 import { unlockAudio } from '@/lib/audio'
-import { speak } from '@/lib/voice'
+import { speakLines } from '@/lib/voice'
 
 const season1 = season1Raw as SeasonDef
 
@@ -77,7 +77,7 @@ export function StripAlbumScreen() {
                     type="button"
                     onClick={() => {
                       unlockAudio()
-                      speak(level.storyCard.lines.map((l) => l.text).join(' '))
+                      void speakLines(level.storyCard.lines.map((l) => l.text))
                     }}
                     className="flex h-9 items-center rounded-[6px] border-2 border-ink bg-comic-yellow px-2.5 font-display text-xs font-black text-ink shadow-comic-sm"
                   >

@@ -22,7 +22,7 @@ import {
 import { todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { buzz, HAPTIC } from '@/lib/haptics'
-import { speak, stopSpeaking } from '@/lib/voice'
+import { speakLines, stopSpeaking } from '@/lib/voice'
 
 const season1 = season1Raw as SeasonDef
 
@@ -167,11 +167,11 @@ export function StripGameScreen() {
           : undefined
         void rewardStripLevel(done.starsEarned, 25, chapterBadgeId)
 
-        // Read the unlocked comic story card aloud with music ducked
+        // Read the unlocked comic story card aloud with multi-character Dutch MP3s
         duckMusic(true)
-        const storySpeech = level.storyCard.lines.map((l) => l.text).join(' ')
-        speak(storySpeech)
-        setTimeout(() => duckMusic(false), 6000)
+        void speakLines(level.storyCard.lines.map((l) => l.text)).finally(() => {
+          duckMusic(false)
+        })
       },
     })
   }, [
@@ -213,8 +213,7 @@ export function StripGameScreen() {
 
   function handleReadStoryAgain() {
     unlockAudio()
-    const storySpeech = level.storyCard.lines.map((l) => l.text).join(' ')
-    speak(storySpeech)
+    void speakLines(level.storyCard.lines.map((l) => l.text))
   }
 
   return (

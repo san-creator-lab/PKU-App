@@ -81,6 +81,15 @@ export default defineConfig(({ command, mode }) => {
               cacheableResponse: { statuses: [0, 200] },
             },
           },
+          {
+            urlPattern: /\/audio\/voice\/.*\.mp3$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'hero-voice-clips',
+              expiration: { maxEntries: 90 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
         ],
       },
       devOptions: { enabled: false },

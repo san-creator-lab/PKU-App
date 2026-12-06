@@ -130,19 +130,19 @@ export function HeroAvatar({ state, level, size = 180, gear }: Props) {
           aria-hidden="true"
         >
           {helmet === 'helm_vizier' && (
-            <g transform="translate(87, 56)">
+            <g transform="translate(89, 39)">
               <rect
                 x="0"
                 y="0"
-                width="54"
-                height="16"
+                width="48"
+                height="14"
                 rx="6"
                 fill="#00D4FF"
                 fillOpacity="0.82"
                 stroke={INK}
-                strokeWidth="3"
+                strokeWidth="2.8"
               />
-              <line x1="8" y1="6" x2="24" y2="6" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+              <line x1="7" y1="5" x2="21" y2="5" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" />
             </g>
           )}
           {helmet === 'helm_kroon' && (

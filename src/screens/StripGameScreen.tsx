@@ -98,6 +98,16 @@ export function StripGameScreen() {
   const handleRef = useRef<StripGameHandle | null>(null)
   const runStartMsRef = useRef<number | null>(null)
 
+  // Reset to briefing whenever the URL :levelId changes
+  useEffect(() => {
+    stopLevelMusic()
+    stopSpeaking()
+    handleRef.current?.destroy()
+    handleRef.current = null
+    setResult(null)
+    setPhase('briefing')
+  }, [level.id])
+
   // Cleanup Phaser + music + play-time recording on unmount
   useEffect(() => {
     return () => {

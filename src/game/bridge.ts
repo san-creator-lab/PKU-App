@@ -13,6 +13,8 @@ export interface StripHudSnapshot {
   bossName?: string
   bossHp?: number
   bossMaxHp?: number
+  bossPhase?: number
+  bossShield?: boolean
 }
 
 export interface StripLevelCompleteResult {

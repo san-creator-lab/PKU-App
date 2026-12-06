@@ -1,25 +1,29 @@
 import Phaser from 'phaser'
 import { gameAudio } from '@/lib/audio'
 import type { StripGameInitConfig, StripHudSnapshot } from '../bridge'
+import type { GapDef, PanelDef } from '../content/types'
 
 const WORLD_HEIGHT = 480
 const GROUND_Y = 392
-const GUTTER_WIDTH = 86
+const GUTTER_WIDTH = 72
+const TILE_PX = 64
 const AUTO_RUN_SPEED = 175
-const SUPER_DASH_SPEED = 310
-const JUMP_VELOCITY = -515
-const DOUBLE_JUMP_VELOCITY = -475
+const SUPER_DASH_SPEED = 315
+const JUMP_VELOCITY = -520
+const DOUBLE_JUMP_VELOCITY = -480
 const SPRING_VELOCITY = -700
 
 interface PanelBounds {
   index: number
   startX: number
   endX: number
+  checkpointX: number
   title: string
+  gaps: Array<{ startX: number; endX: number }>
 }
 
 interface EnemySprite extends Phaser.Physics.Arcade.Sprite {
-  enemyKind: 'vonk_kruiper' | 'knetter_wolk'
+  enemyKind: string
   minX: number
   maxX: number
   baseY: number
@@ -32,10 +36,14 @@ interface BossSprite extends Phaser.Physics.Arcade.Sprite {
   bossName: string
   hp: number
   maxHp: number
+  phase: number
+  phase1HitsLeft: number
+  shieldActive: boolean
   minX: number
   maxX: number
   patrolSpeed: number
   invulnUntil: number
+  nextAttackAt: number
   defeated?: boolean
 }
 
@@ -49,11 +57,16 @@ export class PanelRunScene extends Phaser.Scene {
   private cfg!: StripGameInitConfig
   private player!: Phaser.Physics.Arcade.Sprite
   private platforms!: Phaser.Physics.Arcade.StaticGroup
+  private silentAssistLips!: Phaser.Physics.Arcade.StaticGroup
+  private breakableWallsGroup!: Phaser.Physics.Arcade.StaticGroup
   private springPadsGroup!: Phaser.Physics.Arcade.StaticGroup
   private sparksGroup!: Phaser.Physics.Arcade.Group
   private boltsGroup!: Phaser.Physics.Arcade.Group
+  private superPickupsGroup!: Phaser.Physics.Arcade.Group
+  private shockwavesGroup!: Phaser.Physics.Arcade.Group
   private enemies: EnemySprite[] = []
   private boss: BossSprite | null = null
+  private bossShieldRing?: Phaser.GameObjects.Arc
   private bossArena: PanelBounds | null = null
   private panelBounds: PanelBounds[] = []
   private goalX = 0
@@ -65,7 +78,7 @@ export class PanelRunScene extends Phaser.Scene {
   private hearts = 3
   private maxHearts = 3
   private shieldActive = false
-  private superCharges = 0
+  private superCharges = 1
   private superActiveUntil = 0
   private invulnUntil = 0
   private sparksCount = 0
@@ -75,7 +88,11 @@ export class PanelRunScene extends Phaser.Scene {
   private startTime = 0
   private finished = false
   private paused = false
-  private runDir = 1 // 1 = right, flips in boss arena so one-thumb play works effortlessly
+  private runDir = 1
+
+  /** Silent assist tracker: >= 2 fails in a panel narrows gaps by 0.5 tile & +30% telegraph. */
+  private panelFails: Record<number, number> = {}
+  private assistAppliedPanels = new Set<number>()
 
   private jumpsUsed = 0
   private pointerDown = false
@@ -94,7 +111,7 @@ export class PanelRunScene extends Phaser.Scene {
     this.maxHearts = data.loadout.maxHearts
     this.hearts = data.loadout.maxHearts
     this.shieldActive = data.loadout.shield
-    this.superCharges = data.loadout.superCharges
+    this.superCharges = Math.max(1, data.loadout.superCharges)
     this.superActiveUntil = 0
     this.invulnUntil = 0
     this.sparksCount = 0
@@ -108,6 +125,8 @@ export class PanelRunScene extends Phaser.Scene {
     this.boss = null
     this.bossArena = null
     this.panelBounds = []
+    this.panelFails = {}
+    this.assistAppliedPanels = new Set<number>()
   }
 
   preload(): void {
@@ -131,32 +150,49 @@ export class PanelRunScene extends Phaser.Scene {
 
     let cursorX = 24
     for (const panel of this.cfg.level.panels) {
+      const startX = cursorX
+      const endX = cursorX + panel.width
+      const checkpointX = startX + Math.round((panel.checkpointXRatio ?? 0.09) * panel.width)
+      const gaps = (panel.gaps ?? []).map((g: GapDef) => {
+        const gs = startX + Math.round(panel.width * g.xRatio)
+        const gw = g.tiles * TILE_PX
+        return { startX: gs, endX: Math.min(endX - 40, gs + gw) }
+      })
       this.panelBounds.push({
         index: panel.index,
-        startX: cursorX,
-        endX: cursorX + panel.width,
+        startX,
+        endX,
+        checkpointX,
         title: panel.title,
+        gaps,
       })
       cursorX += panel.width + GUTTER_WIDTH
     }
+
     const worldWidth = cursorX + 40
     this.physics.world.setBounds(0, 0, worldWidth, WORLD_HEIGHT + 120)
     this.cameras.main.setBounds(0, 0, worldWidth, WORLD_HEIGHT)
     this.cameras.main.setBackgroundColor('#FFFFFF')
 
     this.platforms = this.physics.add.staticGroup()
+    this.silentAssistLips = this.physics.add.staticGroup()
+    this.breakableWallsGroup = this.physics.add.staticGroup()
     this.springPadsGroup = this.physics.add.staticGroup()
     this.sparksGroup = this.physics.add.group({ allowGravity: false })
     this.boltsGroup = this.physics.add.group({ allowGravity: false })
+    this.superPickupsGroup = this.physics.add.group({ allowGravity: false })
+    this.shockwavesGroup = this.physics.add.group({ allowGravity: false })
 
     for (let i = 0; i < this.cfg.level.panels.length; i++) {
-      const panel = this.cfg.level.panels[i]
-      const bounds = this.panelBounds[i]
-      this.buildComicPanel(panel, bounds, i === this.cfg.level.panels.length - 1)
+      this.buildComicPanel(
+        this.cfg.level.panels[i],
+        this.panelBounds[i],
+        i === this.cfg.level.panels.length - 1,
+      )
     }
 
     // Player (Flits with long blonde hair!)
-    const startX = this.panelBounds[0].startX + 64
+    const startX = this.panelBounds[0].checkpointX
     this.player = this.physics.add.sprite(startX, GROUND_Y - 48, 'flits')
     this.player.setDisplaySize(54, 84)
     this.player.setDepth(20)
@@ -166,7 +202,6 @@ export class PanelRunScene extends Phaser.Scene {
     body.setCollideWorldBounds(false)
     body.setMaxVelocityY(620)
 
-    // Optional equipped shop aura
     const auraColor = this.cfg.equippedAura ? AURA_COLORS[this.cfg.equippedAura] : undefined
     if (auraColor) {
       this.cosmeticAura = this.add
@@ -186,11 +221,31 @@ export class PanelRunScene extends Phaser.Scene {
       .setDepth(18)
       .setVisible(false)
 
-    this.physics.add.collider(this.player, this.platforms, () => {
+    const onLand = () => {
       const pb = this.player.body as Phaser.Physics.Arcade.Body
       if (pb.blocked.down) {
         if (this.jumpsUsed > 0) gameAudio.land()
         this.jumpsUsed = 0
+      }
+    }
+    this.physics.add.collider(this.player, this.platforms, onLand)
+    this.physics.add.collider(this.player, this.silentAssistLips, onLand)
+
+    // Breakable empty-battery walls (broken only by Superkracht dash!)
+    this.physics.add.collider(this.player, this.breakableWallsGroup, (_p, wallObj) => {
+      const wall = wallObj as Phaser.Physics.Arcade.Image
+      if (this.time.now < this.superActiveUntil) {
+        gameAudio.bolt()
+        this.spawnPopText(wall.x, wall.y - 24, 'KRAKK! +5', '#141414', '#FFD60A')
+        this.sparksCount += 5
+        wall.destroy()
+        this.emitHud()
+      } else {
+        // Gentle nudge up so Flits can jump over if not dashing
+        const pb = this.player.body as Phaser.Physics.Arcade.Body
+        if (pb.blocked.right) {
+          this.spawnPopText(wall.x, wall.y - 36, 'SUPERKRACHT!', '#FFFFFF', '#E62E2D')
+        }
       }
     })
 
@@ -204,6 +259,16 @@ export class PanelRunScene extends Phaser.Scene {
         gameAudio.doubleJump()
         this.spawnPopText(pad.x, pad.y - 26, 'BOING!', '#141414', '#2ECC71')
       }
+    })
+
+    // Free Superkracht pickup orb
+    this.physics.add.overlap(this.player, this.superPickupsGroup, (_p, orbObj) => {
+      const orb = orbObj as Phaser.Physics.Arcade.Image
+      this.superCharges += 1
+      gameAudio.bolt()
+      this.spawnPopText(orb.x, orb.y - 20, '+1 SUPERKRACHT!', '#FFFFFF', '#E62E2D')
+      orb.destroy()
+      this.emitHud()
     })
 
     // Collect sparks
@@ -227,12 +292,20 @@ export class PanelRunScene extends Phaser.Scene {
       this.emitHud()
     })
 
-    // Enemy collisions
+    // Boss shockwaves
+    this.physics.add.overlap(this.player, this.shockwavesGroup, (_p, waveObj) => {
+      const wave = waveObj as Phaser.Physics.Arcade.Image
+      if (this.time.now < this.superActiveUntil) {
+        wave.destroy()
+        return
+      }
+      this.damagePlayer()
+    })
+
     for (const enemy of this.enemies) {
       this.physics.add.overlap(this.player, enemy, () => this.handleEnemyContact(enemy))
     }
 
-    // Boss collision
     if (this.boss) {
       const bossRef = this.boss
       this.physics.add.overlap(this.player, bossRef, () => this.handleBossContact(bossRef))
@@ -326,10 +399,45 @@ export class PanelRunScene extends Phaser.Scene {
       g.generateTexture('spring_pad', 52, 22)
       g.destroy()
     }
+    if (!this.textures.exists('battery_wall')) {
+      const g = this.add.graphics()
+      g.fillStyle(0x475569, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 2, 32, 92, 5)
+      g.strokeRoundedRect(2, 2, 32, 92, 5)
+      g.fillStyle(0xe62e2d, 1)
+      g.fillRect(8, 22, 20, 14)
+      g.fillRect(8, 56, 20, 14)
+      g.generateTexture('battery_wall', 36, 96)
+      g.destroy()
+    }
+    if (!this.textures.exists('super_orb')) {
+      const g = this.add.graphics()
+      g.fillStyle(0xe62e2d, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillCircle(18, 18, 15)
+      g.strokeCircle(18, 18, 15)
+      g.fillStyle(0xffd60a, 1)
+      g.fillTriangle(20, 5, 10, 20, 18, 20)
+      g.fillTriangle(16, 31, 26, 16, 18, 16)
+      g.generateTexture('super_orb', 36, 36)
+      g.destroy()
+    }
+    if (!this.textures.exists('shockwave')) {
+      const g = this.add.graphics()
+      g.fillStyle(0x00a8e8, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 4, 34, 22, 8)
+      g.strokeRoundedRect(2, 4, 34, 22, 8)
+      g.fillStyle(0xffd60a, 1)
+      g.fillRect(8, 10, 22, 8)
+      g.generateTexture('shockwave', 38, 30)
+      g.destroy()
+    }
   }
 
   private buildComicPanel(
-    panel: StripGameInitConfig['level']['panels'][number],
+    panel: PanelDef,
     bounds: PanelBounds,
     isFinalPanel: boolean,
   ): void {
@@ -382,18 +490,70 @@ export class PanelRunScene extends Phaser.Scene {
         .setDepth(4)
     }
 
-    const ground = this.platforms.create(
-      bounds.startX + panel.width / 2,
-      GROUND_Y + 24,
-      'comic_ground',
-    ) as Phaser.Physics.Arcade.Image
-    ground.setDisplaySize(panel.width, 48).refreshBody().setDepth(3)
+    // Build ground segments with power-out GAPS!
+    const sortedGaps = [...bounds.gaps].sort((a, b) => a.startX - b.startX)
+    let segStart = bounds.startX
+    for (const gap of sortedGaps) {
+      if (gap.startX > segStart) {
+        const w = gap.startX - segStart
+        const ground = this.platforms.create(
+          segStart + w / 2,
+          GROUND_Y + 24,
+          'comic_ground',
+        ) as Phaser.Physics.Arcade.Image
+        ground.setDisplaySize(w, 48).refreshBody().setDepth(3)
+      }
+      // Dark powerless gap visual
+      const gapW = gap.endX - gap.startX
+      const gapGfx = this.add.graphics().setDepth(2)
+      gapGfx.fillStyle(0x141414, 0.85)
+      gapGfx.fillRect(gap.startX, GROUND_Y, gapW, 48)
+      gapGfx.lineStyle(2, 0xe62e2d, 1)
+      gapGfx.strokeRect(gap.startX, GROUND_Y, gapW, 48)
+      if (this.cfg.level.id === 'ch1-l1' && panel.index === 1) {
+        this.add
+          .text(gap.startX + gapW / 2, GROUND_Y - 26, 'SPRING!', {
+            fontFamily: 'Fredoka, sans-serif',
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#141414',
+            backgroundColor: '#FFD60A',
+            padding: { x: 4, y: 2 },
+          })
+          .setOrigin(0.5)
+          .setDepth(6)
+      }
+      segStart = Math.max(segStart, gap.endX)
+    }
+    if (segStart < bounds.endX) {
+      const w = bounds.endX - segStart
+      const ground = this.platforms.create(
+        segStart + w / 2,
+        GROUND_Y + 24,
+        'comic_ground',
+      ) as Phaser.Physics.Arcade.Image
+      ground.setDisplaySize(w, 48).refreshBody().setDepth(3)
+    }
 
     for (const p of panel.platforms) {
       const px = bounds.startX + panel.width * p.xRatio
       const py = GROUND_Y - p.elevation
       const plat = this.platforms.create(px, py, 'comic_platform') as Phaser.Physics.Arcade.Image
       plat.setDisplaySize(p.width, 24).refreshBody().setDepth(4)
+    }
+
+    for (const bw of panel.breakableWalls ?? []) {
+      const wx = bounds.startX + panel.width * bw.xRatio
+      const h = bw.height ?? 96
+      const wy = GROUND_Y - (bw.elevation ?? 0) - h / 2
+      const wall = this.breakableWallsGroup.create(wx, wy, 'battery_wall') as Phaser.Physics.Arcade.Image
+      wall.setDisplaySize(36, h).refreshBody().setDepth(7)
+    }
+
+    if (panel.freeSuperPickupXRatio !== undefined) {
+      const ox = bounds.startX + panel.width * panel.freeSuperPickupXRatio
+      const orb = this.superPickupsGroup.create(ox, GROUND_Y - 56, 'super_orb') as Phaser.Physics.Arcade.Image
+      orb.setDepth(9)
     }
 
     for (const pad of panel.springPads ?? []) {
@@ -429,7 +589,7 @@ export class PanelRunScene extends Phaser.Scene {
 
     for (const e of panel.enemies) {
       const ex = bounds.startX + panel.width * e.xRatio
-      const isCloud = e.kind === 'knetter_wolk'
+      const isCloud = e.kind === 'knetter_wolk' || e.kind === 'donder_wolk'
       const ey = isCloud ? GROUND_Y - (e.elevation ?? 120) : GROUND_Y - 28
       const textureKey =
         isCloud && this.textures.exists('knetter_wolk') ? 'knetter_wolk' : 'vonk_kruiper'
@@ -448,7 +608,7 @@ export class PanelRunScene extends Phaser.Scene {
       this.enemies.push(enemy)
     }
 
-    // Boss spawn in final panel (M2: Mega-Vonk!)
+    // 2-Phase Boss spawn with Phase 2 Power Shield!
     if (panel.boss) {
       this.bossArena = bounds
       const bx = bounds.endX - 180
@@ -459,14 +619,25 @@ export class PanelRunScene extends Phaser.Scene {
       const bBody = boss.body as Phaser.Physics.Arcade.Body
       bBody.setAllowGravity(false)
       bBody.setSize(boss.width * 0.72, boss.height * 0.78)
+      const p1Hits = panel.boss.phases?.[0]?.hitsToClear ?? Math.max(1, panel.boss.maxHits - 1)
       boss.bossName = panel.boss.name
       boss.hp = panel.boss.maxHits
       boss.maxHp = panel.boss.maxHits
+      boss.phase = 1
+      boss.phase1HitsLeft = p1Hits
+      boss.shieldActive = false
       boss.minX = Math.max(bounds.startX + 120, bx - panel.boss.patrolWidth / 2)
       boss.maxX = Math.min(bounds.endX - 110, bx + panel.boss.patrolWidth / 2)
       boss.patrolSpeed = -Math.abs(panel.boss.speed)
       boss.invulnUntil = 0
+      boss.nextAttackAt = 0
       this.boss = boss
+
+      this.bossShieldRing = this.add
+        .circle(bx, GROUND_Y - 56, 68, 0x00a8e8, 0.24)
+        .setStrokeStyle(5, 0x00a8e8)
+        .setDepth(16)
+        .setVisible(false)
     }
 
     if (isFinalPanel) {
@@ -483,6 +654,60 @@ export class PanelRunScene extends Phaser.Scene {
         .circle(this.goalX, GROUND_Y - 166, 26, 0x64748b, 1)
         .setStrokeStyle(4, 0x141414)
         .setDepth(7)
+    }
+  }
+
+  /** Generic telegraph warning (>= 800 ms; +30% longer when silent assist active). */
+  private spawnTelegraph(
+    x: number,
+    y: number,
+    width: number,
+    baseMs: number,
+    onStrike: () => void,
+  ): void {
+    const assistActive = (this.panelFails[this.currentPanel] ?? 0) >= 2
+    const duration = Math.max(800, Math.round(baseMs * (assistActive ? 1.3 : 1)))
+    const warn = this.add
+      .rectangle(x, y, width, 16, 0xffd60a, 0.75)
+      .setStrokeStyle(2, 0xe62e2d)
+      .setDepth(14)
+
+    this.tweens.add({
+      targets: warn,
+      alpha: 0.2,
+      duration: 180,
+      yoyo: true,
+      repeat: Math.max(1, Math.floor(duration / 360)),
+    })
+
+    this.time.delayedCall(duration, () => {
+      warn.destroy()
+      if (!this.finished && !this.paused) onStrike()
+    })
+  }
+
+  /** Silent assist: after 2 fails on the same panel, narrow gaps by 0.5 tile (32px). */
+  private recordPanelFail(panelIdx: number): void {
+    this.panelFails[panelIdx] = (this.panelFails[panelIdx] ?? 0) + 1
+    if (this.panelFails[panelIdx] >= 2 && !this.assistAppliedPanels.has(panelIdx)) {
+      this.assistAppliedPanels.add(panelIdx)
+      const panel = this.panelBounds[panelIdx]
+      if (!panel) return
+      for (const gap of panel.gaps) {
+        // Silently add 16px steel lips on both sides (total 32px = 0.5 tile narrower)
+        const leftLip = this.silentAssistLips.create(
+          gap.startX + 8,
+          GROUND_Y + 24,
+          'comic_ground',
+        ) as Phaser.Physics.Arcade.Image
+        leftLip.setDisplaySize(16, 48).refreshBody().setDepth(3)
+        const rightLip = this.silentAssistLips.create(
+          gap.endX - 8,
+          GROUND_Y + 24,
+          'comic_ground',
+        ) as Phaser.Physics.Arcade.Image
+        rightLip.setDisplaySize(16, 48).refreshBody().setDepth(3)
+      }
     }
   }
 
@@ -528,7 +753,9 @@ export class PanelRunScene extends Phaser.Scene {
     if (enemy.defeated || this.finished) return
     const pBody = this.player.body as Phaser.Physics.Arcade.Body
     const isSuper = this.time.now < this.superActiveUntil
-    const isStomp = pBody.velocity.y > 40 && this.player.y < enemy.y - 10
+    const isCloud = enemy.enemyKind === 'knetter_wolk' || enemy.enemyKind === 'donder_wolk'
+    // Knetter-Wolk cannot be stomped (only dodged or zapped with Superkracht!)
+    const isStomp = !isCloud && pBody.velocity.y > 40 && this.player.y < enemy.y - 10
 
     if (isSuper || isStomp) {
       enemy.defeated = true
@@ -552,6 +779,28 @@ export class PanelRunScene extends Phaser.Scene {
     const isSuper = this.time.now < this.superActiveUntil
     const isStomp = pBody.velocity.y > 20 && this.player.y < boss.y - 16
 
+    // Phase 2 Power Shield: breaks ONLY with Superkracht!
+    if (boss.shieldActive) {
+      if (isSuper) {
+        boss.shieldActive = false
+        boss.invulnUntil = this.time.now + 700
+        this.bossShieldRing?.setVisible(false)
+        pBody.setVelocityY(-420)
+        gameAudio.bolt()
+        this.spawnPopText(boss.x, boss.y - 52, 'SCHILD GEBROKEN!', '#FFFFFF', '#00A8E8')
+        this.emitHud()
+        return
+      }
+      if (isStomp) {
+        pBody.setVelocityY(-440)
+        gameAudio.gutterJump()
+        this.spawnPopText(boss.x, boss.y - 52, 'GEBRUIK SUPERKRACHT!', '#FFFFFF', '#00A8E8')
+        return
+      }
+      this.damagePlayer()
+      return
+    }
+
     if ((isSuper || isStomp) && this.time.now >= boss.invulnUntil) {
       boss.hp -= 1
       boss.invulnUntil = this.time.now + 900
@@ -564,14 +813,30 @@ export class PanelRunScene extends Phaser.Scene {
       if (boss.hp <= 0) {
         boss.defeated = true
         boss.disableBody(true, true)
+        this.bossShieldRing?.setVisible(false)
         this.sparksCount += 15
         this.spawnPopText(boss.x, boss.y - 46, 'KA-BOEM! VERSLAGEN!', '#FFFFFF', '#E62E2D')
         this.emitHud()
         this.completeLevel()
-      } else {
-        this.spawnPopText(boss.x, boss.y - 44, `BONK! (${boss.hp} over)`, '#141414', '#FFD60A')
-        this.emitHud()
+        return
       }
+
+      // Transition from Phase 1 -> Phase 2 (activate blue Power Shield!)
+      if (boss.phase === 1) {
+        boss.phase1HitsLeft -= 1
+        if (boss.phase1HitsLeft <= 0) {
+          boss.phase = 2
+          boss.shieldActive = true
+          boss.nextAttackAt = this.time.now + 1400
+          this.bossShieldRing?.setVisible(true)
+          this.spawnPopText(boss.x, boss.y - 54, 'FASE 2: STROOMSCHILD!', '#FFFFFF', '#00A8E8')
+          this.emitHud()
+          return
+        }
+      }
+
+      this.spawnPopText(boss.x, boss.y - 44, `BONK! (${boss.hp} over)`, '#141414', '#FFD60A')
+      this.emitHud()
       return
     }
 
@@ -598,24 +863,39 @@ export class PanelRunScene extends Phaser.Scene {
       this.cameras.main.shake(160, 0.006)
     }
     if (this.hearts <= 0) {
-      this.respawnAtPanelCheckpoint()
+      this.recordPanelFail(this.currentPanel)
+      this.respawnAtPanelCheckpoint(true)
     } else {
       pBody.setVelocityY(-280)
       this.emitHud()
     }
   }
 
-  private respawnAtPanelCheckpoint(): void {
+  /** Falling into a gap costs 1 heart and resets to the current panel checkpoint. */
+  private handleGapFall(): void {
+    this.recordPanelFail(this.currentPanel)
+    this.hearts -= 1
+    gameAudio.botHit()
+    if (this.hearts <= 0) {
+      this.respawnAtPanelCheckpoint(true)
+    } else {
+      this.respawnAtPanelCheckpoint(false)
+    }
+  }
+
+  private respawnAtPanelCheckpoint(refillHearts: boolean): void {
     this.attempts += 1
-    this.hearts = this.maxHearts
+    if (refillHearts) {
+      this.hearts = this.maxHearts
+    }
     this.runDir = 1
     const panel = this.panelBounds[this.currentPanel] ?? this.panelBounds[0]
-    this.player.setPosition(panel.startX + 54, GROUND_Y - 64)
+    this.player.setPosition(panel.checkpointX, GROUND_Y - 64)
     const body = this.player.body as Phaser.Physics.Arcade.Body
     body.setVelocity(0, 0)
     this.jumpsUsed = 0
     this.invulnUntil = this.time.now + 1400
-    this.spawnPopText(panel.startX + 80, GROUND_Y - 110, 'NOG EENS!', '#141414', '#FFD60A')
+    this.spawnPopText(panel.checkpointX + 36, GROUND_Y - 110, 'NOG EENS!', '#141414', '#FFD60A')
     this.emitHud()
   }
 
@@ -686,6 +966,8 @@ export class PanelRunScene extends Phaser.Scene {
       bossName: this.boss && !this.boss.defeated ? this.boss.bossName : undefined,
       bossHp: this.boss && !this.boss.defeated ? this.boss.hp : undefined,
       bossMaxHp: this.boss && !this.boss.defeated ? this.boss.maxHp : undefined,
+      bossPhase: this.boss && !this.boss.defeated ? this.boss.phase : undefined,
+      bossShield: this.boss && !this.boss.defeated ? this.boss.shieldActive : undefined,
     }
     this.cfg.onHudChange(snapshot)
   }
@@ -705,7 +987,6 @@ export class PanelRunScene extends Phaser.Scene {
       this.triggerSuperPower()
     }
 
-    // In a live boss arena, bounce gently off the arena edges so one-thumb play stays effortless
     if (this.boss && !this.boss.defeated && this.bossArena && this.currentPanel === this.bossArena.index) {
       if (this.player.x >= this.bossArena.endX - 46) this.runDir = -1
       else if (this.player.x <= this.bossArena.startX + 46) this.runDir = 1
@@ -752,7 +1033,6 @@ export class PanelRunScene extends Phaser.Scene {
       }
     }
 
-    // Patrol enemies (bots + bobbing clouds)
     const dt = delta / 1000
     for (const enemy of this.enemies) {
       if (enemy.defeated) continue
@@ -766,12 +1046,12 @@ export class PanelRunScene extends Phaser.Scene {
         enemy.patrolSpeed = -Math.abs(enemy.patrolSpeed)
         enemy.setFlipX(false)
       }
-      if (enemy.enemyKind === 'knetter_wolk' && !this.cfg.reducedMotion) {
+      if ((enemy.enemyKind === 'knetter_wolk' || enemy.enemyKind === 'donder_wolk') && !this.cfg.reducedMotion) {
         enemy.y = enemy.baseY + Math.sin(this.time.now * 0.004 + enemy.phaseOffset) * 16
       }
     }
 
-    // Patrol boss
+    // Boss patrol + Phase 2 telegraphed shockwaves!
     if (this.boss && !this.boss.defeated) {
       this.boss.x += this.boss.patrolSpeed * dt
       if (this.boss.x <= this.boss.minX) {
@@ -788,6 +1068,33 @@ export class PanelRunScene extends Phaser.Scene {
           ? 0.45
           : 1,
       )
+      this.bossShieldRing?.setPosition(this.boss.x, this.boss.y)
+
+      if (
+        this.boss.phase >= 2 &&
+        this.bossArena &&
+        this.currentPanel === this.bossArena.index &&
+        this.time.now >= this.boss.nextAttackAt
+      ) {
+        this.boss.nextAttackAt = this.time.now + 3400
+        const bx = this.boss.x
+        this.spawnTelegraph(bx, GROUND_Y - 12, 90, 950, () => {
+          if (!this.boss || this.boss.defeated) return
+          for (const dir of [-1, 1]) {
+            const wave = this.shockwavesGroup.create(
+              this.boss.x + dir * 24,
+              GROUND_Y - 16,
+              'shockwave',
+            ) as Phaser.Physics.Arcade.Image
+            wave.setDepth(13)
+            const wb = wave.body as Phaser.Physics.Arcade.Body
+            wb.setVelocityX(dir * 210)
+            this.time.delayedCall(2600, () => {
+              if (wave.active) wave.destroy()
+            })
+          }
+        })
+      }
     }
 
     // Panel checkpoint detection
@@ -799,7 +1106,7 @@ export class PanelRunScene extends Phaser.Scene {
         this.spawnPopText(
           this.player.x,
           this.player.y - 54,
-          isBossPanel ? 'EINDBAAS: MEGA-VONK!' : `VAK ${b.index + 1}!`,
+          isBossPanel ? `EINDBAAS: ${this.boss?.bossName ?? 'BAAS'}!` : `VAK ${b.index + 1}!`,
           isBossPanel ? '#FFFFFF' : '#141414',
           isBossPanel ? '#E62E2D' : '#2ECC71',
         )
@@ -810,11 +1117,10 @@ export class PanelRunScene extends Phaser.Scene {
     }
 
     if (this.player.y > WORLD_HEIGHT + 40) {
-      this.respawnAtPanelCheckpoint()
+      this.handleGapFall()
       return
     }
 
-    // Standard Wijklamp goal (only when there is no undefeated boss!)
     if ((!this.boss || this.boss.defeated) && this.player.x >= this.goalX - 18) {
       this.completeLevel()
     }

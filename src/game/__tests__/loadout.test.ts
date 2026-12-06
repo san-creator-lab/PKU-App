@@ -22,7 +22,7 @@ function entry(date: string, meal: MealType, grams: number): FoodEntry {
 }
 
 describe('powerLoadoutForDay & level unlock (M1)', () => {
-  it('allows playing with 0 logs and 0 potions (3 base hearts, no powers blocked)', () => {
+  it('allows playing with 0 logs and 0 potions (3 base hearts + 1 free Superkracht charge)', () => {
     const loadout = powerLoadoutForDay([], 0, '2026-12-04')
     expect(loadout).toEqual({
       boots: false,
@@ -30,7 +30,7 @@ describe('powerLoadoutForDay & level unlock (M1)', () => {
       magnet: false,
       extraHeart: false,
       maxHearts: 3,
-      superCharges: 0,
+      superCharges: 1,
     })
   })
 

@@ -31,8 +31,8 @@ export function StripMapScreen() {
     [entries],
   )
   const loadout = useMemo(
-    () => powerLoadoutForDay(entries, gear.daily.potionsTaken, today),
-    [entries, gear.daily.potionsTaken, today],
+    () => powerLoadoutForDay(entries, gear.daily.potionsTaken, today, gear.dailyLog),
+    [entries, gear.daily.potionsTaken, today, gear.dailyLog],
   )
   const activePowersCount =
     Number(loadout.boots) +

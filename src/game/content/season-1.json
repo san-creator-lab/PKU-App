@@ -23,11 +23,11 @@
           "panels": [
             {
               "index": 0,
-              "title": "Dak van het Stroomhuis",
+              "title": "Vlak met vonken",
               "width": 540,
               "platforms": [
                 {
-                  "xRatio": 0.55,
+                  "xRatio": 0.54,
                   "elevation": 78,
                   "width": 120
                 }
@@ -35,172 +35,135 @@
               "enemies": [],
               "sparks": [
                 {
-                  "xRatio": 0.25,
+                  "xRatio": 0.24,
                   "elevation": 36
                 },
                 {
-                  "xRatio": 0.35,
+                  "xRatio": 0.34,
                   "elevation": 36
                 },
                 {
-                  "xRatio": 0.52,
+                  "xRatio": 0.54,
                   "elevation": 118
                 },
                 {
-                  "xRatio": 0.6,
-                  "elevation": 118
-                },
-                {
-                  "xRatio": 0.8,
-                  "elevation": 42
+                  "xRatio": 0.78,
+                  "elevation": 40
                 }
               ]
             },
             {
               "index": 1,
-              "title": "De Eerste Kortsluit-bot",
+              "title": "Eerste stroomloze gat",
               "width": 580,
+              "gaps": [
+                {
+                  "xRatio": 0.5,
+                  "tiles": 1
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.42,
-                  "elevation": 82,
-                  "width": 130
-                },
-                {
                   "xRatio": 0.78,
-                  "elevation": 128,
+                  "elevation": 124,
                   "width": 110
                 }
               ],
-              "enemies": [
-                {
-                  "id": "bot-1",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.58,
-                  "patrolWidth": 110,
-                  "speed": 70
-                }
-              ],
+              "enemies": [],
               "sparks": [
                 {
-                  "xRatio": 0.22,
+                  "xRatio": 0.26,
                   "elevation": 40
                 },
                 {
-                  "xRatio": 0.42,
-                  "elevation": 122
+                  "xRatio": 0.55,
+                  "elevation": 92
                 },
                 {
-                  "xRatio": 0.62,
-                  "elevation": 40
+                  "xRatio": 0.78,
+                  "elevation": 164
                 }
               ],
               "bolt": {
                 "index": 1,
                 "xRatio": 0.78,
-                "elevation": 172
+                "elevation": 174,
+                "route": "power"
               }
             },
             {
               "index": 2,
-              "title": "Kabelbrug",
+              "title": "Trage Vonk-Kruiper",
               "width": 600,
               "platforms": [
                 {
-                  "xRatio": 0.3,
-                  "elevation": 74,
+                  "xRatio": 0.32,
+                  "elevation": 82,
                   "width": 115
-                },
-                {
-                  "xRatio": 0.64,
-                  "elevation": 106,
-                  "width": 130
                 }
               ],
               "enemies": [
                 {
-                  "id": "bot-2",
+                  "id": "h1l1-b1",
                   "kind": "vonk_kruiper",
-                  "xRatio": 0.48,
-                  "patrolWidth": 100,
-                  "speed": 78
-                }
-              ],
-              "sparks": [
-                {
-                  "xRatio": 0.26,
-                  "elevation": 116
-                },
-                {
-                  "xRatio": 0.34,
-                  "elevation": 116
-                },
-                {
-                  "xRatio": 0.64,
-                  "elevation": 148
-                },
-                {
-                  "xRatio": 0.84,
-                  "elevation": 42
-                }
-              ]
-            },
-            {
-              "index": 3,
-              "title": "Schakeltoren",
-              "width": 620,
-              "platforms": [
-                {
-                  "xRatio": 0.28,
-                  "elevation": 84,
-                  "width": 110
-                },
-                {
-                  "xRatio": 0.56,
-                  "elevation": 134,
-                  "width": 120
-                },
-                {
-                  "xRatio": 0.82,
-                  "elevation": 74,
-                  "width": 110
-                }
-              ],
-              "enemies": [
-                {
-                  "id": "bot-3",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.42,
+                  "xRatio": 0.62,
                   "patrolWidth": 110,
-                  "speed": 85
-                },
-                {
-                  "id": "bot-4",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.76,
-                  "patrolWidth": 95,
-                  "speed": 80
+                  "speed": 58
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.28,
-                  "elevation": 126
+                  "xRatio": 0.32,
+                  "elevation": 122
                 },
                 {
-                  "xRatio": 0.52,
-                  "elevation": 176
-                },
-                {
-                  "xRatio": 0.82,
-                  "elevation": 116
+                  "xRatio": 0.62,
+                  "elevation": 94
                 }
               ],
               "bolt": {
                 "index": 2,
-                "xRatio": 0.56,
-                "elevation": 178
+                "xRatio": 0.32,
+                "elevation": 142,
+                "route": "skill"
               }
+            },
+            {
+              "index": 3,
+              "title": "Twee gaten na elkaar",
+              "width": 640,
+              "gaps": [
+                {
+                  "xRatio": 0.3,
+                  "tiles": 1
+                },
+                {
+                  "xRatio": 0.62,
+                  "tiles": 1
+                }
+              ],
+              "platforms": [
+                {
+                  "xRatio": 0.5,
+                  "elevation": 116,
+                  "width": 105
+                }
+              ],
+              "enemies": [],
+              "sparks": [
+                {
+                  "xRatio": 0.35,
+                  "elevation": 88
+                },
+                {
+                  "xRatio": 0.5,
+                  "elevation": 156
+                },
+                {
+                  "xRatio": 0.67,
+                  "elevation": 88
+                }
+              ]
             },
             {
               "index": 4,
@@ -209,37 +172,34 @@
               "platforms": [
                 {
                   "xRatio": 0.38,
-                  "elevation": 94,
-                  "width": 125
+                  "elevation": 96,
+                  "width": 120
                 }
               ],
               "enemies": [
                 {
-                  "id": "bot-5",
+                  "id": "h1l1-b2",
                   "kind": "vonk_kruiper",
-                  "xRatio": 0.52,
+                  "xRatio": 0.54,
                   "patrolWidth": 90,
-                  "speed": 75
+                  "speed": 62
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.2,
+                  "xRatio": 0.22,
                   "elevation": 40
                 },
                 {
                   "xRatio": 0.38,
-                  "elevation": 134
-                },
-                {
-                  "xRatio": 0.66,
-                  "elevation": 42
+                  "elevation": 136
                 }
               ],
               "bolt": {
                 "index": 3,
                 "xRatio": 0.38,
-                "elevation": 146
+                "elevation": 154,
+                "route": "hidden"
               }
             }
           ],
@@ -272,210 +232,179 @@
           "number": 2,
           "title": "Kabels in de Wind",
           "subtitle": "Zweef over de hoge daken van het Stroomhuis!",
-          "unlockDayIndex": 1,
+          "unlockDayIndex": 2,
           "requiresLevelId": "ch1-l1",
           "panels": [
             {
               "index": 0,
-              "title": "Hoog dak",
-              "width": 560,
-              "platforms": [
+              "title": "Gat van 2 tegels",
+              "width": 580,
+              "gaps": [
                 {
-                  "xRatio": 0.35,
-                  "elevation": 84,
-                  "width": 120
-                },
-                {
-                  "xRatio": 0.72,
-                  "elevation": 132,
-                  "width": 120
+                  "xRatio": 0.44,
+                  "tiles": 2
                 }
               ],
+              "platforms": [],
               "enemies": [],
               "sparks": [
                 {
-                  "xRatio": 0.35,
-                  "elevation": 124
+                  "xRatio": 0.48,
+                  "elevation": 96
                 },
                 {
-                  "xRatio": 0.54,
-                  "elevation": 152
-                },
-                {
-                  "xRatio": 0.72,
-                  "elevation": 172
+                  "xRatio": 0.58,
+                  "elevation": 96
                 }
               ]
             },
             {
               "index": 1,
-              "title": "Windkabels",
+              "title": "Kabels als platform",
+              "width": 620,
+              "gaps": [
+                {
+                  "xRatio": 0.36,
+                  "tiles": 2
+                }
+              ],
+              "platforms": [
+                {
+                  "xRatio": 0.46,
+                  "elevation": 86,
+                  "width": 120
+                },
+                {
+                  "xRatio": 0.74,
+                  "elevation": 134,
+                  "width": 110
+                }
+              ],
+              "enemies": [],
+              "sparks": [
+                {
+                  "xRatio": 0.46,
+                  "elevation": 126
+                },
+                {
+                  "xRatio": 0.74,
+                  "elevation": 174
+                }
+              ],
+              "bolt": {
+                "index": 1,
+                "xRatio": 0.74,
+                "elevation": 186,
+                "route": "power"
+              }
+            },
+            {
+              "index": 2,
+              "title": "Eerste Knetter-Wolk",
               "width": 600,
               "platforms": [
                 {
-                  "xRatio": 0.45,
-                  "elevation": 92,
-                  "width": 130
-                }
-              ],
-              "springPads": [
-                {
-                  "xRatio": 0.22
+                  "xRatio": 0.28,
+                  "elevation": 76,
+                  "width": 110
                 }
               ],
               "enemies": [
                 {
-                  "id": "l2-b1",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.65,
-                  "patrolWidth": 115,
-                  "speed": 82
+                  "id": "h1l2-w1",
+                  "kind": "knetter_wolk",
+                  "xRatio": 0.6,
+                  "elevation": 118,
+                  "patrolWidth": 95,
+                  "speed": 64
                 }
               ],
               "sparks": [
                 {
                   "xRatio": 0.28,
-                  "elevation": 150
+                  "elevation": 116
                 },
                 {
-                  "xRatio": 0.45,
-                  "elevation": 134
-                },
-                {
-                  "xRatio": 0.78,
-                  "elevation": 42
-                }
-              ],
-              "bolt": {
-                "index": 1,
-                "xRatio": 0.45,
-                "elevation": 182
-              }
-            },
-            {
-              "index": 2,
-              "title": "Dubbele Sprong",
-              "width": 620,
-              "platforms": [
-                {
-                  "xRatio": 0.32,
-                  "elevation": 88,
-                  "width": 115
-                },
-                {
-                  "xRatio": 0.68,
-                  "elevation": 144,
-                  "width": 125
-                }
-              ],
-              "enemies": [
-                {
-                  "id": "l2-b2",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.5,
-                  "patrolWidth": 110,
-                  "speed": 88
-                }
-              ],
-              "sparks": [
-                {
-                  "xRatio": 0.32,
-                  "elevation": 128
-                },
-                {
-                  "xRatio": 0.68,
-                  "elevation": 184
-                },
-                {
-                  "xRatio": 0.85,
-                  "elevation": 42
+                  "xRatio": 0.6,
+                  "elevation": 40
                 }
               ],
               "bolt": {
                 "index": 2,
-                "xRatio": 0.68,
-                "elevation": 196
+                "xRatio": 0.6,
+                "elevation": 176,
+                "route": "skill"
               }
             },
             {
               "index": 3,
-              "title": "Zonnepaneel-rij",
-              "width": 600,
-              "platforms": [
+              "title": "Gat van 3 tegels",
+              "width": 660,
+              "gaps": [
                 {
-                  "xRatio": 0.26,
-                  "elevation": 78,
-                  "width": 110
-                },
-                {
-                  "xRatio": 0.62,
-                  "elevation": 118,
-                  "width": 120
+                  "xRatio": 0.38,
+                  "tiles": 3
                 }
               ],
               "springPads": [
                 {
-                  "xRatio": 0.82
+                  "xRatio": 0.3
                 }
               ],
-              "enemies": [
-                {
-                  "id": "l2-b3",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.44,
-                  "patrolWidth": 100,
-                  "speed": 90
-                }
-              ],
+              "platforms": [],
+              "enemies": [],
               "sparks": [
                 {
-                  "xRatio": 0.26,
-                  "elevation": 118
+                  "xRatio": 0.44,
+                  "elevation": 142
                 },
                 {
-                  "xRatio": 0.62,
-                  "elevation": 158
+                  "xRatio": 0.54,
+                  "elevation": 162
                 },
                 {
-                  "xRatio": 0.86,
-                  "elevation": 168
+                  "xRatio": 0.64,
+                  "elevation": 142
                 }
               ]
             },
             {
               "index": 4,
               "title": "Stroomkast",
-              "width": 560,
+              "width": 580,
+              "gaps": [
+                {
+                  "xRatio": 0.26,
+                  "tiles": 1
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.42,
-                  "elevation": 106,
+                  "xRatio": 0.54,
+                  "elevation": 102,
                   "width": 120
                 }
               ],
               "enemies": [
                 {
-                  "id": "l2-b4",
+                  "id": "h1l2-b1",
                   "kind": "vonk_kruiper",
                   "xRatio": 0.56,
-                  "patrolWidth": 95,
-                  "speed": 86
+                  "patrolWidth": 90,
+                  "speed": 74
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.24,
-                  "elevation": 42
-                },
-                {
-                  "xRatio": 0.42,
-                  "elevation": 148
+                  "xRatio": 0.54,
+                  "elevation": 142
                 }
               ],
               "bolt": {
                 "index": 3,
-                "xRatio": 0.42,
-                "elevation": 160
+                "xRatio": 0.54,
+                "elevation": 158,
+                "route": "hidden"
               }
             }
           ],
@@ -504,103 +433,134 @@
           "number": 3,
           "title": "Storm boven de Dijk",
           "subtitle": "Pas op voor de zwevende Knetter-Wolken!",
-          "unlockDayIndex": 2,
+          "unlockDayIndex": 3,
           "requiresLevelId": "ch1-l2",
           "panels": [
             {
               "index": 0,
-              "title": "Donkere Lucht",
-              "width": 560,
-              "platforms": [
+              "title": "Wolk boven een gat",
+              "width": 600,
+              "gaps": [
                 {
-                  "xRatio": 0.5,
-                  "elevation": 84,
-                  "width": 125
+                  "xRatio": 0.42,
+                  "tiles": 2
                 }
               ],
+              "platforms": [],
               "enemies": [
                 {
-                  "id": "l3-w1",
+                  "id": "h1l3-w1",
                   "kind": "knetter_wolk",
-                  "xRatio": 0.72,
-                  "elevation": 120,
-                  "patrolWidth": 90,
-                  "speed": 65
+                  "xRatio": 0.52,
+                  "elevation": 164,
+                  "patrolWidth": 80,
+                  "speed": 58
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.24,
-                  "elevation": 40
+                  "xRatio": 0.48,
+                  "elevation": 86
                 },
                 {
-                  "xRatio": 0.5,
-                  "elevation": 126
-                },
-                {
-                  "xRatio": 0.78,
-                  "elevation": 42
+                  "xRatio": 0.58,
+                  "elevation": 86
                 }
               ]
             },
             {
               "index": 1,
-              "title": "Wolken-slalom",
-              "width": 620,
+              "title": "Twee wolken in ritme",
+              "width": 640,
               "platforms": [
                 {
+                  "xRatio": 0.5,
+                  "elevation": 90,
+                  "width": 125
+                }
+              ],
+              "enemies": [
+                {
+                  "id": "h1l3-w2",
+                  "kind": "knetter_wolk",
                   "xRatio": 0.34,
-                  "elevation": 82,
-                  "width": 120
+                  "elevation": 134,
+                  "patrolWidth": 85,
+                  "speed": 68
+                },
+                {
+                  "id": "h1l3-w3",
+                  "kind": "knetter_wolk",
+                  "xRatio": 0.72,
+                  "elevation": 114,
+                  "patrolWidth": 85,
+                  "speed": 68
+                }
+              ],
+              "sparks": [
+                {
+                  "xRatio": 0.5,
+                  "elevation": 132
+                }
+              ],
+              "bolt": {
+                "index": 1,
+                "xRatio": 0.5,
+                "elevation": 184,
+                "route": "power"
+              }
+            },
+            {
+              "index": 2,
+              "title": "Eiland met Vonk-Kruiper",
+              "width": 660,
+              "gaps": [
+                {
+                  "xRatio": 0.24,
+                  "tiles": 1
                 },
                 {
                   "xRatio": 0.72,
-                  "elevation": 134,
+                  "tiles": 1
+                }
+              ],
+              "platforms": [
+                {
+                  "xRatio": 0.52,
+                  "elevation": 128,
                   "width": 115
                 }
               ],
               "enemies": [
                 {
-                  "id": "l3-w2",
-                  "kind": "knetter_wolk",
-                  "xRatio": 0.52,
-                  "elevation": 146,
-                  "patrolWidth": 100,
-                  "speed": 72
-                },
-                {
-                  "id": "l3-b1",
+                  "id": "h1l3-b1",
                   "kind": "vonk_kruiper",
-                  "xRatio": 0.66,
-                  "patrolWidth": 100,
-                  "speed": 84
+                  "xRatio": 0.52,
+                  "patrolWidth": 110,
+                  "speed": 74
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.34,
-                  "elevation": 122
-                },
-                {
-                  "xRatio": 0.72,
-                  "elevation": 176
+                  "xRatio": 0.52,
+                  "elevation": 168
                 }
               ],
               "bolt": {
-                "index": 1,
-                "xRatio": 0.72,
-                "elevation": 186
+                "index": 2,
+                "xRatio": 0.52,
+                "elevation": 182,
+                "route": "skill"
               }
             },
             {
-              "index": 2,
-              "title": "Spring-Spoel!",
-              "width": 600,
-              "platforms": [
+              "index": 3,
+              "title": "Lange zweefsprong",
+              "width": 660,
+              "gaps": [
                 {
-                  "xRatio": 0.56,
-                  "elevation": 142,
-                  "width": 130
+                  "xRatio": 0.36,
+                  "tiles": 3
                 }
               ],
               "springPads": [
@@ -608,111 +568,72 @@
                   "xRatio": 0.28
                 }
               ],
-              "enemies": [
-                {
-                  "id": "l3-w3",
-                  "kind": "knetter_wolk",
-                  "xRatio": 0.76,
-                  "elevation": 115,
-                  "patrolWidth": 95,
-                  "speed": 75
-                }
-              ],
-              "sparks": [
-                {
-                  "xRatio": 0.42,
-                  "elevation": 182
-                },
-                {
-                  "xRatio": 0.56,
-                  "elevation": 182
-                }
-              ],
-              "bolt": {
-                "index": 2,
-                "xRatio": 0.56,
-                "elevation": 192
-              }
-            },
-            {
-              "index": 3,
-              "title": "Donderdijk",
-              "width": 620,
               "platforms": [
                 {
-                  "xRatio": 0.3,
-                  "elevation": 86,
+                  "xRatio": 0.78,
+                  "elevation": 94,
                   "width": 110
-                },
-                {
-                  "xRatio": 0.66,
-                  "elevation": 112,
-                  "width": 120
                 }
               ],
               "enemies": [
                 {
-                  "id": "l3-b2",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.46,
-                  "patrolWidth": 110,
-                  "speed": 88
-                },
-                {
-                  "id": "l3-w4",
+                  "id": "h1l3-w4",
                   "kind": "knetter_wolk",
-                  "xRatio": 0.78,
-                  "elevation": 140,
+                  "xRatio": 0.56,
+                  "elevation": 186,
                   "patrolWidth": 90,
-                  "speed": 78
+                  "speed": 70
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.3,
-                  "elevation": 128
+                  "xRatio": 0.46,
+                  "elevation": 122
                 },
                 {
-                  "xRatio": 0.66,
-                  "elevation": 152
+                  "xRatio": 0.58,
+                  "elevation": 122
                 }
               ]
             },
             {
               "index": 4,
               "title": "Heldere Lucht",
-              "width": 560,
+              "width": 580,
+              "gaps": [
+                {
+                  "xRatio": 0.22,
+                  "tiles": 1
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.4,
-                  "elevation": 96,
-                  "width": 125
+                  "xRatio": 0.46,
+                  "elevation": 108,
+                  "width": 120
                 }
               ],
               "enemies": [
                 {
-                  "id": "l3-w5",
+                  "id": "h1l3-w5",
                   "kind": "knetter_wolk",
-                  "xRatio": 0.55,
-                  "elevation": 132,
-                  "patrolWidth": 90,
-                  "speed": 72
+                  "xRatio": 0.62,
+                  "elevation": 134,
+                  "patrolWidth": 85,
+                  "speed": 66
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.24,
-                  "elevation": 42
-                },
-                {
-                  "xRatio": 0.4,
-                  "elevation": 138
+                  "xRatio": 0.46,
+                  "elevation": 148
                 }
               ],
               "bolt": {
                 "index": 3,
-                "xRatio": 0.4,
-                "elevation": 152
+                "xRatio": 0.46,
+                "elevation": 162,
+                "route": "hidden"
               }
             }
           ],
@@ -741,214 +662,201 @@
           "number": 4,
           "title": "De Batterij-Brug",
           "subtitle": "Gebruik de Spring-Spoelen over de grote kloof!",
-          "unlockDayIndex": 3,
+          "unlockDayIndex": 4,
           "requiresLevelId": "ch1-l3",
           "panels": [
             {
               "index": 0,
-              "title": "Brug-ingang",
-              "width": 580,
+              "title": "Batterijmuur-sluiproute",
+              "width": 600,
+              "freeSuperPickupXRatio": 0.26,
+              "breakableWalls": [
+                {
+                  "xRatio": 0.54,
+                  "elevation": 0,
+                  "height": 96
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.56,
-                  "elevation": 112,
-                  "width": 120
+                  "xRatio": 0.54,
+                  "elevation": 114,
+                  "width": 110
                 }
               ],
-              "springPads": [
-                {
-                  "xRatio": 0.28
-                }
-              ],
-              "enemies": [
-                {
-                  "id": "l4-b1",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.72,
-                  "patrolWidth": 100,
-                  "speed": 90
-                }
-              ],
+              "enemies": [],
               "sparks": [
                 {
                   "xRatio": 0.42,
-                  "elevation": 158
+                  "elevation": 42
                 },
                 {
-                  "xRatio": 0.56,
-                  "elevation": 154
-                }
-              ]
-            },
-            {
-              "index": 1,
-              "title": "Hoge Kabels",
-              "width": 620,
-              "platforms": [
-                {
-                  "xRatio": 0.32,
-                  "elevation": 94,
-                  "width": 115
-                },
-                {
-                  "xRatio": 0.7,
-                  "elevation": 150,
-                  "width": 120
-                }
-              ],
-              "springPads": [
-                {
-                  "xRatio": 0.48
-                }
-              ],
-              "enemies": [
-                {
-                  "id": "l4-w1",
-                  "kind": "knetter_wolk",
-                  "xRatio": 0.6,
-                  "elevation": 120,
-                  "patrolWidth": 95,
-                  "speed": 80
-                }
-              ],
-              "sparks": [
-                {
-                  "xRatio": 0.32,
-                  "elevation": 134
-                },
-                {
-                  "xRatio": 0.7,
-                  "elevation": 190
+                  "xRatio": 0.66,
+                  "elevation": 42
                 }
               ],
               "bolt": {
                 "index": 1,
-                "xRatio": 0.7,
-                "elevation": 200
+                "xRatio": 0.68,
+                "elevation": 52,
+                "route": "power"
               }
             },
             {
-              "index": 2,
-              "title": "Bot-patrouille",
+              "index": 1,
+              "title": "Mix boven gaten",
               "width": 640,
+              "gaps": [
+                {
+                  "xRatio": 0.34,
+                  "tiles": 2
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.42,
-                  "elevation": 88,
-                  "width": 130
-                },
-                {
-                  "xRatio": 0.78,
-                  "elevation": 124,
-                  "width": 115
+                  "xRatio": 0.68,
+                  "elevation": 116,
+                  "width": 120
                 }
               ],
               "enemies": [
                 {
-                  "id": "l4-b2",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.36,
-                  "patrolWidth": 110,
-                  "speed": 92
-                },
+                  "id": "h1l4-w1",
+                  "kind": "knetter_wolk",
+                  "xRatio": 0.52,
+                  "elevation": 152,
+                  "patrolWidth": 90,
+                  "speed": 72
+                }
+              ],
+              "sparks": [
                 {
-                  "id": "l4-b3",
-                  "kind": "vonk_kruiper",
                   "xRatio": 0.68,
-                  "patrolWidth": 105,
-                  "speed": 95
+                  "elevation": 156
+                }
+              ]
+            },
+            {
+              "index": 2,
+              "title": "Gratis lading klaar",
+              "width": 640,
+              "freeSuperPickupXRatio": 0.22,
+              "gaps": [
+                {
+                  "xRatio": 0.58,
+                  "tiles": 2
+                }
+              ],
+              "platforms": [
+                {
+                  "xRatio": 0.42,
+                  "elevation": 88,
+                  "width": 125
+                }
+              ],
+              "enemies": [
+                {
+                  "id": "h1l4-b1",
+                  "kind": "vonk_kruiper",
+                  "xRatio": 0.42,
+                  "patrolWidth": 100,
+                  "speed": 80
                 }
               ],
               "sparks": [
                 {
                   "xRatio": 0.42,
                   "elevation": 128
-                },
-                {
-                  "xRatio": 0.78,
-                  "elevation": 164
                 }
               ],
               "bolt": {
                 "index": 2,
-                "xRatio": 0.78,
-                "elevation": 176
+                "xRatio": 0.66,
+                "elevation": 158,
+                "route": "skill"
               }
             },
             {
               "index": 3,
-              "title": "Turbo-boog",
-              "width": 600,
-              "platforms": [
+              "title": "De Batterij-Brug",
+              "width": 660,
+              "gaps": [
                 {
-                  "xRatio": 0.52,
-                  "elevation": 138,
-                  "width": 130
+                  "xRatio": 0.26,
+                  "tiles": 1
+                },
+                {
+                  "xRatio": 0.64,
+                  "tiles": 2
                 }
               ],
               "springPads": [
                 {
-                  "xRatio": 0.24
-                },
+                  "xRatio": 0.54
+                }
+              ],
+              "platforms": [
                 {
-                  "xRatio": 0.8
+                  "xRatio": 0.44,
+                  "elevation": 102,
+                  "width": 115
                 }
               ],
               "enemies": [
                 {
-                  "id": "l4-w2",
+                  "id": "h1l4-w2",
                   "kind": "knetter_wolk",
-                  "xRatio": 0.64,
-                  "elevation": 104,
-                  "patrolWidth": 95,
-                  "speed": 82
+                  "xRatio": 0.74,
+                  "elevation": 134,
+                  "patrolWidth": 85,
+                  "speed": 74
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.38,
-                  "elevation": 176
-                },
-                {
-                  "xRatio": 0.52,
-                  "elevation": 178
+                  "xRatio": 0.44,
+                  "elevation": 142
                 }
               ]
             },
             {
               "index": 4,
-              "title": "De Poort van Mega-Vonk",
-              "width": 560,
+              "title": "Poort van Mega-Vonk",
+              "width": 580,
+              "breakableWalls": [
+                {
+                  "xRatio": 0.46,
+                  "elevation": 0,
+                  "height": 92
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.38,
-                  "elevation": 104,
-                  "width": 120
+                  "xRatio": 0.46,
+                  "elevation": 112,
+                  "width": 115
                 }
               ],
               "enemies": [
                 {
-                  "id": "l4-b4",
+                  "id": "h1l4-b2",
                   "kind": "vonk_kruiper",
-                  "xRatio": 0.54,
-                  "patrolWidth": 95,
-                  "speed": 88
+                  "xRatio": 0.66,
+                  "patrolWidth": 85,
+                  "speed": 78
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.22,
-                  "elevation": 42
-                },
-                {
-                  "xRatio": 0.38,
-                  "elevation": 146
+                  "xRatio": 0.46,
+                  "elevation": 152
                 }
               ],
               "bolt": {
                 "index": 3,
-                "xRatio": 0.38,
-                "elevation": 158
+                "xRatio": 0.58,
+                "elevation": 52,
+                "route": "hidden"
               }
             }
           ],
@@ -976,165 +884,158 @@
           "seasonId": "s1",
           "number": 5,
           "title": "Eindbaas: Mega-Vonk",
-          "subtitle": "Spring 3× op de rode knop van Mega-Vonk!",
-          "unlockDayIndex": 4,
+          "subtitle": "Fase 1: 2× stampen · Fase 2: breek het schild met Superkracht!",
+          "unlockDayIndex": 5,
           "requiresLevelId": "ch1-l4",
           "isBossLevel": true,
           "panels": [
             {
               "index": 0,
               "title": "Oploop naar het Dak",
-              "width": 540,
+              "width": 560,
+              "gaps": [
+                {
+                  "xRatio": 0.48,
+                  "tiles": 1
+                }
+              ],
               "platforms": [
                 {
                   "xRatio": 0.52,
-                  "elevation": 82,
+                  "elevation": 88,
                   "width": 120
                 }
               ],
               "enemies": [],
               "sparks": [
                 {
-                  "xRatio": 0.28,
-                  "elevation": 40
-                },
-                {
                   "xRatio": 0.52,
-                  "elevation": 124
-                },
-                {
-                  "xRatio": 0.76,
-                  "elevation": 40
+                  "elevation": 128
                 }
               ]
             },
             {
               "index": 1,
               "title": "Buitenwacht",
-              "width": 580,
+              "width": 600,
+              "gaps": [
+                {
+                  "xRatio": 0.28,
+                  "tiles": 1
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.48,
-                  "elevation": 94,
-                  "width": 125
+                  "xRatio": 0.58,
+                  "elevation": 98,
+                  "width": 120
                 }
               ],
               "enemies": [
                 {
-                  "id": "l5-b1",
+                  "id": "h1l5-b1",
                   "kind": "vonk_kruiper",
                   "xRatio": 0.62,
                   "patrolWidth": 100,
-                  "speed": 90
-                }
-              ],
-              "sparks": [
-                {
-                  "xRatio": 0.48,
-                  "elevation": 136
-                },
-                {
-                  "xRatio": 0.78,
-                  "elevation": 42
-                }
-              ],
-              "bolt": {
-                "index": 1,
-                "xRatio": 0.48,
-                "elevation": 150
-              }
-            },
-            {
-              "index": 2,
-              "title": "Wolkenwacht",
-              "width": 600,
-              "platforms": [
-                {
-                  "xRatio": 0.54,
-                  "elevation": 128,
-                  "width": 130
-                }
-              ],
-              "springPads": [
-                {
-                  "xRatio": 0.26
-                }
-              ],
-              "enemies": [
-                {
-                  "id": "l5-w1",
-                  "kind": "knetter_wolk",
-                  "xRatio": 0.72,
-                  "elevation": 110,
-                  "patrolWidth": 90,
                   "speed": 80
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.54,
-                  "elevation": 168
+                  "xRatio": 0.58,
+                  "elevation": 138
                 }
               ],
               "bolt": {
-                "index": 2,
-                "xRatio": 0.54,
-                "elevation": 182
+                "index": 1,
+                "xRatio": 0.58,
+                "elevation": 156,
+                "route": "skill"
               }
             },
             {
-              "index": 3,
-              "title": "Laatste Sprong",
-              "width": 560,
-              "platforms": [
+              "index": 2,
+              "title": "Wolkenwacht",
+              "width": 620,
+              "gaps": [
                 {
-                  "xRatio": 0.44,
-                  "elevation": 88,
-                  "width": 120
+                  "xRatio": 0.4,
+                  "tiles": 2
                 }
               ],
               "springPads": [
                 {
-                  "xRatio": 0.76
+                  "xRatio": 0.3
+                }
+              ],
+              "platforms": [
+                {
+                  "xRatio": 0.62,
+                  "elevation": 132,
+                  "width": 125
                 }
               ],
               "enemies": [
                 {
-                  "id": "l5-b2",
-                  "kind": "vonk_kruiper",
-                  "xRatio": 0.44,
-                  "patrolWidth": 95,
-                  "speed": 90
+                  "id": "h1l5-w1",
+                  "kind": "knetter_wolk",
+                  "xRatio": 0.74,
+                  "elevation": 120,
+                  "patrolWidth": 85,
+                  "speed": 74
                 }
               ],
               "sparks": [
                 {
-                  "xRatio": 0.44,
-                  "elevation": 128
-                },
-                {
-                  "xRatio": 0.8,
-                  "elevation": 158
+                  "xRatio": 0.62,
+                  "elevation": 172
                 }
               ],
               "bolt": {
-                "index": 3,
-                "xRatio": 0.44,
-                "elevation": 144
+                "index": 2,
+                "xRatio": 0.62,
+                "elevation": 186,
+                "route": "power"
               }
             },
             {
-              "index": 4,
-              "title": "Arena van Mega-Vonk!",
-              "width": 660,
+              "index": 3,
+              "title": "Laatste oplading",
+              "width": 580,
+              "freeSuperPickupXRatio": 0.66,
+              "gaps": [
+                {
+                  "xRatio": 0.34,
+                  "tiles": 1
+                }
+              ],
               "platforms": [
                 {
-                  "xRatio": 0.28,
+                  "xRatio": 0.48,
+                  "elevation": 92,
+                  "width": 115
+                }
+              ],
+              "enemies": [],
+              "sparks": [
+                {
+                  "xRatio": 0.48,
+                  "elevation": 132
+                }
+              ]
+            },
+            {
+              "index": 4,
+              "title": "Arena: Mega-Vonk (2 fases!)",
+              "width": 680,
+              "platforms": [
+                {
+                  "xRatio": 0.26,
                   "elevation": 94,
                   "width": 110
                 },
                 {
-                  "xRatio": 0.68,
+                  "xRatio": 0.7,
                   "elevation": 94,
                   "width": 110
                 }
@@ -1147,20 +1048,38 @@
               "enemies": [],
               "sparks": [
                 {
-                  "xRatio": 0.28,
+                  "xRatio": 0.26,
                   "elevation": 136
                 },
                 {
-                  "xRatio": 0.68,
+                  "xRatio": 0.7,
                   "elevation": 136
                 }
               ],
+              "bolt": {
+                "index": 3,
+                "xRatio": 0.26,
+                "elevation": 154,
+                "route": "hidden"
+              },
               "boss": {
                 "id": "mega-vonk",
                 "name": "Mega-Vonk",
                 "maxHits": 3,
                 "patrolWidth": 260,
-                "speed": 95
+                "speed": 88,
+                "spriteKey": "boss-mega-vonk",
+                "phases": [
+                  {
+                    "pattern": "patrol",
+                    "hitsToClear": 2
+                  },
+                  {
+                    "pattern": "shockwave",
+                    "hitsToClear": 1,
+                    "shield": true
+                  }
+                ]
               }
             }
           ],
@@ -1186,7 +1105,9 @@
             ]
           }
         }
-      ]
+      ],
+      "opensOnWeekday": 1,
+      "bossEarliestWeekday": 5
     },
     {
       "id": "havenbrug",

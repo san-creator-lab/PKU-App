@@ -10,7 +10,11 @@ import type {
 } from '@/game/bridge'
 import season1Raw from '@/game/content/season-1.json'
 import type { ChapterDef, LevelDef, SeasonDef } from '@/game/content/types'
-import { powerCardsForLoadout, powerLoadoutForDay } from '@/game/loadout'
+import {
+  computeStripRewards,
+  powerCardsForLoadout,
+  powerLoadoutForDay,
+} from '@/game/loadout'
 import { mountStripGame } from '@/game/PhaserStripGame'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import {
@@ -64,8 +68,8 @@ export function StripGameScreen() {
   const today = todayISO()
 
   const loadout = useMemo(
-    () => powerLoadoutForDay(entries, gear.daily.potionsTaken, today),
-    [entries, gear.daily.potionsTaken, today],
+    () => powerLoadoutForDay(entries, gear.daily.potionsTaken, today, gear.dailyLog),
+    [entries, gear.daily.potionsTaken, today, gear.dailyLog],
   )
   const powerCards = useMemo(() => powerCardsForLoadout(loadout), [loadout])
 
@@ -147,7 +151,11 @@ export function StripGameScreen() {
           if (secs > 0) void recordStripPlaySeconds(secs)
         }
 
-        setResult(done)
+        const rewards = computeStripRewards(existingProgress, {
+          sparks: done.sparks,
+          boltsFound: done.boltsFound,
+        })
+        setResult({ ...done, starsEarned: rewards.starsToAward })
         setPhase('victory')
 
         void saveStoryProgress({
@@ -155,7 +163,7 @@ export function StripGameScreen() {
           chapter_id: done.chapterId,
           level_id: done.levelId,
           completed_at: new Date().toISOString(),
-          stars_earned: done.starsEarned,
+          stars_earned: rewards.starsToAward,
           bolts_found: done.boltsFound,
           attempts: done.attempts,
           best_time_ms: done.elapsedMs,
@@ -165,7 +173,9 @@ export function StripGameScreen() {
             ? 'season1_hero'
             : `district_${chapter.id}`
           : undefined
-        void rewardStripLevel(done.starsEarned, 25, chapterBadgeId)
+        if (rewards.starsToAward > 0 || rewards.xpToAward > 0 || chapterBadgeId) {
+          void rewardStripLevel(rewards.starsToAward, rewards.xpToAward, chapterBadgeId)
+        }
 
         // Read the unlocked comic story card aloud with multi-character Dutch MP3s
         duckMusic(true)
@@ -181,6 +191,7 @@ export function StripGameScreen() {
     chapter.panelBg,
     loadout,
     gear.equipped.aura,
+    existingProgress,
     saveStoryProgress,
     rewardStripLevel,
     recordStripPlaySeconds,
@@ -387,9 +398,15 @@ export function StripGameScreen() {
           </div>
 
           {hud.bossName && hud.bossHp !== undefined && hud.bossMaxHp !== undefined && (
-            <div className="flex items-center justify-between gap-2 rounded-[8px] border-[3px] border-ink bg-comic-red px-3 py-1.5 text-white shadow-comic-sm">
+            <div
+              className={`flex items-center justify-between gap-2 rounded-[8px] border-[3px] border-ink px-3 py-1.5 text-white shadow-comic-sm ${
+                hud.bossShield ? 'bg-comic-blue' : 'bg-comic-red'
+              }`}
+            >
               <span className="font-display text-xs font-black uppercase">
-                EINDBAAS: {hud.bossName}
+                {hud.bossShield
+                  ? `🛡️ SCHILD! GEBRUIK SUPERKRACHT!`
+                  : `EINDBAAS: ${hud.bossName} (FASE ${hud.bossPhase ?? 1})`}
               </span>
               <div className="flex items-center gap-1">
                 {Array.from({ length: hud.bossMaxHp }).map((_, i) => (

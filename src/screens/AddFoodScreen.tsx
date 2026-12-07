@@ -10,6 +10,7 @@ import { defaultMealType } from '@/lib/meals'
 import { useAppStore } from '@/hooks/useAppStore'
 import type { MealType } from '@/lib/backend'
 import { MEAL_EMOJI, MEAL_LABELS, t } from '@/lib/i18n'
+import { searchNevoFoods, type NevoFood } from '@/lib/nevo'
 import { searchOpenFoodFacts, type OffProduct } from '@/lib/openfoodfacts'
 
 type Tab = 'scan' | 'search' | 'builder' | 'manual'
@@ -87,16 +88,22 @@ function SearchTab({ presetMeal }: { presetMeal?: MealType }) {
   const entries = useAppStore((s) => s.entries)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<SelectableFood | null>(null)
+  const [nevoResults, setNevoResults] = useState<NevoFood[]>([])
   const [onlineResults, setOnlineResults] = useState<OffProduct[]>([])
   const [searchingOnline, setSearchingOnline] = useState(false)
 
   useEffect(() => {
     const q = query.trim()
     if (q.length < 2) {
+      setNevoResults([])
       setOnlineResults([])
       setSearchingOnline(false)
       return
     }
+    let cancelled = false
+    void searchNevoFoods(q, 20).then((items) => {
+      if (!cancelled) setNevoResults(items)
+    })
     const ctrl = new AbortController()
     const timer = setTimeout(() => {
       setSearchingOnline(true)
@@ -108,6 +115,7 @@ function SearchTab({ presetMeal }: { presetMeal?: MealType }) {
       })
     }, 350)
     return () => {
+      cancelled = true
       clearTimeout(timer)
       ctrl.abort()
     }
@@ -256,12 +264,58 @@ function SearchTab({ presetMeal }: { presetMeal?: MealType }) {
             </button>
           </motion.li>
         ))}
-        {results.length === 0 && !searchingOnline && onlineResults.length === 0 && (
+        {results.length === 0 && nevoResults.length === 0 && !searchingOnline && onlineResults.length === 0 && (
           <li className="glass-card p-4 text-center text-slate-400">
             Niks gevonden. Probeer de weegschaal onder &ldquo;⚖️ Zelf&rdquo;!
           </li>
         )}
       </ul>
+
+      {query.trim().length >= 2 && nevoResults.length > 0 && (
+        <div className="mt-1 flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-xs font-black text-comic-blue">
+              🇳🇱 RIVM NEVO 2025 (officieel · offline)
+            </h3>
+            <span className="text-[11px] font-bold text-stone-500">
+              per 100 g
+            </span>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {nevoResults.map((item) => (
+              <li key={item.nevoCode}>
+                <button
+                  className="glass-card flex min-h-[56px] w-full items-center gap-3 px-4 py-2 text-left"
+                  onClick={() =>
+                    setSelected({
+                      name: item.name,
+                      protein_per_serving: item.protein_per_serving,
+                      protein_per_100g: item.protein_per_100g,
+                      serving_description: item.serving_description,
+                      emoji: item.emoji,
+                      source: 'library',
+                    })
+                  }
+                >
+                  <span className="text-2xl" aria-hidden="true">{item.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-display font-medium">{item.name}</span>
+                    <span className="block truncate text-xs text-slate-400">
+                      {item.group} · NEVO #{item.nevoCode}
+                    </span>
+                  </span>
+                  <span className="font-display font-semibold text-electric-400">
+                    {item.protein_per_100g.toFixed(1).replace('.', ',')} g
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-right text-[10px] font-bold text-stone-500">
+            Bron: RIVM, NEVO-online versie 2025/9.0
+          </p>
+        </div>
+      )}
 
       {query.trim().length >= 2 && (searchingOnline || onlineResults.length > 0) && (
         <div className="mt-1 flex flex-col gap-2">

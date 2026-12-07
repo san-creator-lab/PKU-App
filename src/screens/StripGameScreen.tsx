@@ -82,6 +82,7 @@ export function StripGameScreen() {
   const dailyLimitReached = gear.daily.playSecondsToday >= playLimitSeconds
 
   const [phase, setPhase] = useState<Phase>('briefing')
+  const [activeLevelId, setActiveLevelId] = useState(level.id)
   const [hud, setHud] = useState<StripHudSnapshot>({
     panelIndex: 0,
     totalPanels: level.panels.length,
@@ -94,18 +95,22 @@ export function StripGameScreen() {
   })
   const [result, setResult] = useState<StripLevelCompleteResult | null>(null)
 
+  if (activeLevelId !== level.id) {
+    setActiveLevelId(level.id)
+    setPhase('briefing')
+    setResult(null)
+  }
+
   const containerRef = useRef<HTMLDivElement | null>(null)
   const handleRef = useRef<StripGameHandle | null>(null)
   const runStartMsRef = useRef<number | null>(null)
 
-  // Reset to briefing whenever the URL :levelId changes
+  // Cleanup Phaser + audio whenever the URL :levelId changes
   useEffect(() => {
     stopLevelMusic()
     stopSpeaking()
     handleRef.current?.destroy()
     handleRef.current = null
-    setResult(null)
-    setPhase('briefing')
   }, [level.id])
 
   // Cleanup Phaser + music + play-time recording on unmount
@@ -134,8 +139,15 @@ export function StripGameScreen() {
     runStartMsRef.current = Date.now()
     startLevelMusic()
 
-    const bossAsset =
-      chapter.id === 'toren_duister' ? 'boss-dr-duister' : 'boss-mega-vonk'
+    const bossAssetByChapter: Record<string, Parameters<typeof artUrl>[0]> = {
+      stroomhuis: 'boss-mega-vonk',
+      havenbrug: 'boss-anker-bot',
+      parkweide: 'boss-storm-sproeier',
+      kometenplein: 'boss-komeet-krak',
+      wolkenpiek: 'boss-donder-reus',
+      toren_duister: 'boss-dr-duister',
+    }
+    const bossAsset = bossAssetByChapter[chapter.id] ?? 'boss-mega-vonk'
 
     handleRef.current = mountStripGame(containerRef.current, {
       level,
@@ -147,6 +159,15 @@ export function StripGameScreen() {
       botSpriteUrl: artUrl('vonk-kruiper'),
       cloudSpriteUrl: artUrl('knetter-wolk'),
       bossSpriteUrl: artUrl(bossAsset),
+      enemySpriteUrls: {
+        vonk_kruiper: artUrl('vonk-kruiper'),
+        knetter_wolk: artUrl('knetter-wolk'),
+        meeuw_drone: artUrl('meeuw-drone'),
+        sproei_bot: artUrl('sproei-bot'),
+        kometen_bot: artUrl('kometen-bot'),
+        donder_wolk: artUrl('donder-wolk'),
+        schaduw_bot: artUrl('schaduw-bot'),
+      },
       onHudChange: (nextHud) => setHud(nextHud),
       onPanelCheckpoint: () => buzz(HAPTIC.tap),
       onLevelComplete: (done) => {

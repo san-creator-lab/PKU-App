@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import type { ArtName } from '@/assets/manifest'
 import { Art } from '@/components/Art'
 import { ComicBolt, ComicStar } from '@/components/ComicIcons'
 import season1Raw from '@/game/content/season-1.json'
@@ -10,6 +11,15 @@ import { todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 
 const season1 = season1Raw as SeasonDef
+
+const CHAPTER_BOSS_ART: Record<string, ArtName> = {
+  stroomhuis: 'boss-mega-vonk',
+  havenbrug: 'boss-anker-bot',
+  parkweide: 'boss-storm-sproeier',
+  kometenplein: 'boss-komeet-krak',
+  wolkenpiek: 'boss-donder-reus',
+  toren_duister: 'boss-dr-duister',
+}
 
 /**
  * Interactive Bliksemstad City Map (`/strip`):
@@ -144,11 +154,8 @@ export function StripMapScreen() {
                     </p>
                   </div>
                 </div>
-                {chapter.id === 'stroomhuis' && (
-                  <Art name="boss-mega-vonk" className="h-12 w-12 shrink-0" />
-                )}
-                {chapter.id === 'toren_duister' && (
-                  <Art name="boss-dr-duister" className="h-12 w-12 shrink-0" />
+                {CHAPTER_BOSS_ART[chapter.id] && (
+                  <Art name={CHAPTER_BOSS_ART[chapter.id]} className="h-12 w-12 shrink-0" />
                 )}
               </div>
 

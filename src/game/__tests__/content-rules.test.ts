@@ -5,7 +5,7 @@ import { computeStripRewards, isLevelUnlocked, powerLoadoutForDay } from '../loa
 
 const season = season1Raw as SeasonDef
 
-describe('Season 1 Level Design Acceptance Checks (M5)', () => {
+describe('Season 1 Level Design Acceptance Checks (M5-M8)', () => {
   it('guarantees >= 1 free Superkracht charge even with 0 logs and 0 potions', () => {
     const loadout = powerLoadoutForDay([], 0, '2026-12-06')
     expect(loadout.superCharges).toBeGreaterThanOrEqual(1)
@@ -22,50 +22,63 @@ describe('Season 1 Level Design Acceptance Checks (M5)', () => {
     expect(loadout.superCharges).toBe(9)
   })
 
-  it('enforces no duplicate geometry across Chapter 1 levels', () => {
-    const ch1 = season.chapters[0]
-    expect(ch1.levels).toHaveLength(5)
+  it('has 6 chapters × 5 unique levels = 30 levels with zero duplicate geometry', () => {
+    expect(season.chapters).toHaveLength(6)
     const fingerprints = new Set<string>()
-    for (const lvl of ch1.levels) {
-      const fp = JSON.stringify(
-        lvl.panels.map((p) => ({
-          w: p.width,
-          gaps: p.gaps ?? [],
-          plats: p.platforms,
-          walls: p.breakableWalls ?? [],
-          enemies: p.enemies.map((e) => [e.kind, e.xRatio]),
-        })),
-      )
-      expect(fingerprints.has(fp)).toBe(false)
-      fingerprints.add(fp)
+    let totalLevels = 0
+    for (const ch of season.chapters) {
+      expect(ch.levels).toHaveLength(5)
+      for (const lvl of ch.levels) {
+        totalLevels += 1
+        expect(lvl.panels).toHaveLength(5)
+        const bolts = lvl.panels.filter((p) => Boolean(p.bolt)).map((p) => p.bolt!.index)
+        expect(bolts.sort()).toEqual([1, 2, 3])
+        const fp = JSON.stringify(
+          lvl.panels.map((p) => ({
+            w: p.width,
+            gaps: p.gaps ?? [],
+            plats: p.platforms,
+            moving: p.movingPlatforms ?? [],
+            updrafts: p.updrafts ?? [],
+            rhythm: p.rhythmBlocks ?? [],
+            crumbles: p.crumbles ?? [],
+            hazards: p.hazards ?? [],
+            switches: p.switches ?? [],
+            walls: p.breakableWalls ?? [],
+            enemies: p.enemies.map((e) => [e.kind, e.xRatio]),
+          })),
+        )
+        expect(fingerprints.has(fp)).toBe(false)
+        fingerprints.add(fp)
+      }
     }
+    expect(totalLevels).toBe(30)
   })
 
-  it('enforces 5 panels, 3 Bliksemmunten, and gaps in every Chapter 1 level', () => {
-    const ch1 = season.chapters[0]
-    for (const lvl of ch1.levels) {
-      expect(lvl.panels).toHaveLength(5)
-      const bolts = lvl.panels.filter((p) => Boolean(p.bolt)).map((p) => p.bolt!.index)
-      expect(bolts.sort()).toEqual([1, 2, 3])
-      const totalGaps = lvl.panels.reduce((sum, p) => sum + (p.gaps?.length ?? 0), 0)
-      expect(totalGaps).toBeGreaterThanOrEqual(2)
-    }
-  })
-
-  it('enforces telegraphMs >= 800 on all hazards and 2-phase shield on Mega-Vonk', () => {
+  it('enforces telegraphMs >= 800 on all hazards and shield phases on all 6 bosses (3-phase Dr. Duister)', () => {
     for (const ch of season.chapters) {
       for (const lvl of ch.levels) {
         for (const panel of lvl.panels) {
           for (const h of panel.hazards ?? []) {
             expect(h.telegraphMs).toBeGreaterThanOrEqual(800)
           }
+          for (const e of panel.enemies) {
+            if (e.telegraphMs !== undefined) {
+              expect(e.telegraphMs).toBeGreaterThanOrEqual(800)
+            }
+          }
         }
       }
+      const bossLevel = ch.levels[4]
+      expect(bossLevel.isBossLevel).toBe(true)
+      const boss = bossLevel.panels[4].boss
+      expect(boss).toBeDefined()
+      expect(boss?.phases?.some((ph) => ph.shield)).toBe(true)
     }
-    const boss = season.chapters[0].levels[4].panels[4].boss
-    expect(boss?.name).toBe('Mega-Vonk')
-    expect(boss?.phases).toHaveLength(2)
-    expect(boss?.phases?.[1].shield).toBe(true)
+    const drDuister = season.chapters[5].levels[4].panels[4].boss
+    expect(drDuister?.name).toBe('Dr. Duister')
+    expect(drDuister?.phases).toHaveLength(3)
+    expect(drDuister?.phases?.[2].shield).toBe(true)
   })
 
   it('opens chapter boss on Friday at earliest unless player caught up later', () => {

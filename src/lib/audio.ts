@@ -84,6 +84,16 @@ export function unlockAudio(): void {
   ensureContext()
 }
 
+/**
+ * Monotonic audio clock in seconds for beat-synced rhythm blocks & updrafts (120 bpm).
+ * Uses `AudioContext.currentTime` when running so visuals stay locked to audio.
+ */
+export function getAudioClockSeconds(): number {
+  if (ctx && ctx.state === 'running') return ctx.currentTime
+  if (typeof performance !== 'undefined') return performance.now() / 1000
+  return Date.now() / 1000
+}
+
 export function duckMusic(duck: boolean): void {
   musicDucked = duck
   applyGains()

@@ -1,4 +1,4 @@
-import type { LevelDef } from './content/types'
+import type { EnemyKind, LevelDef } from './content/types'
 import type { HeroPowerLoadout } from './loadout'
 
 export interface StripHudSnapshot {
@@ -38,6 +38,7 @@ export interface StripGameInitConfig {
   botSpriteUrl: string
   cloudSpriteUrl: string
   bossSpriteUrl: string
+  enemySpriteUrls?: Partial<Record<EnemyKind, string>>
   onHudChange: (hud: StripHudSnapshot) => void
   onPanelCheckpoint: (panelIndex: number) => void
   onLevelComplete: (result: StripLevelCompleteResult) => void

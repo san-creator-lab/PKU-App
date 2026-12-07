@@ -1,7 +1,12 @@
 import Phaser from 'phaser'
-import { gameAudio } from '@/lib/audio'
+import { gameAudio, getAudioClockSeconds } from '@/lib/audio'
 import type { StripGameInitConfig, StripHudSnapshot } from '../bridge'
-import type { GapDef, PanelDef } from '../content/types'
+import type {
+  EnemyKind,
+  GapDef,
+  HazardDef,
+  PanelDef,
+} from '../content/types'
 
 const WORLD_HEIGHT = 480
 const GROUND_Y = 392
@@ -23,12 +28,17 @@ interface PanelBounds {
 }
 
 interface EnemySprite extends Phaser.Physics.Arcade.Sprite {
-  enemyKind: string
+  enemyKind: EnemyKind
+  panelIndex: number
   minX: number
   maxX: number
   baseY: number
   patrolSpeed: number
   phaseOffset: number
+  telegraphMs: number
+  nextActionAt: number
+  divingUntil?: number
+  bouncePhase?: number
   defeated?: boolean
 }
 
@@ -37,7 +47,9 @@ interface BossSprite extends Phaser.Physics.Arcade.Sprite {
   hp: number
   maxHp: number
   phase: number
-  phase1HitsLeft: number
+  totalPhases: number
+  phaseHitsRemaining: number[]
+  phaseShields: boolean[]
   shieldActive: boolean
   minX: number
   maxX: number
@@ -45,6 +57,65 @@ interface BossSprite extends Phaser.Physics.Arcade.Sprite {
   invulnUntil: number
   nextAttackAt: number
   defeated?: boolean
+}
+
+interface MovingPlatformRuntime {
+  sprite: Phaser.Physics.Arcade.Image
+  axis: 'x' | 'y'
+  originX: number
+  originY: number
+  distance: number
+  speed: number
+  pauseMs: number
+  dir: 1 | -1
+  progress: number
+  pausedUntil: number
+  lastX: number
+  lastY: number
+  sinkAfterMs?: number
+  standStartMs: number | null
+  sunkUntil: number
+}
+
+interface UpdraftRuntime {
+  x: number
+  y: number
+  width: number
+  height: number
+  onBeat: boolean
+  gfx: Phaser.GameObjects.Rectangle
+  label: Phaser.GameObjects.Text
+}
+
+interface RhythmBlockRuntime {
+  sprite: Phaser.Physics.Arcade.Image
+  beatsOn: number
+  beatsOff: number
+  phase: number
+}
+
+interface CrumbleRuntime {
+  sprite: Phaser.Physics.Arcade.Image
+  crumbleMs: number
+  respawnMs: number
+  originX: number
+  state: 'solid' | 'shaking' | 'gone'
+  stateUntil: number
+}
+
+interface HazardRuntime {
+  def: HazardDef
+  panelIndex: number
+  x: number
+  width: number
+  nextTriggerAt: number
+  beam?: Phaser.Physics.Arcade.Image
+}
+
+interface SwitchRuntime {
+  sprite: Phaser.Physics.Arcade.Image
+  targets: string[]
+  pressed: boolean
 }
 
 const AURA_COLORS: Record<string, number> = {
@@ -64,6 +135,20 @@ export class PanelRunScene extends Phaser.Scene {
   private boltsGroup!: Phaser.Physics.Arcade.Group
   private superPickupsGroup!: Phaser.Physics.Arcade.Group
   private shockwavesGroup!: Phaser.Physics.Arcade.Group
+  private movingPlatformsGroup!: Phaser.Physics.Arcade.Group
+  private rhythmBlocksGroup!: Phaser.Physics.Arcade.Group
+  private crumblesGroup!: Phaser.Physics.Arcade.Group
+  private switchesGroup!: Phaser.Physics.Arcade.StaticGroup
+  private hazardsGroup!: Phaser.Physics.Arcade.Group
+  private movingPlatforms: MovingPlatformRuntime[] = []
+  private updrafts: UpdraftRuntime[] = []
+  private rhythmBlocks: RhythmBlockRuntime[] = []
+  private crumbles: CrumbleRuntime[] = []
+  private hazards: HazardRuntime[] = []
+  private switches: SwitchRuntime[] = []
+  private disabledHazardGroups = new Set<string>()
+  private playerHistory: Array<{ t: number; x: number; y: number }> = []
+  private standingOnMoving: MovingPlatformRuntime | null = null
   private enemies: EnemySprite[] = []
   private boss: BossSprite | null = null
   private bossShieldRing?: Phaser.GameObjects.Arc
@@ -122,6 +207,15 @@ export class PanelRunScene extends Phaser.Scene {
     this.paused = false
     this.runDir = 1
     this.enemies = []
+    this.movingPlatforms = []
+    this.updrafts = []
+    this.rhythmBlocks = []
+    this.crumbles = []
+    this.hazards = []
+    this.switches = []
+    this.disabledHazardGroups = new Set<string>()
+    this.playerHistory = []
+    this.standingOnMoving = null
     this.boss = null
     this.bossArena = null
     this.panelBounds = []
@@ -133,14 +227,19 @@ export class PanelRunScene extends Phaser.Scene {
     if (!this.textures.exists('flits')) {
       this.load.image('flits', this.cfg.flitsSpriteUrl)
     }
-    if (!this.textures.exists('vonk_kruiper')) {
-      this.load.image('vonk_kruiper', this.cfg.botSpriteUrl)
+    const enemyUrls: Partial<Record<EnemyKind, string>> = {
+      vonk_kruiper: this.cfg.botSpriteUrl,
+      knetter_wolk: this.cfg.cloudSpriteUrl,
+      ...this.cfg.enemySpriteUrls,
     }
-    if (!this.textures.exists('knetter_wolk')) {
-      this.load.image('knetter_wolk', this.cfg.cloudSpriteUrl)
+    for (const [kind, url] of Object.entries(enemyUrls)) {
+      if (url && !this.textures.exists(kind)) {
+        this.load.image(kind, url)
+      }
     }
-    if (!this.textures.exists('boss_mega_vonk')) {
-      this.load.image('boss_mega_vonk', this.cfg.bossSpriteUrl)
+    const bossKey = `boss_${this.cfg.level.chapterId}`
+    if (!this.textures.exists(bossKey)) {
+      this.load.image(bossKey, this.cfg.bossSpriteUrl)
     }
   }
 
@@ -182,6 +281,11 @@ export class PanelRunScene extends Phaser.Scene {
     this.boltsGroup = this.physics.add.group({ allowGravity: false })
     this.superPickupsGroup = this.physics.add.group({ allowGravity: false })
     this.shockwavesGroup = this.physics.add.group({ allowGravity: false })
+    this.movingPlatformsGroup = this.physics.add.group({ allowGravity: false, immovable: true })
+    this.rhythmBlocksGroup = this.physics.add.group({ allowGravity: false, immovable: true })
+    this.crumblesGroup = this.physics.add.group({ allowGravity: false, immovable: true })
+    this.switchesGroup = this.physics.add.staticGroup()
+    this.hazardsGroup = this.physics.add.group({ allowGravity: false })
 
     for (let i = 0; i < this.cfg.level.panels.length; i++) {
       this.buildComicPanel(
@@ -230,6 +334,56 @@ export class PanelRunScene extends Phaser.Scene {
     }
     this.physics.add.collider(this.player, this.platforms, onLand)
     this.physics.add.collider(this.player, this.silentAssistLips, onLand)
+    this.physics.add.collider(this.player, this.rhythmBlocksGroup, onLand)
+
+    this.physics.add.collider(this.player, this.movingPlatformsGroup, (_p, platObj) => {
+      onLand()
+      const pb = this.player.body as Phaser.Physics.Arcade.Body
+      if (pb.blocked.down || pb.touching.down) {
+        const found = this.movingPlatforms.find((mp) => mp.sprite === platObj)
+        if (found) this.standingOnMoving = found
+      }
+    })
+
+    this.physics.add.collider(this.player, this.crumblesGroup, (_p, crumbObj) => {
+      onLand()
+      const pb = this.player.body as Phaser.Physics.Arcade.Body
+      if (pb.blocked.down || pb.touching.down) {
+        const cr = this.crumbles.find((c) => c.sprite === crumbObj)
+        if (cr && cr.state === 'solid') {
+          cr.state = 'shaking'
+          cr.stateUntil = this.time.now + cr.crumbleMs
+          cr.sprite.setTint(0x94a3b8)
+        }
+      }
+    })
+
+    this.physics.add.overlap(this.player, this.switchesGroup, (_p, swObj) => {
+      const sw = this.switches.find((s) => s.sprite === swObj)
+      if (!sw || sw.pressed) return
+      sw.pressed = true
+      sw.sprite.setTexture('switch_on')
+      for (const gid of sw.targets) {
+        this.disabledHazardGroups.add(gid)
+      }
+      for (const hz of this.hazards) {
+        if (hz.def.groupId && this.disabledHazardGroups.has(hz.def.groupId) && hz.beam) {
+          hz.beam.destroy()
+          hz.beam = undefined
+        }
+      }
+      gameAudio.bolt()
+      this.spawnPopText(sw.sprite.x, sw.sprite.y - 24, 'KLIK! LASERS UIT!', '#141414', '#2ECC71')
+    })
+
+    this.physics.add.overlap(this.player, this.hazardsGroup, (_p, hzObj) => {
+      const hz = hzObj as Phaser.Physics.Arcade.Image
+      if (this.time.now < this.superActiveUntil) {
+        if (hz.getData('destructible')) hz.destroy()
+        return
+      }
+      this.damagePlayer()
+    })
 
     // Breakable empty-battery walls (broken only by Superkracht dash!)
     this.physics.add.collider(this.player, this.breakableWallsGroup, (_p, wallObj) => {
@@ -434,6 +588,99 @@ export class PanelRunScene extends Phaser.Scene {
       g.generateTexture('shockwave', 38, 30)
       g.destroy()
     }
+    if (!this.textures.exists('moving_platform')) {
+      const g = this.add.graphics()
+      g.fillStyle(0xf97316, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 2, 116, 22, 6)
+      g.strokeRoundedRect(2, 2, 116, 22, 6)
+      g.fillStyle(0xffd60a, 1)
+      g.fillRect(14, 9, 92, 6)
+      g.generateTexture('moving_platform', 120, 26)
+      g.destroy()
+    }
+    if (!this.textures.exists('rhythm_block')) {
+      const g = this.add.graphics()
+      g.fillStyle(0x8b5cf6, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 2, 116, 22, 5)
+      g.strokeRoundedRect(2, 2, 116, 22, 5)
+      g.fillStyle(0xffd60a, 1)
+      g.fillCircle(24, 13, 4)
+      g.fillCircle(60, 13, 4)
+      g.fillCircle(96, 13, 4)
+      g.generateTexture('rhythm_block', 120, 26)
+      g.destroy()
+    }
+    if (!this.textures.exists('crumble_cloud')) {
+      const g = this.add.graphics()
+      g.fillStyle(0xf8fafc, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 4, 116, 20, 10)
+      g.strokeRoundedRect(2, 4, 116, 20, 10)
+      g.generateTexture('crumble_cloud', 120, 26)
+      g.destroy()
+    }
+    if (!this.textures.exists('switch_off')) {
+      const g = this.add.graphics()
+      g.fillStyle(0xe62e2d, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 2, 34, 34, 8)
+      g.strokeRoundedRect(2, 2, 34, 34, 8)
+      g.fillStyle(0xffffff, 1)
+      g.fillCircle(19, 19, 7)
+      g.generateTexture('switch_off', 38, 38)
+      g.destroy()
+    }
+    if (!this.textures.exists('switch_on')) {
+      const g = this.add.graphics()
+      g.fillStyle(0x2ecc71, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillRoundedRect(2, 2, 34, 34, 8)
+      g.strokeRoundedRect(2, 2, 34, 34, 8)
+      g.fillStyle(0xffd60a, 1)
+      g.fillCircle(19, 19, 7)
+      g.generateTexture('switch_on', 38, 38)
+      g.destroy()
+    }
+    if (!this.textures.exists('comet_proj')) {
+      const g = this.add.graphics()
+      g.fillStyle(0xf97316, 1)
+      g.lineStyle(3, 0x141414, 1)
+      g.fillCircle(16, 16, 13)
+      g.strokeCircle(16, 16, 13)
+      g.fillStyle(0xffd60a, 1)
+      g.fillCircle(16, 16, 6)
+      g.generateTexture('comet_proj', 32, 32)
+      g.destroy()
+    }
+    if (!this.textures.exists('water_drop')) {
+      const g = this.add.graphics()
+      g.fillStyle(0x00a8e8, 1)
+      g.lineStyle(2, 0x141414, 1)
+      g.fillCircle(12, 12, 9)
+      g.strokeCircle(12, 12, 9)
+      g.generateTexture('water_drop', 24, 24)
+      g.destroy()
+    }
+    if (!this.textures.exists('lightning_bolt')) {
+      const g = this.add.graphics()
+      g.fillStyle(0xffd60a, 1)
+      g.lineStyle(2, 0x141414, 1)
+      g.fillRect(6, 0, 12, 320)
+      g.strokeRect(6, 0, 12, 320)
+      g.generateTexture('lightning_bolt', 24, 320)
+      g.destroy()
+    }
+    if (!this.textures.exists('laser_beam')) {
+      const g = this.add.graphics()
+      g.fillStyle(0xe62e2d, 0.92)
+      g.lineStyle(2, 0x141414, 1)
+      g.fillRect(4, 0, 12, 260)
+      g.strokeRect(4, 0, 12, 260)
+      g.generateTexture('laser_beam', 20, 260)
+      g.destroy()
+    }
   }
 
   private buildComicPanel(
@@ -542,6 +789,120 @@ export class PanelRunScene extends Phaser.Scene {
       plat.setDisplaySize(p.width, 24).refreshBody().setDepth(4)
     }
 
+    // M6: Moving platforms (boats, cranes, sinking ferries)
+    for (const mp of panel.movingPlatforms ?? []) {
+      const px = bounds.startX + panel.width * mp.xRatio
+      const py = GROUND_Y - mp.elevation
+      const sprite = this.movingPlatformsGroup.create(px, py, 'moving_platform') as Phaser.Physics.Arcade.Image
+      sprite.setDisplaySize(mp.width, 24).setDepth(5)
+      const mb = sprite.body as Phaser.Physics.Arcade.Body
+      mb.setAllowGravity(false)
+      mb.setImmovable(true)
+      mb.setSize(sprite.width, sprite.height)
+      this.movingPlatforms.push({
+        sprite,
+        axis: mp.axis,
+        originX: px,
+        originY: py,
+        distance: mp.distance,
+        speed: mp.speed,
+        pauseMs: mp.pauseMs,
+        dir: 1,
+        progress: 0,
+        pausedUntil: 0,
+        lastX: px,
+        lastY: py,
+        sinkAfterMs: mp.sinkAfterMs,
+        standStartMs: null,
+        sunkUntil: 0,
+      })
+    }
+
+    // M6: Updraft wind columns (lift Flits while gliding!)
+    for (const up of panel.updrafts ?? []) {
+      const ux = bounds.startX + panel.width * up.xRatio
+      const uy = GROUND_Y - up.height / 2
+      const gfx = this.add
+        .rectangle(ux, uy, up.width, up.height, 0x00a8e8, 0.22)
+        .setStrokeStyle(2, 0x00a8e8, 0.7)
+        .setDepth(2)
+      const label = this.add
+        .text(ux, uy - up.height / 2 + 14, '↑↑↑', {
+          fontFamily: 'Fredoka, sans-serif',
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#00A8E8',
+        })
+        .setOrigin(0.5)
+        .setDepth(3)
+      this.updrafts.push({
+        x: ux,
+        y: uy,
+        width: up.width,
+        height: up.height,
+        onBeat: Boolean(up.onBeat),
+        gfx,
+        label,
+      })
+    }
+
+    // M7: Rhythm blocks (120 bpm synced to AudioContext.currentTime)
+    for (const rb of panel.rhythmBlocks ?? []) {
+      const px = bounds.startX + panel.width * rb.xRatio
+      const py = GROUND_Y - rb.elevation
+      const sprite = this.rhythmBlocksGroup.create(px, py, 'rhythm_block') as Phaser.Physics.Arcade.Image
+      sprite.setDisplaySize(rb.width, 24).setDepth(5)
+      const b = sprite.body as Phaser.Physics.Arcade.Body
+      b.setAllowGravity(false)
+      b.setImmovable(true)
+      this.rhythmBlocks.push({
+        sprite,
+        beatsOn: rb.beatsOn,
+        beatsOff: rb.beatsOff,
+        phase: rb.phase,
+      })
+    }
+
+    // M7: Crumble clouds (dissolve after standing, respawn)
+    for (const cr of panel.crumbles ?? []) {
+      const px = bounds.startX + panel.width * cr.xRatio
+      const py = GROUND_Y - cr.elevation
+      const sprite = this.crumblesGroup.create(px, py, 'crumble_cloud') as Phaser.Physics.Arcade.Image
+      sprite.setDisplaySize(cr.width, 24).setDepth(5)
+      const b = sprite.body as Phaser.Physics.Arcade.Body
+      b.setAllowGravity(false)
+      b.setImmovable(true)
+      this.crumbles.push({
+        sprite,
+        crumbleMs: cr.crumbleMs,
+        respawnMs: cr.respawnMs,
+        originX: px,
+        state: 'solid',
+        stateUntil: 0,
+      })
+    }
+
+    // M7: Switches (disable hazard groups)
+    for (const sw of panel.switches ?? []) {
+      const sx = bounds.startX + panel.width * sw.xRatio
+      const sy = GROUND_Y - sw.elevation
+      const sprite = this.switchesGroup.create(sx, sy, 'switch_off') as Phaser.Physics.Arcade.Image
+      sprite.refreshBody().setDepth(7)
+      this.switches.push({ sprite, targets: sw.targets, pressed: false })
+    }
+
+    // M7: Hazards (komeet, bliksem, laser — all with >= 800 ms telegraph)
+    for (const hz of panel.hazards ?? []) {
+      const hx = bounds.startX + panel.width * hz.xRatio
+      this.hazards.push({
+        def: hz,
+        panelIndex: panel.index,
+        x: hx,
+        width: hz.width ?? 28,
+        nextTriggerAt: this.time.now + 1200 + (hz.phaseMs ?? 0),
+      })
+    }
+
     for (const bw of panel.breakableWalls ?? []) {
       const wx = bounds.startX + panel.width * bw.xRatio
       const h = bw.height ?? 96
@@ -589,43 +950,55 @@ export class PanelRunScene extends Phaser.Scene {
 
     for (const e of panel.enemies) {
       const ex = bounds.startX + panel.width * e.xRatio
-      const isCloud = e.kind === 'knetter_wolk' || e.kind === 'donder_wolk'
-      const ey = isCloud ? GROUND_Y - (e.elevation ?? 120) : GROUND_Y - 28
-      const textureKey =
-        isCloud && this.textures.exists('knetter_wolk') ? 'knetter_wolk' : 'vonk_kruiper'
+      const isFlying =
+        e.kind === 'knetter_wolk' || e.kind === 'donder_wolk' || e.kind === 'meeuw_drone'
+      const ey = isFlying ? GROUND_Y - (e.elevation ?? 125) : GROUND_Y - 28
+      const textureKey = this.textures.exists(e.kind) ? e.kind : 'vonk_kruiper'
       const enemy = this.physics.add.sprite(ex, ey, textureKey) as EnemySprite
-      enemy.setDisplaySize(isCloud ? 62 : 50, isCloud ? 52 : 56)
+      const w = isFlying ? 62 : 52
+      const h = e.kind === 'meeuw_drone' ? 42 : isFlying ? 54 : 58
+      enemy.setDisplaySize(w, h)
       enemy.setDepth(12)
       const bBody = enemy.body as Phaser.Physics.Arcade.Body
       bBody.setAllowGravity(false)
       bBody.setSize(enemy.width * 0.66, enemy.height * 0.66)
       enemy.enemyKind = e.kind
+      enemy.panelIndex = panel.index
       enemy.baseY = ey
       enemy.minX = Math.max(bounds.startX + 42, ex - e.patrolWidth / 2)
       enemy.maxX = Math.min(bounds.endX - 42, ex + e.patrolWidth / 2)
       enemy.patrolSpeed = -Math.abs(e.speed)
       enemy.phaseOffset = ex * 0.02
+      enemy.telegraphMs = Math.max(800, e.telegraphMs ?? 850)
+      enemy.nextActionAt = this.time.now + 1500 + ((ex * 7) % 900)
       this.enemies.push(enemy)
     }
 
-    // 2-Phase Boss spawn with Phase 2 Power Shield!
+    // 2- or 3-Phase Boss spawn with unique per-chapter sprite & Power Shield!
     if (panel.boss) {
       this.bossArena = bounds
       const bx = bounds.endX - 180
-      const bossKey = this.textures.exists('boss_mega_vonk') ? 'boss_mega_vonk' : 'vonk_kruiper'
+      const chapterBossKey = `boss_${this.cfg.level.chapterId}`
+      const bossKey = this.textures.exists(chapterBossKey) ? chapterBossKey : 'vonk_kruiper'
       const boss = this.physics.add.sprite(bx, GROUND_Y - 56, bossKey) as BossSprite
-      boss.setDisplaySize(104, 112)
+      boss.setDisplaySize(108, 116)
       boss.setDepth(15)
       const bBody = boss.body as Phaser.Physics.Arcade.Body
       bBody.setAllowGravity(false)
       bBody.setSize(boss.width * 0.72, boss.height * 0.78)
-      const p1Hits = panel.boss.phases?.[0]?.hitsToClear ?? Math.max(1, panel.boss.maxHits - 1)
+
+      const phases = panel.boss.phases ?? [
+        { pattern: 'patrol', hitsToClear: Math.max(1, panel.boss.maxHits - 1), shield: false },
+        { pattern: 'shield', hitsToClear: 1, shield: true },
+      ]
       boss.bossName = panel.boss.name
       boss.hp = panel.boss.maxHits
       boss.maxHp = panel.boss.maxHits
       boss.phase = 1
-      boss.phase1HitsLeft = p1Hits
-      boss.shieldActive = false
+      boss.totalPhases = phases.length
+      boss.phaseHitsRemaining = phases.map((ph) => ph.hitsToClear)
+      boss.phaseShields = phases.map((ph) => Boolean(ph.shield))
+      boss.shieldActive = Boolean(phases[0]?.shield)
       boss.minX = Math.max(bounds.startX + 120, bx - panel.boss.patrolWidth / 2)
       boss.maxX = Math.min(bounds.endX - 110, bx + panel.boss.patrolWidth / 2)
       boss.patrolSpeed = -Math.abs(panel.boss.speed)
@@ -634,10 +1007,10 @@ export class PanelRunScene extends Phaser.Scene {
       this.boss = boss
 
       this.bossShieldRing = this.add
-        .circle(bx, GROUND_Y - 56, 68, 0x00a8e8, 0.24)
+        .circle(bx, GROUND_Y - 56, 70, 0x00a8e8, 0.24)
         .setStrokeStyle(5, 0x00a8e8)
         .setDepth(16)
-        .setVisible(false)
+        .setVisible(boss.shieldActive)
     }
 
     if (isFinalPanel) {
@@ -729,6 +1102,59 @@ export class PanelRunScene extends Phaser.Scene {
   public triggerSuperPower(): void {
     if (this.paused || this.finished) return
     if (this.superCharges <= 0 || this.time.now < this.superActiveUntil) return
+
+    // Chapter 6 Finale Phase 3: Fire all weekly Superdrankjes charges as lightning fireworks!
+    if (
+      this.boss &&
+      !this.boss.defeated &&
+      this.boss.totalPhases >= 3 &&
+      this.boss.phase === 3 &&
+      this.boss.shieldActive &&
+      this.bossArena &&
+      this.currentPanel === this.bossArena.index
+    ) {
+      const boltsToFire = Math.max(1, this.superCharges)
+      this.superCharges = 0
+      this.superActiveUntil = this.time.now + 2400
+      this.boss.shieldActive = false
+      this.bossShieldRing?.setVisible(false)
+      gameAudio.superPower()
+      this.spawnPopText(
+        this.boss.x,
+        this.boss.y - 64,
+        `BLIKSEM-VUURWERK! (${boltsToFire}×)`,
+        '#141414',
+        '#FFD60A',
+      )
+      for (let i = 0; i < Math.min(boltsToFire, 8); i++) {
+        this.time.delayedCall(i * 120, () => {
+          if (!this.boss || this.boss.defeated) return
+          gameAudio.bolt()
+          if (!this.cfg.reducedMotion) {
+            this.cameras.main.flash(90, 255, 214, 10)
+            this.cameras.main.shake(100, 0.008)
+          }
+          const beam = this.add
+            .line(0, 0, this.player.x, this.player.y, this.boss.x, this.boss.y, 0xffd60a, 1)
+            .setLineWidth(6)
+            .setDepth(25)
+          this.time.delayedCall(110, () => beam.destroy())
+        })
+      }
+      this.time.delayedCall(Math.min(boltsToFire, 8) * 120 + 180, () => {
+        if (!this.boss || this.boss.defeated) return
+        this.boss.hp = 0
+        this.boss.defeated = true
+        this.boss.disableBody(true, true)
+        this.sparksCount += 25
+        this.spawnPopText(this.boss.x, this.boss.y - 46, 'BLIKSEMSTAD GERED!', '#FFFFFF', '#E62E2D')
+        this.emitHud()
+        this.completeLevel()
+      })
+      this.emitHud()
+      return
+    }
+
     this.superCharges -= 1
     this.superActiveUntil = this.time.now + 1700
     gameAudio.superPower()
@@ -821,15 +1247,20 @@ export class PanelRunScene extends Phaser.Scene {
         return
       }
 
-      // Transition from Phase 1 -> Phase 2 (activate blue Power Shield!)
-      if (boss.phase === 1) {
-        boss.phase1HitsLeft -= 1
-        if (boss.phase1HitsLeft <= 0) {
-          boss.phase = 2
-          boss.shieldActive = true
-          boss.nextAttackAt = this.time.now + 1400
-          this.bossShieldRing?.setVisible(true)
-          this.spawnPopText(boss.x, boss.y - 54, 'FASE 2: STROOMSCHILD!', '#FFFFFF', '#00A8E8')
+      // Transition between phases (supports 2-phase bosses & 3-phase Dr. Duister finale)
+      const phaseIdx = boss.phase - 1
+      if (phaseIdx < boss.phaseHitsRemaining.length) {
+        boss.phaseHitsRemaining[phaseIdx] -= 1
+        if (boss.phaseHitsRemaining[phaseIdx] <= 0 && boss.phase < boss.totalPhases) {
+          boss.phase += 1
+          const nextShield = Boolean(boss.phaseShields[boss.phase - 1])
+          boss.shieldActive = nextShield
+          boss.nextAttackAt = this.time.now + 1300
+          this.bossShieldRing?.setVisible(nextShield)
+          const label = nextShield
+            ? `FASE ${boss.phase}: STROOMSCHILD!`
+            : `FASE ${boss.phase}: PAS OP!`
+          this.spawnPopText(boss.x, boss.y - 54, label, '#FFFFFF', '#00A8E8')
           this.emitHud()
           return
         }
@@ -1005,6 +1436,170 @@ export class PanelRunScene extends Phaser.Scene {
       body.setVelocityY(Math.min(body.velocity.y, 135))
     }
 
+    // Record Flits's position history for Schaduw-Bot (2.0s mirror delay)
+    this.playerHistory.push({ t: this.time.now, x: this.player.x, y: this.player.y })
+    const cutoff = this.time.now - 2600
+    while (this.playerHistory.length > 0 && this.playerHistory[0].t < cutoff) {
+      this.playerHistory.shift()
+    }
+
+    const dt = delta / 1000
+    const audioClock = getAudioClockSeconds()
+    const beatFloat = audioClock * 2 // 120 bpm = 2 beats/sec
+    const beatIndex = Math.floor(beatFloat)
+    const beatFrac = beatFloat - beatIndex
+
+    // M6: Moving platforms (boats, cranes, sinking ferries) + player carry
+    for (const mp of this.movingPlatforms) {
+      mp.lastX = mp.sprite.x
+      mp.lastY = mp.sprite.y
+      const mb = mp.sprite.body as Phaser.Physics.Arcade.Body
+      if (mp.sunkUntil > 0) {
+        if (this.time.now >= mp.sunkUntil) {
+          mp.sunkUntil = 0
+          mp.standStartMs = null
+          mp.sprite.setPosition(mp.originX, mp.originY).setVisible(true).setAlpha(1)
+          mb.enable = true
+        }
+        continue
+      }
+
+      if (mp.sinkAfterMs) {
+        if (this.standingOnMoving === mp) {
+          if (mp.standStartMs === null) mp.standStartMs = this.time.now
+          const elapsed = this.time.now - mp.standStartMs
+          if (elapsed > mp.sinkAfterMs * 0.5) {
+            mp.sprite.setAlpha(0.65)
+            mp.sprite.y += 28 * dt
+          }
+          if (elapsed >= mp.sinkAfterMs) {
+            mp.sunkUntil = this.time.now + 2800
+            mp.sprite.setVisible(false)
+            mb.enable = false
+            continue
+          }
+        } else {
+          mp.standStartMs = null
+          mp.sprite.setAlpha(1)
+        }
+      }
+
+      if (this.time.now >= mp.pausedUntil && mp.distance > 0) {
+        mp.progress += mp.speed * dt * mp.dir
+        if (mp.progress >= mp.distance) {
+          mp.progress = mp.distance
+          mp.dir = -1
+          mp.pausedUntil = this.time.now + mp.pauseMs
+        } else if (mp.progress <= 0) {
+          mp.progress = 0
+          mp.dir = 1
+          mp.pausedUntil = this.time.now + mp.pauseMs
+        }
+        if (mp.axis === 'x') mp.sprite.x = mp.originX + mp.progress
+        else mp.sprite.y = mp.originY - mp.progress
+      }
+
+      if (this.standingOnMoving === mp) {
+        this.player.x += mp.sprite.x - mp.lastX
+        this.player.y += mp.sprite.y - mp.lastY
+      }
+    }
+    this.standingOnMoving = null
+
+    // M6: Updraft wind columns (lift Flits while gliding!)
+    for (const up of this.updrafts) {
+      const active = !up.onBeat || beatIndex % 4 < 2
+      up.gfx.setAlpha(active ? 0.28 : 0.06)
+      up.label.setVisible(active)
+      if (!active) continue
+      const inX = Math.abs(this.player.x - up.x) <= up.width / 2 + 12
+      const inY =
+        this.player.y <= GROUND_Y && this.player.y >= GROUND_Y - up.height - 20
+      if (inX && inY && holdingJump) {
+        body.setVelocityY(Math.max(-290, body.velocity.y - 32))
+      }
+    }
+
+    // M7: Rhythm blocks (120 bpm synced to AudioContext.currentTime, blink 0.5 beat before off)
+    for (const rb of this.rhythmBlocks) {
+      const cycle = Math.max(1, rb.beatsOn + rb.beatsOff)
+      const stepInCycle = ((beatIndex + rb.phase) % cycle + cycle) % cycle
+      const isSolid = stepInCycle < rb.beatsOn
+      const aboutToTurnOff = isSolid && stepInCycle === rb.beatsOn - 1 && beatFrac >= 0.5
+      const b = rb.sprite.body as Phaser.Physics.Arcade.Body
+      b.enable = isSolid
+      if (!isSolid) {
+        rb.sprite.setAlpha(0.18)
+      } else if (aboutToTurnOff) {
+        rb.sprite.setAlpha(Math.floor(beatFrac * 10) % 2 === 0 ? 0.5 : 1)
+      } else {
+        rb.sprite.setAlpha(1)
+      }
+    }
+
+    // M7: Crumble clouds
+    for (const cr of this.crumbles) {
+      const b = cr.sprite.body as Phaser.Physics.Arcade.Body
+      if (cr.state === 'shaking') {
+        if (!this.cfg.reducedMotion) {
+          cr.sprite.x = cr.originX + Math.sin(this.time.now * 0.06) * 3
+        }
+        if (this.time.now >= cr.stateUntil) {
+          cr.state = 'gone'
+          cr.stateUntil = this.time.now + cr.respawnMs
+          cr.sprite.setVisible(false)
+          b.enable = false
+        }
+      } else if (cr.state === 'gone' && this.time.now >= cr.stateUntil) {
+        cr.state = 'solid'
+        cr.sprite.setPosition(cr.originX, cr.sprite.y).clearTint().setVisible(true)
+        b.enable = true
+      }
+    }
+
+    // M7: Periodic hazards (komeet, bliksem, laser) with >= 800 ms telegraphs
+    for (const hz of this.hazards) {
+      if (hz.def.groupId && this.disabledHazardGroups.has(hz.def.groupId)) continue
+      if (hz.panelIndex !== this.currentPanel) continue
+      if (this.time.now < hz.nextTriggerAt) continue
+      hz.nextTriggerAt = this.time.now + Math.max(1800, hz.def.periodMs)
+      const teleY = hz.def.kind === 'komeet' ? GROUND_Y - 10 : GROUND_Y - 120
+      this.spawnTelegraph(hz.x, teleY, Math.max(36, hz.width), hz.def.telegraphMs, () => {
+        if (hz.def.groupId && this.disabledHazardGroups.has(hz.def.groupId)) return
+        if (hz.def.kind === 'komeet') {
+          const comet = this.hazardsGroup.create(hz.x, 36, 'comet_proj') as Phaser.Physics.Arcade.Image
+          comet.setData('destructible', true).setDepth(14)
+          const cb = comet.body as Phaser.Physics.Arcade.Body
+          cb.setVelocityY(360)
+          this.time.delayedCall(1500, () => {
+            if (comet.active) comet.destroy()
+          })
+        } else if (hz.def.kind === 'bliksem') {
+          const bolt = this.hazardsGroup.create(
+            hz.x,
+            GROUND_Y - 150,
+            'lightning_bolt',
+          ) as Phaser.Physics.Arcade.Image
+          bolt.setDepth(14)
+          this.time.delayedCall(Math.max(250, hz.def.activeMs), () => {
+            if (bolt.active) bolt.destroy()
+          })
+        } else if (hz.def.kind === 'laser') {
+          const laser = this.hazardsGroup.create(
+            hz.x,
+            GROUND_Y - 130,
+            'laser_beam',
+          ) as Phaser.Physics.Arcade.Image
+          laser.setDepth(14)
+          hz.beam = laser
+          this.time.delayedCall(Math.max(400, hz.def.activeMs), () => {
+            if (laser.active) laser.destroy()
+            if (hz.beam === laser) hz.beam = undefined
+          })
+        }
+      })
+    }
+
     if (!this.cfg.reducedMotion) {
       this.player.setAngle(
         body.blocked.down
@@ -1033,9 +1628,23 @@ export class PanelRunScene extends Phaser.Scene {
       }
     }
 
-    const dt = delta / 1000
     for (const enemy of this.enemies) {
       if (enemy.defeated) continue
+
+      // M7: Schaduw-Bot mirrors Flits's position with a 2.0s delay inside its panel
+      if (enemy.enemyKind === 'schaduw_bot') {
+        if (enemy.panelIndex === this.currentPanel) {
+          const targetT = this.time.now - 2000
+          const sample = this.playerHistory.find((h) => h.t >= targetT)
+          if (sample) {
+            const clampedX = Phaser.Math.Clamp(sample.x, enemy.minX, enemy.maxX)
+            enemy.x = Phaser.Math.Linear(enemy.x, clampedX, Math.min(1, dt * 6))
+            enemy.y = Phaser.Math.Linear(enemy.y, sample.y, Math.min(1, dt * 6))
+          }
+        }
+        continue
+      }
+
       enemy.x += enemy.patrolSpeed * dt
       if (enemy.x <= enemy.minX) {
         enemy.x = enemy.minX
@@ -1046,8 +1655,66 @@ export class PanelRunScene extends Phaser.Scene {
         enemy.patrolSpeed = -Math.abs(enemy.patrolSpeed)
         enemy.setFlipX(false)
       }
-      if ((enemy.enemyKind === 'knetter_wolk' || enemy.enemyKind === 'donder_wolk') && !this.cfg.reducedMotion) {
+
+      if (enemy.enemyKind === 'knetter_wolk' && !this.cfg.reducedMotion) {
         enemy.y = enemy.baseY + Math.sin(this.time.now * 0.004 + enemy.phaseOffset) * 16
+      } else if (enemy.enemyKind === 'kometen_bot') {
+        // Fast roll + energetic bounce arc!
+        const hop = Math.abs(Math.sin(this.time.now * 0.006 + enemy.phaseOffset)) * 58
+        enemy.y = enemy.baseY - hop
+      } else if (enemy.enemyKind === 'meeuw_drone') {
+        if (enemy.divingUntil && this.time.now < enemy.divingUntil) {
+          const p = 1 - (enemy.divingUntil - this.time.now) / 900
+          enemy.y = enemy.baseY + Math.sin(p * Math.PI) * 95
+        } else {
+          enemy.y = enemy.baseY + Math.sin(this.time.now * 0.005 + enemy.phaseOffset) * 10
+          if (enemy.panelIndex === this.currentPanel && this.time.now >= enemy.nextActionAt) {
+            enemy.nextActionAt = this.time.now + 3200
+            this.spawnTelegraph(enemy.x, GROUND_Y - 12, 64, enemy.telegraphMs, () => {
+              if (!enemy.defeated) enemy.divingUntil = this.time.now + 900
+            })
+          }
+        }
+      } else if (enemy.enemyKind === 'sproei_bot') {
+        if (enemy.panelIndex === this.currentPanel && this.time.now >= enemy.nextActionAt) {
+          enemy.nextActionAt = this.time.now + 2400
+          const dir = this.player.x < enemy.x ? -1 : 1
+          this.spawnTelegraph(enemy.x + dir * 24, enemy.y - 16, 44, enemy.telegraphMs, () => {
+            if (enemy.defeated) return
+            const drop = this.shockwavesGroup.create(
+              enemy.x + dir * 20,
+              enemy.y - 12,
+              'water_drop',
+            ) as Phaser.Physics.Arcade.Image
+            drop.setDepth(13)
+            const db = drop.body as Phaser.Physics.Arcade.Body
+            db.setAllowGravity(true)
+            db.setVelocity(dir * 165, -260)
+            this.time.delayedCall(2200, () => {
+              if (drop.active) drop.destroy()
+            })
+          })
+        }
+      } else if (enemy.enemyKind === 'donder_wolk') {
+        if (!this.cfg.reducedMotion) {
+          enemy.y = enemy.baseY + Math.sin(this.time.now * 0.004 + enemy.phaseOffset) * 14
+        }
+        if (enemy.panelIndex === this.currentPanel && this.time.now >= enemy.nextActionAt) {
+          enemy.nextActionAt = this.time.now + 3100
+          const strikeX = enemy.x
+          this.spawnTelegraph(strikeX, GROUND_Y - 110, 32, Math.max(900, enemy.telegraphMs), () => {
+            if (enemy.defeated) return
+            const bolt = this.hazardsGroup.create(
+              strikeX,
+              GROUND_Y - 150,
+              'lightning_bolt',
+            ) as Phaser.Physics.Arcade.Image
+            bolt.setDepth(14)
+            this.time.delayedCall(450, () => {
+              if (bolt.active) bolt.destroy()
+            })
+          })
+        }
       }
     }
 

@@ -101,19 +101,19 @@ describe('powerLoadoutForDay & level unlock (M1)', () => {
     ).toBe(true)
   })
 
-  it('defines all 6 chapters (20 levels) culminating in Dr. Duister finale', () => {
+  it('defines all 6 chapters (30 levels) culminating in Dr. Duister 3-phase finale', () => {
     const season = season1Raw as SeasonDef
     expect(season.chapters).toHaveLength(6)
     const totalLevels = season.chapters.reduce((sum, ch) => sum + ch.levels.length, 0)
-    expect(totalLevels).toBe(20)
+    expect(totalLevels).toBe(30)
     const ch1 = season.chapters[0]
     expect(ch1.levels[4].panels[4].boss?.name).toBe('Mega-Vonk')
-    const finale = season.chapters[5].levels[2]
+    const finale = season.chapters[5].levels[4]
     expect(finale.isBossLevel).toBe(true)
     expect(finale.panels[4].boss?.name).toBe('Dr. Duister')
-    expect(finale.panels[4].boss?.maxHits).toBe(4)
+    expect(finale.panels[4].boss?.maxHits).toBe(5)
     for (const ch of season.chapters) {
-      expect(ch.levels.length).toBeGreaterThanOrEqual(3)
+      expect(ch.levels).toHaveLength(5)
       for (const lvl of ch.levels) {
         expect(lvl.panels).toHaveLength(5)
         expect(lvl.storyCard.lines.length).toBeGreaterThanOrEqual(3)

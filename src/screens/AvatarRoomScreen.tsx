@@ -5,13 +5,14 @@ import { ComicBolt } from '@/components/ComicIcons'
 import { HeroAvatar } from '@/components/HeroAvatar'
 import { StreakCalendar } from '@/components/StreakCalendar'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { parseGear } from '@/lib/economy'
+import { parseGear, SHOP_ITEMS } from '@/lib/economy'
 import { todayISO } from '@/lib/dates'
 import {
   AVATAR_STAGES,
   avatarStageForLevel,
   dayTotal,
   levelForXp,
+  xpForLevel,
   xpProgressInLevel,
   zoneFor,
 } from '@/lib/gamification'
@@ -28,6 +29,14 @@ export function AvatarRoomScreen() {
   const level = levelForXp(hero.xp)
   const { current, needed } = xpProgressInLevel(hero.xp)
   const stage = avatarStageForLevel(level)
+  const nextStage = AVATAR_STAGES.find((s) => s.level > level) ?? null
+  const xpToNextStage = nextStage ? Math.max(0, xpForLevel(nextStage.level) - hero.xp) : 0
+  const ownedSet = new Set(gear.owned)
+  const nextShopItem =
+    [...SHOP_ITEMS]
+      .filter((item) => !ownedSet.has(item.id))
+      .sort((a, b) => a.price - b.price)[0] ?? null
+  const coins = hero.coins ?? 0
   const total = dayTotal(entries, todayISO())
   const state = entries.some((e) => e.date === todayISO())
     ? zoneFor(total, Number(hero.daily_protein_limit))
@@ -86,6 +95,64 @@ export function AvatarRoomScreen() {
           />
         </div>
       </div>
+
+      {/* Volgende upgrade preview (next Avatar Stage + next Shop gear) */}
+      {(nextStage || nextShopItem) && (
+        <section
+          className="comic-panel flex flex-col gap-2.5 bg-white p-4"
+          aria-label="Volgende upgrade"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="comic-heading text-base text-ink">🔮 Volgende upgrade</h2>
+            <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-[10px] font-black uppercase text-ink">
+              Binnenkort
+            </span>
+          </div>
+
+          {nextStage && (
+            <div className="flex items-center gap-3 rounded-[8px] border-2 border-ink bg-paper p-2.5">
+              <span
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-2 border-ink bg-white text-xl shadow-comic-sm"
+                aria-hidden="true"
+              >
+                🦸
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-sm font-black text-ink">
+                  Level {nextStage.level}: {nextStage.label}
+                </div>
+                <div className="text-xs font-bold text-stone-600">
+                  Nog {xpToNextStage} XP te gaan!
+                </div>
+              </div>
+            </div>
+          )}
+
+          {nextShopItem && (
+            <Link
+              to="/shop"
+              className="flex items-center gap-3 rounded-[8px] border-2 border-ink bg-paper p-2.5 transition active:translate-y-0.5"
+            >
+              <span
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-2 border-ink bg-comic-yellow text-xl shadow-comic-sm"
+                aria-hidden="true"
+              >
+                {nextShopItem.emoji}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-sm font-black text-ink">
+                  {nextShopItem.name}
+                </div>
+                <div className="text-xs font-bold text-stone-600">
+                  {coins >= nextShopItem.price
+                    ? 'Nu te koop in de Heldenwinkel! →'
+                    : `Nog ${nextShopItem.price - coins} ⭐ sparen (kost ⭐ ${nextShopItem.price})`}
+                </div>
+              </div>
+            </Link>
+          )}
+        </section>
+      )}
 
       {/* Main Stripgame + Shop + Oude Arcade */}
       <nav className="flex flex-col gap-3" aria-label="Stripgame, winkel en oude arcade">

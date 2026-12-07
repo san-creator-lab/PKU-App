@@ -8,6 +8,7 @@ import { FuelTank } from '@/components/FuelTank'
 import { HeroAvatar, type AvatarState } from '@/components/HeroAvatar'
 import { MealCard } from '@/components/MealCard'
 import { MissionsPanel } from '@/components/MissionsPanel'
+import { MorningMissionReport } from '@/components/MorningMissionReport'
 import { SpeechBubble } from '@/components/SpeechBubble'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { usePullToRefresh } from '@/hooks/usePullToRefresh'
@@ -432,6 +433,8 @@ export function HeroDashboard() {
           </div>
         </div>
       </Link>
+
+      <MorningMissionReport />
     </div>
   )
 }

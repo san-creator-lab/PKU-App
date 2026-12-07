@@ -1,10 +1,69 @@
 import { motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { BADGES, type BadgeDef } from '@/lib/gamification'
+import { parseGear } from '@/lib/economy'
+import { BADGES, levelForXp, type BadgeDef } from '@/lib/gamification'
 import { buzz } from '@/lib/haptics'
 import { sfx } from '@/lib/sfx'
 import { speak } from '@/lib/voice'
+
+interface BadgeProgress {
+  current: number
+  target: number
+  label: string
+}
+
+function progressForBadge(
+  type: string,
+  ctx: {
+    streak: number
+    level: number
+    coins: number
+    entriesCount: number
+    hiscore: number
+    jumpHiscore: number
+    scansCount: number
+  },
+): BadgeProgress | null {
+  switch (type) {
+    case 'first_log':
+      return { current: Math.min(1, ctx.entriesCount), target: 1, label: 'logs' }
+    case 'century_hero':
+      return { current: Math.min(100, ctx.entriesCount), target: 100, label: 'logs' }
+    case 'streak_3':
+      return { current: Math.min(3, ctx.streak), target: 3, label: 'dagen' }
+    case 'streak_7':
+      return { current: Math.min(7, ctx.streak), target: 7, label: 'dagen' }
+    case 'streak_14':
+      return { current: Math.min(14, ctx.streak), target: 14, label: 'dagen' }
+    case 'streak_30':
+      return { current: Math.min(30, ctx.streak), target: 30, label: 'dagen' }
+    case 'streak_60':
+      return { current: Math.min(60, ctx.streak), target: 60, label: 'dagen' }
+    case 'level_5':
+      return { current: Math.min(5, ctx.level), target: 5, label: 'level' }
+    case 'level_10':
+      return { current: Math.min(10, ctx.level), target: 10, label: 'level' }
+    case 'level_20':
+      return { current: Math.min(20, ctx.level), target: 20, label: 'level' }
+    case 'rich_100':
+      return { current: Math.min(100, ctx.coins), target: 100, label: '⭐' }
+    case 'rich_500':
+      return { current: Math.min(500, ctx.coins), target: 500, label: '⭐' }
+    case 'gamer_100':
+      return { current: Math.min(100, ctx.hiscore), target: 100, label: 'pt' }
+    case 'gamer_250':
+      return { current: Math.min(250, ctx.hiscore), target: 250, label: 'pt' }
+    case 'jumper_300':
+      return { current: Math.min(300, ctx.jumpHiscore), target: 300, label: 'pt' }
+    case 'scanner_rookie':
+      return { current: Math.min(1, ctx.scansCount), target: 1, label: 'scans' }
+    case 'scanner_pro':
+      return { current: Math.min(10, ctx.scansCount), target: 10, label: 'scans' }
+    default:
+      return null
+  }
+}
 
 type Rarity = 'gewoon' | 'zeldzaam' | 'legendarisch'
 
@@ -68,9 +127,11 @@ const RARITY_STYLE: Record<
  */
 export function BadgeHallScreen() {
   const badges = useAppStore((s) => s.badges)
+  const entries = useAppStore((s) => s.entries)
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
   const hero = heroProfileOf({ familyProfiles, myProfile })
+  const gear = parseGear(hero)
 
   const earned = useMemo(() => {
     const map = new Map<string, string>()
@@ -79,6 +140,33 @@ export function BadgeHallScreen() {
     }
     return map
   }, [badges, hero])
+
+  const progressCtx = useMemo(
+    () => ({
+      streak: hero?.streak_current ?? 0,
+      level: levelForXp(hero?.xp ?? 0),
+      coins: hero?.coins ?? 0,
+      entriesCount: entries.length,
+      hiscore: gear.stats.hiscore,
+      jumpHiscore: gear.stats.jumpHiscore,
+      scansCount: entries.filter((e) => e.source === 'scan').length,
+    }),
+    [hero, entries, gear.stats.hiscore, gear.stats.jumpHiscore],
+  )
+
+  const closestLocked = useMemo(() => {
+    let best: { badge: BadgeDef; prog: BadgeProgress; ratio: number } | null = null
+    for (const b of BADGES) {
+      if (earned.has(b.type)) continue
+      const prog = progressForBadge(b.type, progressCtx)
+      if (!prog) continue
+      const ratio = prog.current / prog.target
+      if (!best || ratio > best.ratio) {
+        best = { badge: b, prog, ratio }
+      }
+    }
+    return best
+  }, [earned, progressCtx])
 
   const pct = Math.round((earned.size / BADGES.length) * 100)
 
@@ -101,12 +189,50 @@ export function BadgeHallScreen() {
         </div>
       </header>
 
+      {closestLocked && (
+        <section
+          className="comic-panel flex items-center gap-3 bg-white p-3.5"
+          aria-label="Volgende kaart om vrij te spelen"
+        >
+          <span
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border-2 border-ink bg-comic-yellow text-2xl shadow-comic-sm"
+            aria-hidden="true"
+          >
+            {closestLocked.badge.emoji}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-[11px] font-black uppercase tracking-wider text-comic-red">
+                🔥 Bijna binnen!
+              </span>
+              <span className="font-display text-xs font-black tabular-nums text-ink">
+                {closestLocked.prog.current}/{closestLocked.prog.target} {closestLocked.prog.label}
+              </span>
+            </div>
+            <div className="comic-heading truncate text-base text-ink">
+              {closestLocked.badge.name}
+            </div>
+            <div className="mt-1 h-2.5 w-full overflow-hidden rounded-[2px] border-2 border-ink bg-paper">
+              <div
+                className="h-full bg-comic-green"
+                style={{ width: `${Math.round(closestLocked.ratio * 100)}%` }}
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      <p className="text-center text-xs font-bold text-stone-600">
+        Tik op een kaart om hem 3D om te draaien!
+      </p>
+
       <div className="grid grid-cols-2 gap-3.5">
         {BADGES.map((badge, i) => (
           <CollectibleCard
             key={badge.type}
             badge={badge}
             earnedAt={earned.get(badge.type)}
+            progress={progressForBadge(badge.type, progressCtx)}
             index={i}
           />
         ))}
@@ -118,10 +244,12 @@ export function BadgeHallScreen() {
 function CollectibleCard({
   badge,
   earnedAt,
+  progress,
   index,
 }: {
   badge: BadgeDef
   earnedAt?: string
+  progress: BadgeProgress | null
   index: number
 }) {
   const [flipped, setFlipped] = useState(false)
@@ -229,6 +357,18 @@ function CollectibleCard({
             <span className="mt-1 rounded border-2 border-ink bg-comic-green px-2 py-0.5 font-display text-[11px] font-black text-ink">
               ✓ Gehaald op {new Date(earnedAt!).toLocaleDateString('nl-NL')}
             </span>
+          ) : progress ? (
+            <div className="mt-1 w-full">
+              <div className="mb-1 font-display text-[11px] font-black tabular-nums text-ink">
+                {progress.current}/{progress.target} {progress.label}
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-[2px] border-2 border-ink bg-paper">
+                <div
+                  className="h-full bg-comic-yellow"
+                  style={{ width: `${Math.round((progress.current / progress.target) * 100)}%` }}
+                />
+              </div>
+            </div>
           ) : (
             <span className="mt-1 rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-[11px] font-black text-ink">
               Nog te verdienen!

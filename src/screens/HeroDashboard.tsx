@@ -386,13 +386,21 @@ export function HeroDashboard() {
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowMoreMissions((v) => !v)}
-          className="rounded-[6px] border-2 border-ink bg-white px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
-        >
-          🎯 Missies &amp; Dagboek ({todayEntries.length}) {showMoreMissions ? '▴' : '▾'}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <Link
+            to="/schrift"
+            className="rounded-[6px] border-2 border-ink bg-[#FFFDF4] px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
+          >
+            📓 Schrift
+          </Link>
+          <button
+            type="button"
+            onClick={() => setShowMoreMissions((v) => !v)}
+            className="rounded-[6px] border-2 border-ink bg-white px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
+          >
+            🎯 Missies &amp; Dagboek ({todayEntries.length}) {showMoreMissions ? '▴' : '▾'}
+          </button>
+        </div>
       </div>
 
       {showMoreMissions && (

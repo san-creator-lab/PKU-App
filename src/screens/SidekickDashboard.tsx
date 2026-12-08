@@ -256,6 +256,18 @@ export function SidekickDashboard() {
 
       {/* management links */}
       <nav className="grid grid-cols-2 gap-3" aria-label="Beheer">
+        <Link
+          to="/schrift?ouders=1"
+          className="glass-card col-span-2 flex min-h-[60px] items-center justify-between gap-3 bg-[#FFFDF4] p-4"
+        >
+          <span className="flex items-center gap-3">
+            <span className="text-2xl" aria-hidden="true">📓</span>
+            <span className="font-display font-black text-ink">
+              Handgeschreven Eetschrift (per dag)
+            </span>
+          </span>
+          <span className="font-display text-sm font-black text-ink">→</span>
+        </Link>
         <Link to="/hq/history" className="glass-card flex min-h-[64px] items-center gap-3 p-4">
           <span className="text-2xl" aria-hidden="true">📜</span>
           <span className="font-display font-semibold">Geschiedenis</span>

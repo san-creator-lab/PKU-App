@@ -101,8 +101,16 @@ export function HistoryScreen() {
 
       {grouped.map(({ date, list, total }) => (
         <section key={date} aria-label={formatDateNL(date)}>
-          <div className="mb-1 flex items-baseline justify-between">
-            <h2 className="font-display text-lg capitalize">{formatDateNL(date)}</h2>
+          <div className="mb-1 flex items-baseline justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-lg capitalize">{formatDateNL(date)}</h2>
+              <Link
+                to={`/schrift/${date}?ouders=1`}
+                className="rounded-[5px] border-2 border-ink bg-[#FFFDF4] px-2 py-0.5 font-display text-[11px] font-black text-ink shadow-comic-sm"
+              >
+                📓 Schrift
+              </Link>
+            </div>
             <span className="text-sm font-semibold text-electric-400">
               {total.toFixed(1).replace('.', ',')} g{' '}
               <span className="text-xs font-normal text-slate-400">

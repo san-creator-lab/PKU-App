@@ -41,6 +41,9 @@ const StripAlbumScreen = lazy(() =>
 const StripGameScreen = lazy(() =>
   import('@/screens/StripGameScreen').then((m) => ({ default: m.StripGameScreen })),
 )
+const NotebookScreen = lazy(() =>
+  import('@/screens/NotebookScreen').then((m) => ({ default: m.NotebookScreen })),
+)
 
 function Splash() {
   return (
@@ -83,6 +86,8 @@ export default function App() {
             <Route path="/shop" element={<ShopScreen />} />
             <Route path="/hq" element={<SidekickDashboard />} />
             <Route path="/hq/history" element={<HistoryScreen />} />
+            <Route path="/schrift" element={<NotebookScreen />} />
+            <Route path="/schrift/:date" element={<NotebookScreen />} />
             <Route path="/settings" element={<SettingsScreen />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

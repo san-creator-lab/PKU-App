@@ -85,6 +85,23 @@
   .safe-bottom {
     padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
   }
+
+  /* Handwritten Dutch school notebook ("gelinieerd schrift") styling */
+  .font-handwriting {
+    font-family: 'Caveat', 'Bradley Hand', 'Chalkboard SE', 'Segoe Print', cursive;
+  }
+
+  .notebook-paper {
+    background-color: #fffdf4;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 35px,
+      rgba(96, 165, 250, 0.34) 35px,
+      rgba(96, 165, 250, 0.34) 36px
+    );
+    background-position: 0 18px;
+  }
 }
 
 /* Ensure legacy slate text classes stay readable on cream/white comic paper */

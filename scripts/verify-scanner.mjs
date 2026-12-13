@@ -2,6 +2,7 @@
 // happy path (synthetic Dutch nutrition label → detected values → log) and
 // the low-confidence fallback (noise image → manual entry panel).
 // Usage: node scripts/verify-scanner.mjs [baseUrl]
+import fs from 'node:fs'
 import { chromium } from 'playwright'
 
 const base = process.argv[2] ?? 'http://localhost:5173'
@@ -28,7 +29,12 @@ const LABEL_HTML = `<!doctype html><html><body style="margin:0;background:#fff">
   </table>
 </div></body></html>`
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
+const candidateBrowsers = [
+  '/opt/pw-browsers/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+]
+const executablePath = candidateBrowsers.find((p) => fs.existsSync(p))
+const browser = await chromium.launch(executablePath ? { executablePath } : {})
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 
 /** Dismiss any queued badge-unlock modals. */

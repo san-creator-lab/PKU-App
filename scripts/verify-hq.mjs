@@ -2,6 +2,7 @@
 // settings (limit stepper + CSV export), and the gamification day-close
 // (streak evaluation over seeded historical days).
 // Usage: node scripts/verify-hq.mjs [baseUrl]
+import fs from 'node:fs'
 import { chromium } from 'playwright'
 
 const base = process.argv[2] ?? 'http://localhost:5173'
@@ -11,7 +12,12 @@ const ok = (name, pass, extra = '') => {
   console.log(`${pass ? '✅' : '❌'} ${name}${extra ? ` — ${extra}` : ''}`)
 }
 
-const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' })
+const candidateBrowsers = [
+  '/opt/pw-browsers/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+]
+const executablePath = candidateBrowsers.find((p) => fs.existsSync(p))
+const browser = await chromium.launch(executablePath ? { executablePath } : {})
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 const page = await ctx.newPage()
 const errors = []

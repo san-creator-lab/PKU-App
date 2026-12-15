@@ -339,7 +339,7 @@ export function ComicClock({ className = DEF }: IconProps) {
 export function ComicSliders({ className = DEF }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path d="M4 7 H20 M4 12 H20 M4 17 H20" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M4 7 H20 M4 12 H20 M4 17 H20" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
       <circle cx="9" cy="7" r="2.5" fill="#FFD60A" stroke={INK} strokeWidth="2" />
       <circle cx="15" cy="12" r="2.5" fill="#00A8E8" stroke={INK} strokeWidth="2" />
       <circle cx="10" cy="17" r="2.5" fill="#2ECC71" stroke={INK} strokeWidth="2" />

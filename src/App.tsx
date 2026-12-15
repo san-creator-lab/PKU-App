@@ -71,15 +71,15 @@ export default function App() {
     <HashRouter>
       <Suspense fallback={<Splash />}>
         <Routes>
-          <Route path="/scan" element={<ScannerScreen />} />
-          <Route path="/strip" element={<StripMapScreen />} />
-          <Route path="/strip/album" element={<StripAlbumScreen />} />
           <Route path="/strip/:levelId" element={<StripGameScreen />} />
           <Route path="/game" element={<GameScreen />} />
           <Route path="/game/jump" element={<AstroJumpScreen />} />
           <Route element={<AppShell />}>
             <Route index element={<HeroDashboard />} />
             <Route path="/add" element={<AddFoodScreen />} />
+            <Route path="/scan" element={<ScannerScreen />} />
+            <Route path="/strip" element={<StripMapScreen />} />
+            <Route path="/strip/album" element={<StripAlbumScreen />} />
             <Route path="/library" element={<LibraryScreen />} />
             <Route path="/badges" element={<BadgeHallScreen />} />
             <Route path="/avatar" element={<AvatarRoomScreen />} />

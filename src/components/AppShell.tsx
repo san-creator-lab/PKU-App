@@ -13,6 +13,7 @@ import { BadgeModal } from './BadgeModal'
 import { Confetti } from './Confetti'
 import { GameToastStack } from './GameToastStack'
 import { LevelUpOverlay } from './LevelUpOverlay'
+import { NavRail } from './NavRail'
 import { RewardCelebration } from './RewardCelebration'
 
 export function AppShell() {
@@ -72,43 +73,59 @@ export function AppShell() {
     }
   }, [hero, entries])
 
+  const parentMode =
+    location.pathname.startsWith('/hq') || location.pathname.startsWith('/settings')
+  const hideMobileNav =
+    location.pathname === '/scan' ||
+    location.pathname === '/strip' ||
+    location.pathname === '/strip/album'
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
-      {activeModal === null && <GameToastStack />}
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:max-w-none lg:flex-row">
+      <NavRail homePips={homePips} heroPip={heroPip} />
 
-      <AnimatePresence>
-        {(!online || outboxPending > 0) && (
-          <motion.div
-            initial={{ y: -40 }}
-            animate={{ y: 0 }}
-            exit={{ y: -40 }}
-            className="sticky top-0 z-30 border-b-[3px] border-ink bg-comic-yellow px-4 py-1.5 text-center font-display text-sm font-black text-ink"
-            role="status"
-          >
-            {!online
-              ? `📡 ${t('common.offline')}`
-              : `⏳ ${outboxPending} ${t('common.pending')}`}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${
+          parentMode ? 'lg:bg-paper-calm' : ''
+        }`}
+      >
+        {activeModal === null && <GameToastStack />}
 
-      <main className="flex-1 pb-28">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={location.pathname}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16 }}
-          >
-            <Outlet />
-          </motion.div>
+        <AnimatePresence>
+          {(!online || outboxPending > 0) && (
+            <motion.div
+              initial={{ y: -40 }}
+              animate={{ y: 0 }}
+              exit={{ y: -40 }}
+              className="sticky top-0 z-30 border-b-[3px] border-ink bg-comic-yellow px-4 py-1.5 text-center font-display text-sm font-black text-ink"
+              role="status"
+            >
+              {!online
+                ? t('common.offline')
+                : `${outboxPending} ${t('common.pending')}`}
+            </motion.div>
+          )}
         </AnimatePresence>
-      </main>
 
-      {/* Comic-book bottom navigation bar with raised tilted yellow ⚡ button */}
+        <main className={`flex-1 ${hideMobileNav ? 'pb-4' : 'pb-28'} lg:pb-6`}>
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      {/* Comic-book bottom navigation bar (phone & portrait tablet < lg) */}
+      {!hideMobileNav && (
       <nav
-        className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t-[3px] border-ink bg-white"
+        className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t-[3px] border-ink bg-white lg:hidden"
         aria-label="Hoofdnavigatie"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 items-end px-2 pt-1.5">
@@ -118,7 +135,7 @@ export function AppShell() {
               <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
                 <polygon
                   points="14,3 3,13 6,13 6,25 22,25 22,13 25,13"
-                  fill={active ? '#E62E2D' : '#FFFFFF'}
+                  fill={active ? '#D92B2A' : '#FFFFFF'}
                   stroke="#141414"
                   strokeWidth="2.8"
                   strokeLinejoin="round"
@@ -180,7 +197,7 @@ export function AppShell() {
               <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
                 <polygon
                   points="18,2 7,18 15,18 12,30 25,13 17,13"
-                  fill="#E62E2D"
+                  fill="#D92B2A"
                   stroke="#141414"
                   strokeWidth="2.8"
                   strokeLinejoin="round"
@@ -203,7 +220,7 @@ export function AppShell() {
                 />
                 <path
                   d="M5 25 Q5 17 14 17 Q23 17 23 25 Z"
-                  fill={active ? '#E62E2D' : '#141414'}
+                  fill={active ? '#D92B2A' : '#141414'}
                   stroke="#141414"
                   strokeWidth="2.5"
                   strokeLinejoin="round"
@@ -216,11 +233,11 @@ export function AppShell() {
           <ComicNavTab to="/hq" label={t('nav.hq')}>
             {(active) => (
               <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true">
-                <circle cx="10" cy="10" r="3.8" fill={active ? '#E62E2D' : '#141414'} />
+                <circle cx="10" cy="10" r="3.8" fill={active ? '#D92B2A' : '#141414'} />
                 <circle cx="19" cy="11.5" r="3.2" fill={active ? '#FFD60A' : '#141414'} stroke="#141414" strokeWidth="1.5" />
                 <path
                   d="M3 24 Q3 17 10 17 Q17 17 17 24 Z"
-                  fill={active ? '#E62E2D' : '#141414'}
+                  fill={active ? '#D92B2A' : '#141414'}
                 />
                 <path
                   d="M14 24 Q14 18.5 19.5 18.5 Q25 18.5 25 24 Z"
@@ -231,6 +248,7 @@ export function AppShell() {
           </ComicNavTab>
         </div>
       </nav>
+      )}
 
       {/* celebration overlays (strictly max 1 modal at a time) */}
       {celebration && <Confetti onDone={clearCelebration} />}

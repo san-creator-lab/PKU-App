@@ -28,3 +28,17 @@
 - **Checks:** `npm run lint` (0 waarschuwingen), `npm run build` (2,56 s, 65 PWA precache entries), `npm test` (16/16 groen).
 - **Schermafbeeldingen:** 28 schermen vastgelegd op 390×844 en 1194×834 in `test-results/fase1/`; visueel gecontroleerd op Basis, Heldenkamer en Eetschrift.
 - **Afwijkingen van het ontwerp:** Geen. `FuelTank` blijft als alias naast `FuelCells` geëxporteerd zodat bestaande schermen blijven werken tot hun eigen fase.
+
+## Fase 2 — Schil (afgerond)
+
+- **Branch:** `redesign/02-schil` (afgesplitst van `redesign/tablet`).
+- **Gebouwd:**
+  - **`src/components/NavRail.tsx`:** Vaste zijbalk links (96 px breed, `#141414`, zichtbaar vanaf `lg` / 1024 px) met beide varianten uit `ONTWERP.md` hoofdstuk 4:
+    - **Heldenvariant (`basis.html`):** gekanteld rood bliksemlogo, Basis (met `homePips`), gekanteld geel vakje Loggen (`72×72`), Held (met `heroPip`), en onderaan Ouders met slot en gestippelde rand. Actief item heeft wit vlak met rode schaduw `3px 3px 0 #D92B2A`.
+    - **Oudervariant (`ouders-hq.html`, bij `/hq*` en `/settings*`):** geel open-slotlogo, Vandaag, Historie, Handboek, Meldingen, Instellen, en onderaan de gele knop *"Naar held"*. Hoofdvak krijgt rustige achtergrond `paper-calm` (`#FFFBEA`) zonder stippenraster.
+  - **`src/components/AppShell.tsx` & `src/App.tsx`:** Onderbalk verborgen vanaf `lg`, `max-w-lg` losgelaten op tablet; `/scan`, `/strip` en `/strip/album` opgenomen in de schil (met zijbalk op tablet, ongewijzigd op telefoon). Speelschermen (`/strip/:levelId`, `/game`, `/game/jump`) blijven schermvullend.
+  - **`vite.config.ts`:** PWA-manifest bijgewerkt naar `orientation: 'any'`, `theme_color: '#FFF8DC'`, `background_color: '#FFF8DC'`.
+  - **`scripts/verify-flow.mjs`:** Verouderde dashboard- en tab-selectors bijgewerkt naar de huidige UI zonder enige controle af te zwakken (11/11 groen, realtime sync 60 ms).
+- **Checks:** `npm run lint` (0 waarschuwingen), `npm run build`, `npm test` (16/16), `node scripts/verify-flow.mjs` (11/11).
+- **Schermafbeeldingen:** 28 schermen op 390×844 en 1194×834 in `test-results/fase2/`; visueel gecontroleerd tegen `basis.html` en `ouders-hq.html` (`ComicSliders`-lijnen aangepast naar `currentColor` voor contrast op de donkere zijbalk).
+- **Afwijkingen van het ontwerp:** Geen.

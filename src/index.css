@@ -55,13 +55,22 @@
     color: #141414;
   }
 
-  /* Bold comic-book italic uppercase headline */
+  /* Bold comic-book italic uppercase headline (Barlow Condensed 900) */
   .comic-heading {
-    font-family: 'Nunito', 'Fredoka', system-ui, sans-serif;
+    font-family: 'Barlow Condensed', 'Nunito', system-ui, sans-serif;
     font-weight: 900;
     font-style: italic;
     text-transform: uppercase;
+    line-height: 1;
     letter-spacing: 0.02em;
+  }
+
+  /* Straight condensed numbers for parent HQ */
+  .parent-num {
+    font-family: 'Barlow Condensed', 'Nunito', system-ui, sans-serif;
+    font-weight: 800;
+    font-style: normal;
+    line-height: 1;
   }
 
   .btn-hero {

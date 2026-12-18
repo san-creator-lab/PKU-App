@@ -2,7 +2,12 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Art } from '@/components/Art'
-import { ComicBolt } from '@/components/ComicIcons'
+import { AdventureCard } from '@/components/basis/AdventureCard'
+import { FuelPanel } from '@/components/basis/FuelPanel'
+import { HeroStage } from '@/components/basis/HeroStage'
+import { NextUpCard } from '@/components/basis/NextUpCard'
+import { StreakCard } from '@/components/basis/StreakCard'
+import { ComicBolt, ComicFlame, ComicStar } from '@/components/ComicIcons'
 import { DailyCrystalCard } from '@/components/DailyCrystalCard'
 import { FuelTank } from '@/components/FuelTank'
 import { HeroAvatar, type AvatarState } from '@/components/HeroAvatar'
@@ -11,6 +16,7 @@ import { MissionsPanel } from '@/components/MissionsPanel'
 import { MorningMissionReport } from '@/components/MorningMissionReport'
 import { SpeechBubble } from '@/components/SpeechBubble'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
+import { useIsTablet } from '@/hooks/useIsTablet'
 import { usePullToRefresh } from '@/hooks/usePullToRefresh'
 import type { MealType } from '@/lib/backend'
 import { todayISO } from '@/lib/dates'
@@ -22,6 +28,7 @@ import {
   zoneFor,
 } from '@/lib/gamification'
 import { buzz } from '@/lib/haptics'
+import { determineNextUp } from '@/lib/nextUp'
 import { sfx } from '@/lib/sfx'
 import { speak } from '@/lib/voice'
 
@@ -52,6 +59,7 @@ export function HeroDashboard() {
   const claimStampBonus = useAppStore((s) => s.claimStampBonus)
   const refresh = useAppStore((s) => s.refresh)
   const { pull, refreshing } = usePullToRefresh(refresh)
+  const isTablet = useIsTablet()
 
   const [cheerIndex, setCheerIndex] = useState<number | null>(null)
   const [highFiveKey, setHighFiveKey] = useState(0)
@@ -145,11 +153,175 @@ export function HeroDashboard() {
   const crystalReady = todayEntries.length > 0 && !gear.daily.crystalOpened
   const stampJackpotReady = stampedCount >= 4 && !gear.daily.stampBonusClaimed
 
+  const nextUp = useMemo(() => {
+    const logged: MealType[] = []
+    if (hasBreakfast) logged.push('breakfast')
+    if (hasLunch) logged.push('lunch')
+    if (hasSnack) logged.push('snack')
+    if (hasDinner) logged.push('dinner')
+    return determineNextUp({
+      loggedMeals: logged,
+      potionsTaken,
+      potionTarget,
+    })
+  }, [hasBreakfast, hasLunch, hasSnack, hasDinner, potionsTaken, potionTarget])
+
+  const nextUpMotivation =
+    stampedCount < 4
+      ? `Nog ${4 - stampedCount} ${4 - stampedCount === 1 ? 'stempel' : 'stempels'}: Dagboek-kaart!`
+      : potionsDone
+        ? 'Alle stempels en drankjes zijn binnen!'
+        : 'Nog even je superdrankje voor een topdag!'
+
   return (
-    <div
-      className="flex flex-col gap-3.5 px-4 pb-4 pt-4"
-      style={{ transform: pull ? `translateY(${pull}px)` : undefined }}
-    >
+    <div style={{ transform: pull ? `translateY(${pull}px)` : undefined }}>
+      {isTablet ? (
+      /* ==================== TABLET LANDSCAPE (lg >= 1024px) ==================== */
+      <div className="flex flex-col gap-4 px-7 py-6">
+        {/* Top bar (60px) */}
+        <header className="flex h-[60px] items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <Link
+              to="/avatar"
+              aria-label={`Level ${level}, naar heldenkamer`}
+              className="comic-heading flex h-[52px] w-[52px] shrink-0 -rotate-6 items-center justify-center rounded-[6px] border-[3px] border-ink bg-comic-red text-[32px] text-white shadow-[3px_3px_0_#141414] transition active:scale-95"
+            >
+              {level}
+            </Link>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <h1 className="comic-heading truncate text-[34px] text-ink">
+                Hoi {hero?.display_name ?? 'held'}!
+              </h1>
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="h-3.5 w-[180px] overflow-hidden rounded-[3px] border-[2.5px] border-ink bg-white"
+                  role="progressbar"
+                  aria-valuenow={xpProg.current}
+                  aria-valuemin={0}
+                  aria-valuemax={xpProg.needed}
+                  aria-label={`${xpProg.current} van ${xpProg.needed} XP`}
+                >
+                  <motion.div
+                    className="h-full bg-comic-yellow"
+                    animate={{ width: `${Math.max(8, (xpProg.current / xpProg.needed) * 100)}%` }}
+                    transition={{ type: 'spring', stiffness: 90, damping: 18 }}
+                  />
+                </div>
+                <span className="text-xs font-extrabold text-muted">
+                  {xpProg.current} / {xpProg.needed} XP naar level {level + 1}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right status pills: streak, speelbeurten, sterren */}
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="flex h-12 items-center gap-2 rounded-[8px] border-[3px] border-ink bg-white px-3.5 shadow-[3px_3px_0_#141414]">
+              <ComicFlame className="h-[22px] w-[22px]" />
+              <span className="comic-heading text-[22px] text-ink">
+                {hero?.streak_current ?? 0} {hero?.streak_current === 1 ? 'dag' : 'dagen'}
+              </span>
+            </div>
+            <Link
+              to="/avatar"
+              className="flex h-12 items-center gap-2 rounded-[8px] border-[3px] border-ink bg-white px-3.5 shadow-[3px_3px_0_#141414]"
+            >
+              <ComicBolt className="h-[22px] w-[22px]" />
+              <span className="comic-heading text-[22px] text-ink">
+                {hero?.game_tokens ?? 0} beurten
+              </span>
+            </Link>
+            <Link
+              to="/shop"
+              className="flex h-12 items-center gap-2 rounded-[8px] border-[3px] border-ink bg-comic-yellow px-3.5 shadow-[3px_3px_0_#141414]"
+            >
+              <ComicStar className="h-[22px] w-[22px]" />
+              <span className="comic-heading text-[22px] tabular-nums text-ink">
+                {(hero?.coins ?? 0).toLocaleString('nl-NL')}
+              </span>
+            </Link>
+          </div>
+        </header>
+
+        {/* Two-column body */}
+        <div className="flex items-start gap-5">
+          {/* Left column (fixed 392px): Hero podium + Adventure card */}
+          <div className="flex w-[392px] shrink-0 flex-col gap-4">
+            <HeroStage
+              state={state}
+              level={level}
+              gear={gear.equipped}
+              bubbleText={bubbleText}
+              onHighFive={handleHeroHighFive}
+            />
+            <AdventureCard />
+          </div>
+
+          {/* Right column (flex-1): FuelPanel, bonus cards, NextUpCard, Missions + Streak */}
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <FuelPanel total={total} limit={limit} />
+
+            {crystalReady && <DailyCrystalCard />}
+
+            {stampJackpotReady && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => {
+                  buzz()
+                  void claimStampBonus()
+                }}
+                className="comic-panel flex min-h-[60px] w-full items-center justify-between bg-comic-yellow px-4 py-3 text-left"
+              >
+                <div>
+                  <div className="comic-heading text-xl text-ink">
+                    Alle 4 stempels vol!
+                  </div>
+                  <div className="text-xs font-extrabold text-ink">
+                    Pak je Dagboek-bonus: +40 sterren &amp; +1 speelbeurt!
+                  </div>
+                </div>
+                <span className="comic-heading rounded-[8px] border-[3px] border-ink bg-comic-red px-4 py-2 text-lg text-white shadow-[3px_3px_0_#141414]">
+                  Pak buit!
+                </span>
+              </motion.button>
+            )}
+
+            <NextUpCard
+              nextUp={nextUp}
+              motivationText={nextUpMotivation}
+              stamps={{
+                breakfast: hasBreakfast,
+                lunch: hasLunch,
+                snack: hasSnack,
+                dinner: hasDinner,
+              }}
+              potionsTaken={potionsTaken}
+              potionTarget={potionTarget}
+              onDrinkPotion={() => {
+                buzz()
+                if (!potionsDone) void drinkPotion()
+              }}
+            />
+
+            <div className="flex items-stretch gap-4">
+              <div className="min-w-0 flex-1">
+                <MissionsPanel />
+              </div>
+              <StreakCard
+                streak={hero?.streak_current ?? 0}
+                shields={hero?.streak_shields ?? 1}
+                today={today}
+                entries={entries}
+                gear={gear}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+      ) : (
+      /* ==================== PHONE & PORTRAIT (< lg) ==================== */
+      <div className="flex flex-col gap-3.5 px-4 pb-4 pt-4">
       {/* Pull-to-refresh indicator */}
       {(pull > 0 || refreshing) && (
         <div
@@ -441,6 +613,8 @@ export function HeroDashboard() {
           </div>
         </div>
       </Link>
+      </div>
+      )}
 
       <MorningMissionReport />
     </div>

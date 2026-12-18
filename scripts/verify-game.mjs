@@ -168,7 +168,7 @@ await page.goto(`${base}/#/avatar`, { waitUntil: 'networkidle' })
 await dismissModals()
 
 // --- shop: buy + equip -------------------------------------------------------
-await page.getByRole('link', { name: /winkel/i }).click()
+await page.getByRole('link', { name: /heldenwinkel/i }).first().click()
 await page.waitForSelector('text=/heldenwinkel/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/64-shop.png' })
 const buyBtn = page.getByRole('button', { name: /koop · ⭐ 80/i }).first()

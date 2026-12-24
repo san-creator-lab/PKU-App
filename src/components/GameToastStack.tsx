@@ -1,5 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect } from 'react'
+import { CrystalArt } from '@/components/basis/CrystalArt'
+import { ComicBolt, ComicCross } from '@/components/ComicIcons'
 import { useAppStore, type GameToast } from '@/hooks/useAppStore'
 import { buzz } from '@/lib/haptics'
 
@@ -70,14 +72,12 @@ function ToastItem({
         TONE_BG[toast.tone]
       }`}
     >
-      <span className="text-3xl" aria-hidden="true">
-        {toast.emoji}
-      </span>
+      {toast.icon === 'crystal' ? <CrystalArt className="h-11 w-11 shrink-0" /> : <ComicBolt className="h-9 w-9 shrink-0" />}
       <div className="min-w-0 flex-1">
-        <div className="truncate font-display text-sm font-black text-ink">
+        <div className="font-display text-[15px] leading-5 font-black text-ink">
           {toast.title}
         </div>
-        <div className="line-clamp-2 text-xs font-bold text-stone-800">
+        <div className="line-clamp-2 text-[13px] font-bold leading-[17px] text-ink">
           {toast.subtitle}
         </div>
       </div>
@@ -86,7 +86,7 @@ function ToastItem({
           type="button"
           whileTap={{ scale: 0.92 }}
           onClick={() => void onClaim()}
-          className="min-h-[40px] shrink-0 rounded-[6px] border-2 border-ink bg-comic-red px-3 font-display text-xs font-black text-white shadow-comic-sm"
+          className="min-h-[48px] shrink-0 rounded-[6px] border-2 border-ink bg-comic-red px-3 font-display text-xs font-black text-white shadow-comic-sm"
         >
           {toast.actionLabel}
         </motion.button>
@@ -94,10 +94,10 @@ function ToastItem({
         <button
           type="button"
           onClick={onDismiss}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-black text-ink"
+          className="-my-1 -mr-2 flex h-12 w-12 shrink-0 items-center justify-center text-ink"
           aria-label="Melding sluiten"
         >
-          ✕
+          <ComicCross className="h-4 w-4" />
         </button>
       )}
     </motion.div>

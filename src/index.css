@@ -301,3 +301,33 @@
 .peer:focus-visible ~ .group > span {
   border-color: #141414;
 }
+
+/* Today in the trend: still running, so the bar is striped. */
+.hatched {
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, #fff 4px 8px);
+}
+
+/* Dietitian report: only the paper version is printed. */
+.print-paper {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body:has(> .print-paper) {
+    background: #fff;
+  }
+  body:has(> .print-paper) > *:not(.print-paper) {
+    display: none !important;
+  }
+  .print-paper {
+    display: block;
+  }
+  .print-paper tr {
+    break-inside: avoid;
+  }
+  .print-paper thead {
+    display: table-header-group;
+  }
+}

@@ -1,14 +1,10 @@
-import { NavLink, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import {
-  ComicBell,
   ComicBolt,
-  ComicBook,
-  ComicClock,
   ComicHome,
   ComicLockClosed,
   ComicLockOpen,
   ComicPerson,
-  ComicSliders,
 } from './ComicIcons'
 
 export interface NavRailProps {
@@ -44,58 +40,16 @@ export function NavRail({ homePips, heroPip }: NavRailProps) {
           <ComicLockOpen className="h-[26px] w-[26px]" />
         </div>
 
-        <ParentRailLink to="/hq" end label="Vandaag">
-          <svg
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 17a8 8 0 1 1 16 0" />
-            <path d="m12 17 4-6" />
-          </svg>
-        </ParentRailLink>
-
-        <ParentRailLink to="/hq/history" label="Historie">
-          <ComicClock className="h-[26px] w-[26px]" />
-        </ParentRailLink>
-
-        <ParentRailLink to="/library" label="Handboek">
-          <ComicBook className="h-[26px] w-[26px]" />
-        </ParentRailLink>
-
-        <NavLink
-          to="/settings?section=meldingen"
-          className={() =>
-            `flex h-[64px] w-[72px] flex-col items-center justify-center gap-[3px] rounded-[10px] font-display text-xs transition ${
-              isMeldingen
-                ? 'bg-white font-black text-ink'
-                : 'font-extrabold text-white hover:bg-white/10'
-            }`
-          }
-        >
-          <ComicBell className="h-[26px] w-[26px]" />
-          <span>Meldingen</span>
-        </NavLink>
-
-        <NavLink
+        <ParentRailLink to="/hq" active={pathname === '/hq'} label="Vandaag" icon={RAIL_ICONS.today} />
+        <ParentRailLink to="/hq/history" active={pathname.startsWith('/hq/history')} label="Historie" icon={RAIL_ICONS.history} />
+        <ParentRailLink to="/library" active={false} label="Handboek" icon={RAIL_ICONS.library} />
+        <ParentRailLink to="/settings?section=meldingen" active={isMeldingen} label="Meldingen" icon={RAIL_ICONS.alerts} />
+        <ParentRailLink
           to="/settings"
-          className={({ isActive }) =>
-            `flex h-[64px] w-[72px] flex-col items-center justify-center gap-[3px] rounded-[10px] font-display text-xs transition ${
-              isActive && !isMeldingen
-                ? 'bg-white font-black text-ink'
-                : 'font-extrabold text-white hover:bg-white/10'
-            }`
-          }
-        >
-          <ComicSliders className="h-[26px] w-[26px]" />
-          <span>Instellen</span>
-        </NavLink>
+          active={pathname.startsWith('/settings') && !isMeldingen}
+          label="Instellen"
+          icon={RAIL_ICONS.settings}
+        />
 
         <div className="flex-1" />
 
@@ -202,31 +156,38 @@ export function NavRail({ homePips, heroPip }: NavRailProps) {
   )
 }
 
-function ParentRailLink({
-  to,
-  end,
-  label,
-  children,
-}: {
-  to: string
-  end?: boolean
-  label: string
-  children: React.ReactNode
-}) {
+/** Line icons of the parent rail; they take the colour of their label. */
+const RAIL_ICONS = {
+  today: 'M4 17a8 8 0 1 1 16 0M12 17l4-6',
+  history: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 8v4l3 2',
+  library: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
+  alerts: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0',
+  settings:
+    'M4 7h8M18 7h2M4 17h2M12 17h8M12.5 7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M6.5 17a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
+} as const
+
+function ParentRailLink({ to, active, label, icon }: { to: string; active: boolean; label: string; icon: string }) {
   return (
-    <NavLink
+    <Link
       to={to}
-      end={end}
-      className={({ isActive }) =>
-        `flex h-[64px] w-[72px] flex-col items-center justify-center gap-[3px] rounded-[10px] font-display text-xs transition ${
-          isActive
-            ? 'bg-white font-black text-ink'
-            : 'font-extrabold text-white hover:bg-white/10'
-        }`
-      }
+      aria-current={active ? 'page' : undefined}
+      className={`flex h-[64px] w-[72px] flex-col items-center justify-center gap-[3px] rounded-[10px] font-display text-xs transition ${
+        active ? 'bg-white font-black text-ink' : 'font-extrabold text-white hover:bg-white/10'
+      }`}
     >
-      {children}
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-[26px] w-[26px]"
+        aria-hidden="true"
+      >
+        <path d={icon} />
+      </svg>
       <span>{label}</span>
-    </NavLink>
+    </Link>
   )
 }

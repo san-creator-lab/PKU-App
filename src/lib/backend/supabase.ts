@@ -26,14 +26,17 @@ export class SupabaseBackend implements Backend {
 
   private async userId(): Promise<string> {
     const { data, error } = await this.client.auth.getSession()
-    if (error || !data.session) throw new Error('not_authenticated')
+    if (error) throw error
+    if (!data.session) throw new Error('not_authenticated')
     return data.session.user.id
   }
 
   // -- auth ---------------------------------------------------------------
 
   async getSession(): Promise<SessionInfo | null> {
-    const { data } = await this.client.auth.getSession()
+    const { data, error } = await this.client.auth.getSession()
+    // No network to refresh an old token is not the same as being signed out.
+    if (!data.session && error) throw error
     if (!data.session) return null
     return { userId: data.session.user.id, email: data.session.user.email ?? null }
   }

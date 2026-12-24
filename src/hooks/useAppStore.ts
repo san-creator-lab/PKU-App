@@ -38,13 +38,17 @@ import {
   computeStreakEvaluation,
   isCompleteLogDay,
   levelForXp,
+  repairedStreak,
+  streakBadgeType,
   XP,
   type BadgeDef,
 } from '@/lib/gamification'
 import { getLang, setLang, type Lang } from '@/lib/i18n'
 import { missionStates } from '@/lib/missions'
 import { enqueue, flush, isNetworkError, pendingCount } from '@/lib/outbox'
+import { ProfileSync } from '@/lib/profileSync'
 import { sfx } from '@/lib/sfx'
+import { clearSnapshot, readSnapshot, saveSnapshot } from '@/lib/snapshot'
 
 const ENTRY_WINDOW_DAYS = 60
 const MAX_CATCHUP_DAYS = 30
@@ -71,7 +75,7 @@ export interface RewardBurst {
 
 export interface GameToast {
   id: string
-  emoji: string
+  icon: 'bolt' | 'crystal'
   title: string
   subtitle: string
   tone: 'gold' | 'electric' | 'green'
@@ -81,6 +85,16 @@ export interface GameToast {
 
 export interface CrystalReward {
   rarity: 'zeldzaam' | 'episch' | 'legendarisch'
+  coins: number
+  xp: number
+  tokens: number
+  item: ShopItem | null
+}
+
+/** Opened crystal or bonus chest, shown first in the one-dialog queue. */
+export interface Loot {
+  kind: 'crystal' | 'chest'
+  rarity?: CrystalReward['rarity']
   coins: number
   xp: number
   tokens: number
@@ -118,10 +132,12 @@ interface AppState {
   badgeQueue: BadgeDef[]
   celebration: Celebration
   levelUpPending: boolean
+  loot: Loot | null
   rewardBurst: RewardBurst | null
   toasts: GameToast[]
   dismissRewardBurst(): void
   dismissLevelUp(): void
+  dismissLoot(): void
   pushToast(toast: Omit<GameToast, 'id'>): void
   dismissToast(id: string): void
   /** Set right after createFamily() so onboarding can show the code screen. */
@@ -217,6 +233,32 @@ export function heroProfileOf(state: {
   return state.familyProfiles.find((p) => p.role === 'hero') ?? state.myProfile
 }
 
+/** What the app needs to open without internet (hosted backend only). */
+const SNAPSHOT_KEYS = [
+  'myProfile',
+  'familyProfiles',
+  'family',
+  'entries',
+  'foods',
+  'customFoods',
+  'badges',
+  'challenge',
+  'storyProgress',
+] as const
+type SnapshotState = Pick<AppState, (typeof SNAPSHOT_KEYS)[number]>
+
+const profileSync = new ProfileSync()
+/** Logs that are on screen but not confirmed yet, and those in the outbox. */
+const unsavedEntries = new Set<string>()
+const queuedEntries = new Set<string>()
+/** Showing the copy of last time: fetch the real rows as soon as possible. */
+let fromSnapshot = false
+const RETRY_MS = 15_000
+/** Slow network: open with the copy after this long, the real rows follow. */
+const PATIENCE_MS = 4_000
+let greeted = false
+let refreshing = false
+
 export const useAppStore = create<AppState>((set, get) => {
   // ---- internal helpers (closure-scoped, not part of the public state) ----
 
@@ -233,15 +275,30 @@ export const useAppStore = create<AppState>((set, get) => {
         backend.listFamilyBadges(),
         backend.listStoryProgress().catch(() => [] as StoryProgress[]),
       ])
-    set({
-      family,
-      familyProfiles,
-      entries,
-      foods,
-      customFoods,
-      badges,
-      storyProgress,
-      bootStatus: 'ready',
+    if (!get().session) return // signed out while the rows were on their way
+    fromSnapshot = false
+    set((s) => {
+      // Rows were read a moment ago: anything written since stays on top.
+      const profiles = familyProfiles.map(
+        (p) => profileSync.incoming(p) ?? s.familyProfiles.find((x) => x.id === p.id) ?? p,
+      )
+      const unsaved = s.entries.filter(
+        (e) =>
+          e.client_id !== null &&
+          unsavedEntries.has(e.client_id) &&
+          !entries.some((x) => x.client_id === e.client_id),
+      )
+      return {
+        myProfile: profiles.find((p) => p.id === profile.id) ?? profile,
+        family,
+        familyProfiles: profiles,
+        entries: unsaved.length > 0 ? [...entries, ...unsaved] : entries,
+        foods,
+        customFoods,
+        badges,
+        storyProgress,
+        bootStatus: 'ready' as const,
+      }
     })
 
     unsubscribeRealtime?.()
@@ -249,14 +306,19 @@ export const useAppStore = create<AppState>((set, get) => {
 
     await ensureWeeklyChallenge()
     await evaluateStreaks()
+  }
 
-    // Friendly game-quest greeting when opening the app with 0 entries today
-    const hasToday = entries.some((e) => e.date === today)
-    if (!hasToday && profile.role === 'hero') {
+  /** Friendly greeting when the hero opens the app without a log today. */
+  function greetHero(): void {
+    if (greeted) return
+    greeted = true
+    const { myProfile: profile, entries } = get()
+    const today = todayISO()
+    if (profile?.role === 'hero' && !entries.some((e) => e.date === today)) {
       get().pushToast({
-        emoji: '🔮',
+        icon: 'crystal',
         title: `Welkom terug, ${profile.display_name}!`,
-        subtitle: 'Zet je 1e eetmoment in je dagboek en breek het Energie-kristal open!',
+        subtitle: 'Zet je 1e eetmoment in je dagboek en kraak het Energie-kristal!',
         tone: 'electric',
       })
     }
@@ -276,7 +338,8 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ entries: [...withoutDupes, row].sort((a, b) => a.created_at.localeCompare(b.created_at)) })
       void checkChallengeCompletion()
     } else if (event.table === 'profiles') {
-      const row = event.row
+      const row = profileSync.incoming(event.row)
+      if (!row) return
       const familyProfiles = state.familyProfiles.some((p) => p.id === row.id)
         ? state.familyProfiles.map((p) => (p.id === row.id ? row : p))
         : [...state.familyProfiles, row]
@@ -387,12 +450,16 @@ export const useAppStore = create<AppState>((set, get) => {
       familyProfiles: s.familyProfiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
       myProfile: s.myProfile?.id === id ? { ...s.myProfile, ...patch } : s.myProfile,
     }))
+    const ticket = profileSync.begin(id, patch)
     try {
-      await backend.updateProfile(id, patch)
+      profileSync.settle(id, ticket, await backend.updateProfile(id, patch))
     } catch (err) {
       if (isNetworkError(err)) {
+        profileSync.queue(id, ticket)
         await enqueue({ kind: 'updateProfile', id, patch })
         await get().refreshOutbox()
+      } else {
+        profileSync.settle(id, ticket)
       }
     }
   }
@@ -439,6 +506,31 @@ export const useAppStore = create<AppState>((set, get) => {
       for (const badge of result.milestonesHit) await grantBadge(hero.id, badge)
       await checkPerfectWeek()
     }
+  }
+
+  /** A past day was completed late (filled in or signed off): count it after all. */
+  async function repairStreak(): Promise<void> {
+    const state = get()
+    const hero = heroProfileOf(state)
+    const today = todayISO()
+    // Days that were never evaluated are picked up by evaluateStreaks.
+    if (!hero || hero.streak_last_date !== addDays(today, -1)) return
+    const streak = repairedStreak({
+      entries: state.entries,
+      streak: hero.streak_current,
+      gear: parseGear(hero),
+      today,
+    })
+    if (streak === null) return
+    await safeUpdateProfile(hero.id, {
+      streak_current: streak,
+      streak_best: Math.max(hero.streak_best, streak),
+    })
+    for (let n = hero.streak_current + 1; n <= streak; n++) {
+      const badge = streakBadgeType(n)
+      if (badge) await grantBadge(hero.id, badge)
+    }
+    await checkPerfectWeek()
   }
 
   async function checkPerfectWeek(): Promise<void> {
@@ -509,6 +601,20 @@ export const useAppStore = create<AppState>((set, get) => {
     }
   }
 
+  /** Opens the app with the data of last time. False when there is none. */
+  async function openSnapshot(): Promise<boolean> {
+    if (backend.kind !== 'supabase') return false
+    const saved = await readSnapshot<SnapshotState>()
+    if (!saved?.state.myProfile) return false
+    const lang = (saved.state.myProfile.language as Lang) ?? 'nl'
+    setLang(lang)
+    fromSnapshot = true
+    set({ ...saved.state, session: saved.session, lang, bootStatus: 'ready' })
+    await evaluateStreaks()
+    greetHero()
+    return true
+  }
+
   async function afterSignIn(): Promise<void> {
     const profile = await backend.getMyProfile()
     if (!profile) {
@@ -523,6 +629,7 @@ export const useAppStore = create<AppState>((set, get) => {
       return
     }
     await loadFamilyData(profile)
+    greetHero()
   }
 
   // ---- public state ----
@@ -546,6 +653,7 @@ export const useAppStore = create<AppState>((set, get) => {
     badgeQueue: [],
     celebration: null,
     levelUpPending: false,
+    loot: null,
     rewardBurst: null,
     toasts: [],
     freshFamilyCode: null,
@@ -556,6 +664,10 @@ export const useAppStore = create<AppState>((set, get) => {
 
     dismissLevelUp() {
       set({ levelUpPending: false })
+    },
+
+    dismissLoot() {
+      set({ loot: null })
     },
 
     pushToast(toast) {
@@ -578,12 +690,29 @@ export const useAppStore = create<AppState>((set, get) => {
 
       window.addEventListener('online', () => {
         set({ online: true })
-        void flush(backend).then(() => get().refreshOutbox())
+        // Send what waited, and pick up what the others logged meanwhile.
+        void get().refresh()
       })
       window.addEventListener('offline', () => set({ online: false }))
 
+      // A tablet that slept has missed realtime updates, and maybe midnight.
+      let hiddenSince: number | null = null
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') hiddenSince = Date.now()
+        else if (hiddenSince !== null && Date.now() - hiddenSince > 60_000) void get().refresh()
+      })
+
+      // "Online" says little on hotel wifi: keep trying while something waits.
+      window.setInterval(() => {
+        if (navigator.onLine && (fromSnapshot || get().outboxPending > 0)) void get().refresh()
+      }, RETRY_MS)
+
       await get().refreshOutbox()
-      if (navigator.onLine) await flush(backend)
+      if (!navigator.onLine && (await openSnapshot())) return
+      const patience = window.setTimeout(() => {
+        if (get().bootStatus === 'booting') void openSnapshot()
+      }, PATIENCE_MS)
+      if (navigator.onLine) await flush(backend).catch(() => 0)
 
       try {
         const session = await backend.getSession()
@@ -593,8 +722,12 @@ export const useAppStore = create<AppState>((set, get) => {
         }
         set({ session })
         await afterSignIn()
-      } catch {
+      } catch (err) {
+        const signedOut = err instanceof Error && err.message === 'not_authenticated'
+        if (!signedOut && isNetworkError(err) && (fromSnapshot || (await openSnapshot()))) return
         set({ bootStatus: 'signedOut' })
+      } finally {
+        window.clearTimeout(patience)
       }
     },
 
@@ -607,6 +740,8 @@ export const useAppStore = create<AppState>((set, get) => {
     async signIn(email, password) {
       const session = await backend.signIn(email, password)
       set({ session })
+      await flush(backend).catch(() => 0) // logs that waited for this sign-in
+      await get().refreshOutbox()
       await afterSignIn()
     },
 
@@ -614,6 +749,7 @@ export const useAppStore = create<AppState>((set, get) => {
       unsubscribeRealtime?.()
       unsubscribeRealtime = null
       await backend.signOut()
+      profileSync.reset()
       set({
         bootStatus: 'signedOut',
         session: null,
@@ -624,7 +760,11 @@ export const useAppStore = create<AppState>((set, get) => {
         badges: [],
         challenge: null,
         badgeQueue: [],
+        loot: null,
+        rewardBurst: null,
+        levelUpPending: false,
       })
+      await clearSnapshot()
     },
 
     async createFamily() {
@@ -685,6 +825,7 @@ export const useAppStore = create<AppState>((set, get) => {
         updated_at: nowIso,
       }
       const isFirstEntry = state.entries.length === 0
+      unsavedEntries.add(clientId)
       set({ entries: [...state.entries, optimistic] })
 
       const payload: NewFoodEntry = {
@@ -699,14 +840,17 @@ export const useAppStore = create<AppState>((set, get) => {
 
       try {
         const saved = await backend.addEntry(payload)
+        unsavedEntries.delete(clientId)
         set((s) => ({
           entries: s.entries.map((e) => (e.client_id === clientId ? saved : e)),
         }))
       } catch (err) {
         if (isNetworkError(err)) {
+          queuedEntries.add(clientId)
           await enqueue({ kind: 'addEntry', payload })
           await get().refreshOutbox()
         } else {
+          unsavedEntries.delete(clientId)
           set((s) => ({ entries: s.entries.filter((e) => e.client_id !== clientId) }))
           throw err
         }
@@ -806,6 +950,7 @@ export const useAppStore = create<AppState>((set, get) => {
           if (scans >= 10) await grantBadge(hero.id, 'scanner_pro')
         }
       }
+      if (date < today) await repairStreak()
       await checkFruitHero()
       await checkChallengeCompletion()
     },
@@ -878,14 +1023,33 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     async refreshOutbox() {
-      set({ outboxPending: await pendingCount() })
+      const outboxPending = await pendingCount()
+      if (outboxPending === 0) {
+        profileSync.releaseQueued()
+        for (const id of queuedEntries) unsavedEntries.delete(id)
+        queuedEntries.clear()
+      }
+      set({ outboxPending })
     },
 
     async refresh() {
-      const profile = await backend.getMyProfile()
-      if (profile?.family_id) {
-        set({ myProfile: profile })
-        await loadFamilyData(profile)
+      if (!get().session || refreshing) return
+      refreshing = true
+      try {
+        await flush(backend)
+        await get().refreshOutbox()
+        if (get().outboxPending > 0) return // still no connection; rows would hide what waits
+        const profile = await backend.getMyProfile()
+        if (profile?.family_id) await loadFamilyData(profile)
+      } catch (err) {
+        if (err instanceof Error && err.message === 'not_authenticated') {
+          set({ bootStatus: 'signedOut', session: null })
+          return
+        }
+        if (!isNetworkError(err)) throw err
+        await evaluateStreaks() // offline: at least close the past days
+      } finally {
+        refreshing = false
       }
     },
 
@@ -942,7 +1106,7 @@ export const useAppStore = create<AppState>((set, get) => {
         }),
         sound: sfx.chest,
       })
-      set({ celebration: 'confetti' })
+      set({ celebration: 'confetti', loot: { kind: 'chest', coins, xp: 0, tokens: 0, item } })
       if (newAllDailies >= 5) await grantBadge(hero.id, 'missions_5')
       return { coins, item }
     },
@@ -977,7 +1141,7 @@ export const useAppStore = create<AppState>((set, get) => {
         }),
         sound: rarity === 'legendarisch' ? sfx.jackpot : sfx.chest,
       })
-      set({ celebration: 'confetti' })
+      set({ celebration: 'confetti', loot: { kind: 'crystal', rarity, coins, xp, tokens, item } })
       await grantBadge(hero.id, 'crystal_opener')
       return { rarity, coins, xp, tokens, item }
     },
@@ -1310,6 +1474,7 @@ export const useAppStore = create<AppState>((set, get) => {
         },
         sound: sfx.claim,
       })
+      if (date < todayISO()) await repairStreak()
     },
 
     async startDemoMode(role = 'hero') {
@@ -1440,3 +1605,23 @@ export const useAppStore = create<AppState>((set, get) => {
     },
   }
 })
+
+if (backend.kind === 'supabase') {
+  let snapshotTimer: ReturnType<typeof setTimeout> | undefined
+  const keep = () => {
+    const now = useAppStore.getState()
+    if (now.bootStatus !== 'ready' || !now.session) return
+    const state = Object.fromEntries(SNAPSHOT_KEYS.map((key) => [key, now[key]])) as unknown as SnapshotState
+    void saveSnapshot({ session: now.session, state })
+  }
+  useAppStore.subscribe((state, before) => {
+    if (state.bootStatus !== 'ready' || !state.session) return
+    if (SNAPSHOT_KEYS.every((key) => state[key] === before[key])) return
+    clearTimeout(snapshotTimer)
+    snapshotTimer = setTimeout(keep, 250)
+  })
+  // Swiping the app away gives no time for the timer.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') keep()
+  })
+}

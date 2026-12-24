@@ -160,6 +160,9 @@ await page.getByRole('tab', { name: /zelf/i }).click()
 await page.getByRole('tab', { name: /direct brandstof/i }).click()
 await page.locator('#m-grams').fill('1,0')
 await page.locator('#m-name').fill('Realtime banaan')
+// A browser slows down animation frames in a tab that is not in front, and the
+// click waits for those. Measure the sync, not the throttling.
+await page.bringToFront()
 const before = Date.now()
 await page.getByRole('button', { name: /loggen!/i }).click()
 await heroPage.waitForSelector('text=Realtime banaan', { timeout: 5000 })

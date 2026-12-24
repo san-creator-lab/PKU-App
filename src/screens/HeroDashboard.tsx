@@ -6,7 +6,16 @@ import { FuelPanel } from '@/components/basis/FuelPanel'
 import { HeroStage } from '@/components/basis/HeroStage'
 import { NextUpCard } from '@/components/basis/NextUpCard'
 import { StreakCard } from '@/components/basis/StreakCard'
-import { ComicArrowRight, ComicBolt, ComicBook, ComicCross, ComicFlame, ComicStar } from '@/components/ComicIcons'
+import {
+  ComicArrowRight,
+  ComicBolt,
+  ComicBook,
+  ComicCheck,
+  ComicCross,
+  ComicFlame,
+  ComicPlus,
+  ComicStar,
+} from '@/components/ComicIcons'
 import { DailyCrystalCard } from '@/components/DailyCrystalCard'
 import { FuelTank } from '@/components/FuelTank'
 import { HeroAvatar, type AvatarState } from '@/components/HeroAvatar'
@@ -370,6 +379,14 @@ export function HeroDashboard() {
         </div>
 
         <Link
+          to="/schrift"
+          aria-label={`Logstreak: ${hero?.streak_current ?? 0} ${hero?.streak_current === 1 ? 'dag' : 'dagen'} op rij`}
+          className="flex h-12 items-center gap-1.5 rounded-[8px] border-[3px] border-ink bg-white px-2.5 font-display text-lg font-black text-ink shadow-[3px_3px_0_#141414] active:translate-x-px active:translate-y-px"
+        >
+          <ComicFlame className="h-[22px] w-[22px]" />
+          <span>{hero?.streak_current ?? 0}</span>
+        </Link>
+        <Link
           to="/shop"
           aria-label={`${hero?.coins ?? 0} sterren, naar de winkel`}
           className="flex shrink-0 items-center gap-1.5 rounded-[6px] border-[3px] border-ink bg-white px-3.5 py-1.5 font-display text-xl font-black text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-comic-sm"
@@ -437,7 +454,7 @@ export function HeroDashboard() {
                 className="pointer-events-none absolute -left-4 top-2 rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink shadow-comic-sm"
                 aria-hidden="true"
               >
-                BAM! ✋
+                Bam!
               </motion.span>
             )}
           </AnimatePresence>
@@ -458,7 +475,7 @@ export function HeroDashboard() {
         >
           <span>ALLE 4 STEMPELS VOL —</span>
           <span className="rounded border-2 border-ink bg-ink px-2 py-0.5 text-comic-yellow">
-            +{COINS.STAMP_CARD_BONUS} ★ BONUS!
+            +{COINS.STAMP_CARD_BONUS} sterren
           </span>
         </motion.button>
       )}
@@ -530,21 +547,23 @@ export function HeroDashboard() {
             <button
               type="button"
               onClick={() => navigate('/add?meal=lunch')}
-              className={`min-h-[48px] rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
+              className={`flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
                 hasLunch ? 'bg-comic-green text-ink' : 'bg-white text-ink'
               }`}
             >
-              {hasLunch ? '✓ ' : '+ '}Middag
+              {hasLunch ? <ComicCheck className="h-4 w-4" /> : <ComicPlus className="h-4 w-4" />}
+              Middag
             </button>
           )}
           <button
             type="button"
             onClick={() => navigate('/add?meal=snack')}
-            className={`min-h-[48px] rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
+            className={`flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
               hasSnack ? 'bg-comic-green text-ink' : 'bg-white text-ink'
             }`}
           >
-            {hasSnack ? '✓ ' : '+ '}Tussendoor
+            {hasSnack ? <ComicCheck className="h-4 w-4" /> : <ComicPlus className="h-4 w-4" />}
+            Tussendoor
           </button>
         </div>
 
@@ -572,11 +591,17 @@ export function HeroDashboard() {
         <div className="flex flex-col gap-3">
           <MissionsPanel />
           {todayEntries.length > 0 && (
-            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
-              {todayEntries.map((entry) => (
-                <MealCard key={entry.id} entry={entry} profiles={familyProfiles} />
-              ))}
-            </div>
+            <section
+              aria-label="Dagboek van vandaag"
+              className="rounded-[14px] border-[3px] border-ink bg-white px-4 pb-1 pt-3.5 shadow-[6px_6px_0_#141414]"
+            >
+              <h2 className="comic-heading text-[26px] text-ink">Vandaag gelogd</h2>
+              <ul className="mt-1">
+                {todayEntries.map((entry) => (
+                  <MealCard key={entry.id} entry={entry} profiles={familyProfiles} />
+                ))}
+              </ul>
+            </section>
           )}
         </div>
       )}

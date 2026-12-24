@@ -13,7 +13,7 @@ import { FoodIcon } from '@/components/FoodIcon'
 import { ChoiceForm } from '@/components/log/ChoiceForm'
 import { EmptyChoice, SidePanel } from '@/components/log/ChoicePanel'
 import { FoodRow, FoodTile, GroupLabel } from '@/components/log/FoodCards'
-import { LogButton } from '@/components/log/LogButton'
+import { LogBar, LogButton } from '@/components/log/LogButton'
 import { MissionPicker } from '@/components/log/MissionPicker'
 import { PreviewBox } from '@/components/log/PreviewBox'
 import { RewardHint } from '@/components/log/RewardHint'
@@ -145,7 +145,7 @@ export function AddFoodScreen() {
 /** Two columns on tablets, one flowing column on phones. */
 function Columns({ children, panel }: { children: ReactNode; panel: ReactNode }) {
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,382px)] lg:items-start lg:gap-5">
+    <div className="flex flex-col gap-4 pb-[88px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,382px)] lg:items-start lg:gap-5 lg:pb-0">
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
       {panel}
     </div>
@@ -436,17 +436,19 @@ function MealBuilderTab({ tabs, mealType, onMealType }: TabProps) {
   )
 
   const submit = (
-    <div className="space-y-2.5">
+    <>
       {failed && (
         <p role="alert" className="text-center text-sm font-extrabold text-red-text">
           Loggen lukte niet. Probeer het nog eens!
         </p>
       )}
-      <LogButton busy={busy} onClick={() => void submitMeal()} />
+      <LogBar ready fuel={totalFuel} meal={mealType}>
+        <LogButton busy={busy} onClick={() => void submitMeal()} />
+      </LogBar>
       <RewardHint
         reward={logRewardPreview({ source: 'library', meal: mealType, stamped: day.stamped, tokens: day.tokens })}
       />
-    </div>
+    </>
   )
 
   return (
@@ -482,7 +484,7 @@ function MealBuilderTab({ tabs, mealType, onMealType }: TabProps) {
                   {plate}
                   {finish}
                 </div>
-                <div className="shrink-0 pt-1">{submit}</div>
+                <div className="shrink-0 space-y-2.5 pt-1">{submit}</div>
               </>
             )}
           </SidePanel>
@@ -601,17 +603,19 @@ function ManualTab({ tabs, mealType, onMealType }: TabProps) {
     </>
   )
   const panelFoot = (
-    <div className="space-y-2.5">
+    <>
       {error && (
         <p className="text-center text-sm font-extrabold text-red-text" role="alert">
           {error}
         </p>
       )}
-      <LogButton type="submit" form="manual-log" busy={busy} disabled={!valid} />
+      <LogBar ready={valid} fuel={fuel ?? 0} meal={mealType}>
+        <LogButton type="submit" form="manual-log" busy={busy} disabled={!valid} />
+      </LogBar>
       <RewardHint
         reward={logRewardPreview({ source: 'manual', meal: mealType, stamped: day.stamped, tokens: day.tokens })}
       />
-    </div>
+    </>
   )
 
   return (
@@ -631,7 +635,7 @@ function ManualTab({ tabs, mealType, onMealType }: TabProps) {
               </div>
               {panelBody}
             </div>
-            <div className="shrink-0 pt-1">{panelFoot}</div>
+            <div className="shrink-0 space-y-2.5 pt-1">{panelFoot}</div>
           </SidePanel>
         ) : (
           <section

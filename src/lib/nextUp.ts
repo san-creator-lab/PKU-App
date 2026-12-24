@@ -25,17 +25,32 @@ export type NextUpResult =
       title: string
     }
 
-const MEAL_WINDOWS: Array<{
+/** Start of every moment, and when a reminder is due if it is still open. */
+export const MEAL_WINDOWS: ReadonlyArray<{
   meal: MealType
   startMinutes: number
+  remindMinutes: number
   title: string
   buttonLabel: string
 }> = [
-  { meal: 'breakfast', startMinutes: 6 * 60, title: 'Ontbijt', buttonLabel: 'Log ontbijt' },
-  { meal: 'lunch', startMinutes: 11 * 60 + 30, title: 'Middageten', buttonLabel: 'Log middageten' },
-  { meal: 'snack', startMinutes: 15 * 60, title: 'Tussendoor', buttonLabel: 'Log tussendoor' },
-  { meal: 'dinner', startMinutes: 17 * 60, title: 'Avondeten', buttonLabel: 'Log avondeten' },
+  { meal: 'breakfast', startMinutes: 6 * 60, remindMinutes: 7 * 60 + 30, title: 'Ontbijt', buttonLabel: 'Log ontbijt' },
+  { meal: 'lunch', startMinutes: 11 * 60 + 30, remindMinutes: 12 * 60 + 45, title: 'Middageten', buttonLabel: 'Log middageten' },
+  { meal: 'snack', startMinutes: 15 * 60, remindMinutes: 15 * 60 + 45, title: 'Tussendoor', buttonLabel: 'Log tussendoor' },
+  { meal: 'dinner', startMinutes: 17 * 60, remindMinutes: 18 * 60 + 45, title: 'Avondeten', buttonLabel: 'Log avondeten' },
 ]
+
+const minutesOf = (now: Date): number => now.getHours() * 60 + now.getMinutes()
+
+/** Start of a moment as "17:00". */
+export function momentStart(meal: MealType): string {
+  const { startMinutes } = MEAL_WINDOWS.find((w) => w.meal === meal)!
+  return `${String(Math.floor(startMinutes / 60)).padStart(2, '0')}:${String(startMinutes % 60).padStart(2, '0')}`
+}
+
+/** True once the time window of this moment has begun. */
+export function hasMomentStarted(meal: MealType, now: Date): boolean {
+  return minutesOf(now) >= MEAL_WINDOWS.find((w) => w.meal === meal)!.startMinutes
+}
 
 /**
  * Determines what is "Nu aan de beurt" on the Basis screen (ONTWERP.md Ch. 7):
@@ -50,7 +65,7 @@ export function determineNextUp({
   now = new Date(),
 }: NextUpInput): NextUpResult {
   const logged = loggedMeals instanceof Set ? loggedMeals : new Set(loggedMeals)
-  const mins = now.getHours() * 60 + now.getMinutes()
+  const mins = minutesOf(now)
 
   for (const w of MEAL_WINDOWS) {
     if (mins >= w.startMinutes && !logged.has(w.meal)) {

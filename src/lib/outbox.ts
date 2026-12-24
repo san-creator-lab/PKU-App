@@ -38,19 +38,36 @@ export async function pendingCount(): Promise<number> {
   return (await db()).count('ops')
 }
 
-/** True for errors that mean "try again later" rather than "bad request". */
+/**
+ * True for errors that mean "try again later" rather than "bad request".
+ * Supabase hands back plain objects instead of Errors, so this reads the
+ * message whatever the shape. Not being signed in (any more) counts too: a log
+ * waits for the next sign-in, it is never thrown away.
+ */
 export function isNetworkError(err: unknown): boolean {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return true
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
   if (err instanceof TypeError) return true // fetch() network failure
-  const msg = err instanceof Error ? err.message.toLowerCase() : ''
-  return msg.includes('fetch') || msg.includes('network') || msg.includes('timeout')
+  const { message, code, status } = (err ?? {}) as { message?: unknown; code?: unknown; status?: unknown }
+  if (typeof status === 'number' && (status === 0 || status === 429 || status >= 500)) return true
+  if (code === 'PGRST301' || code === 'PGRST303') return true // expired token
+  const msg = typeof message === 'string' ? message.toLowerCase() : ''
+  return /fetch|network|timeout|load failed|not_authenticated|jwt expired|service unavailable|bad gateway/.test(msg)
 }
 
 /**
  * Flush queued ops in order. Stops (keeping the rest queued) on the first
  * network failure; drops ops that fail permanently. Returns #flushed.
  */
-export async function flush(backend: Backend): Promise<number> {
+let flushing: Promise<number> | null = null
+export function flush(backend: Backend): Promise<number> {
+  // Reconnecting, waking up and pull-to-refresh can coincide: send once.
+  flushing ??= sendAll(backend).finally(() => {
+    flushing = null
+  })
+  return flushing
+}
+
+async function sendAll(backend: Backend): Promise<number> {
   const database = await db()
   let flushed = 0
   let cursor = await database.transaction('ops').store.openCursor()

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useState } from 'react'
 import {
   ComicApple,
@@ -9,12 +9,11 @@ import {
   ComicGamepad,
   ComicPerson,
   ComicScanFrame,
-  ComicStar,
   ComicSun,
   type IconProps,
 } from '@/components/ComicIcons'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { COINS, parseGear, type ShopItem } from '@/lib/economy'
+import { COINS, parseGear } from '@/lib/economy'
 import { todayISO } from '@/lib/dates'
 import { buzz } from '@/lib/haptics'
 import { allMissionsClaimed, missionStates } from '@/lib/missions'
@@ -37,10 +36,6 @@ export function MissionsPanel() {
   const claimMission = useAppStore((s) => s.claimMission)
   const openChest = useAppStore((s) => s.openChest)
 
-  const [chestResult, setChestResult] = useState<{
-    coins: number
-    item: ShopItem | null
-  } | null>(null)
   const [chestBusy, setChestBusy] = useState(false)
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
@@ -60,8 +55,7 @@ export function MissionsPanel() {
     setChestBusy(true)
     buzz()
     try {
-      const result = await openChest()
-      if (result) setChestResult(result)
+      await openChest()
     } finally {
       setChestBusy(false)
     }
@@ -154,45 +148,6 @@ export function MissionsPanel() {
             : 'Alle 3 gepakt? Bonuskist open!'}
         </p>
       )}
-
-      <AnimatePresence>
-        {chestResult && (
-          <motion.div
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Bonuskist"
-          >
-            <motion.div
-              className="w-full max-w-sm rounded-[12px] border-[4px] border-ink bg-comic-yellow p-7 text-center shadow-[6px_6px_0_#141414]"
-              initial={{ scale: 0.6, y: 40 }}
-              animate={{ scale: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 240, damping: 22 }}
-            >
-              <ComicChest className="mx-auto h-20 w-20" />
-              <h2 className="comic-heading mt-2 text-3xl text-ink">Bonuskist!</h2>
-              <p className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-[8px] border-2 border-ink bg-ink px-4 py-1.5 font-display text-2xl font-black text-comic-yellow shadow-comic-sm">
-                <ComicStar className="h-6 w-6 shrink-0" />
-                <span>+{chestResult.coins} sterren</span>
-              </p>
-              {chestResult.item && (
-                <div className="mt-3 rounded-[8px] border-2 border-ink bg-white p-3 shadow-comic-sm">
-                  <div className="text-3xl" aria-hidden="true">{chestResult.item.emoji}</div>
-                  <div className="font-display font-black text-ink">
-                    Verrassing: {chestResult.item.name}!
-                  </div>
-                </div>
-              )}
-              <button className="btn-gold mt-5 w-full" onClick={() => setChestResult(null)} autoFocus>
-                Yes!
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </section>
   )
 }

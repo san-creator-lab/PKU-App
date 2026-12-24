@@ -211,6 +211,36 @@ export function computeStreakEvaluation(params: {
   }
 }
 
+/**
+ * The Logstreak after a past day was filled in or signed off late, or null when
+ * nothing changes. The days of the current streak stay counted, including the
+ * gaps a shield covered; from there it runs on while days are complete. It
+ * never lowers the streak.
+ */
+export function repairedStreak(params: {
+  entries: FoodEntry[]
+  streak: number
+  gear: Pick<Gear, 'potionTarget' | 'dailyLog'>
+  today: string
+  maxDays?: number
+}): number | null {
+  const { entries, streak, gear, today, maxDays = 90 } = params
+  let count = 0
+  for (let back = 1; back <= maxDays; back++) {
+    const date = addDays(today, -back)
+    const complete = isCompleteLogDay({
+      entries,
+      date,
+      potionsTaken: gear.dailyLog[date]?.potions ?? 0,
+      potionTarget: gear.potionTarget,
+      parentApproved: Boolean(gear.dailyLog[date]?.approved),
+    })
+    if (complete) count += 1
+    else if (count >= streak) break
+  }
+  return count > streak ? count : null
+}
+
 // -- Badges -------------------------------------------------------------------
 
 export interface BadgeDef {

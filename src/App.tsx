@@ -10,7 +10,7 @@ import { HeroDashboard } from '@/screens/HeroDashboard'
 import { LibraryScreen } from '@/screens/LibraryScreen'
 import { OnboardingScreen } from '@/screens/OnboardingScreen'
 
-// Heavy screens are lazy: recharts (HQ/history) and tesseract (scanner)
+// Heavy screens are lazy: tesseract (scanner), Phaser and three.js (games)
 // stay out of the initial bundle for fast loads on older phones.
 const ScannerScreen = lazy(() =>
   import('@/screens/ScannerScreen').then((m) => ({ default: m.ScannerScreen })),

@@ -46,6 +46,10 @@ const CHANNEL = 'hero-fuel-realtime'
 
 const now = () => new Date().toISOString()
 
+/** Always later than `previous`: other tabs order profile rows by this time. */
+const nowAfter = (previous: string | null | undefined) =>
+  new Date(Math.max(Date.now(), (Date.parse(previous ?? '') || 0) + 1)).toISOString()
+
 async function hashPassword(password: string, salt: string): Promise<string> {
   const data = new TextEncoder().encode(`${salt}:${password}`)
   const digest = await crypto.subtle.digest('SHA-256', data)
@@ -257,15 +261,18 @@ export class LocalBackend implements Backend {
 
   async updateProfile(id: string, patch: Partial<Profile>): Promise<Profile> {
     const db = await this.db()
-    const existing = await db.get('profiles', id)
+    // Read and write in one transaction, so two quick updates never lose one.
+    const tx = db.transaction('profiles', 'readwrite')
+    const existing = await tx.store.get(id)
     if (!existing) throw new Error('profile_missing')
     const updated = {
       ...this.withDefaults(existing),
       ...patch,
       id,
-      updated_at: now(),
+      updated_at: nowAfter(existing.updated_at),
     }
-    await db.put('profiles', updated)
+    await tx.store.put(updated)
+    await tx.done
     this.emit(updated.family_id, { table: 'profiles', type: 'UPDATE', row: updated })
     return updated
   }

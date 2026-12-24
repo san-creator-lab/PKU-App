@@ -13,7 +13,7 @@ import {
 import { Panel } from '@/components/ui'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { backend, type FoodEntry, type MealType } from '@/lib/backend'
-import { addDays, formatDateNL, formatTimeNL, todayISO } from '@/lib/dates'
+import { addDays, formatDateNL, logTime, todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { nl1 } from '@/lib/format'
 import { gramsToPhe, isCompleteLogDay } from '@/lib/gamification'
@@ -196,7 +196,7 @@ export function NotebookScreen() {
                     {items.map((entry, i) => (
                       <li key={entry.id} className="flex min-h-9 items-start pr-4 lg:pr-8">
                         <span className="w-[54px] shrink-0 pr-1.5 pt-px text-right text-xs font-extrabold leading-9 text-muted lg:w-[62px]">
-                          {formatTimeNL(entry.created_at)}
+                          {logTime(entry)}
                         </span>
                         <span className={`font-handwriting ml-3 min-w-0 flex-1 text-2xl font-bold leading-9 lg:ml-[18px] lg:text-[27px] ${PEN}`}>
                           {i === 0 && (

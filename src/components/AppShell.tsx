@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useCallback, useLayoutEffect, useMemo } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAlerts } from '@/hooks/useAlerts'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { todayISO } from '@/lib/dates'
+import { useNow } from '@/hooks/useNow'
+import { todayISO, toISODate } from '@/lib/dates'
 import { parseGear, SHOP_ITEMS } from '@/lib/economy'
 import { buzz } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
@@ -13,6 +14,7 @@ import { BadgeModal } from './BadgeModal'
 import { Confetti } from './Confetti'
 import { GameToastStack } from './GameToastStack'
 import { LevelUpOverlay } from './LevelUpOverlay'
+import { LootDialog } from './LootDialog'
 import { NavRail } from './NavRail'
 import { RewardCelebration } from './RewardCelebration'
 
@@ -29,20 +31,47 @@ export function AppShell() {
   const clearCelebration = useAppStore((s) => s.clearCelebration)
   const levelUpPending = useAppStore((s) => s.levelUpPending)
   const dismissLevelUp = useAppStore((s) => s.dismissLevelUp)
+  const loot = useAppStore((s) => s.loot)
+  const dismissLoot = useAppStore((s) => s.dismissLoot)
   const rewardBurst = useAppStore((s) => s.rewardBurst)
   const dismissRewardBurst = useAppStore((s) => s.dismissRewardBurst)
+  const refresh = useAppStore((s) => s.refresh)
   const location = useLocation()
   useAlerts()
 
+  // The tablet stays open on the counter: a new day closes yesterday.
+  const day = toISODate(useNow(60_000))
+  const openedOn = useRef(day)
+  useEffect(() => {
+    if (openedOn.current === day) return
+    openedOn.current = day
+    void refresh()
+  }, [day, refresh])
+
+  const parentMode =
+    location.pathname.startsWith('/hq') || location.pathname.startsWith('/settings')
+
+  // Parent screens stay calm: the table shows the result of a log or a drink.
+  // New cards and levels wait until someone opens a hero screen.
+  useEffect(() => {
+    if (parentMode && rewardBurst) dismissRewardBurst()
+    if (parentMode && celebration) clearCelebration()
+  }, [parentMode, rewardBurst, celebration, dismissRewardBurst, clearCelebration])
+
   // Central modal queue: never show more than 1 modal at a time.
-  // Order: 1) reward (new cards included), 2) level-up, 3) cards earned elsewhere.
-  const activeModal: 'reward' | 'levelup' | 'badge' | null = rewardBurst
-    ? 'reward'
-    : levelUpPending
-      ? 'levelup'
-      : badgeQueue.length > 0
-        ? 'badge'
-        : null
+  // Order: 1) opened crystal or chest, 2) reward (new cards included),
+  // 3) level-up, 4) cards earned elsewhere.
+  const activeModal: 'loot' | 'reward' | 'levelup' | 'badge' | null = parentMode
+    ? null
+    : loot
+      ? 'loot'
+      : rewardBurst
+        ? 'reward'
+        : levelUpPending
+          ? 'levelup'
+          : badgeQueue.length > 0
+            ? 'badge'
+            : null
 
   // A new screen starts at the top, not where the previous one was scrolled to.
   useLayoutEffect(() => {
@@ -84,8 +113,6 @@ export function AppShell() {
     }
   }, [hero, entries])
 
-  const parentMode =
-    location.pathname.startsWith('/hq') || location.pathname.startsWith('/settings')
   const hideMobileNav =
     location.pathname === '/scan' ||
     location.pathname === '/strip' ||
@@ -260,8 +287,9 @@ export function AppShell() {
       )}
 
       {/* celebration overlays (strictly max 1 modal at a time) */}
-      {celebration && <Confetti onDone={clearCelebration} />}
+      {celebration && !parentMode && <Confetti onDone={clearCelebration} />}
       <AnimatePresence mode="wait">
+        {activeModal === 'loot' && loot && <LootDialog key="loot" loot={loot} onDone={dismissLoot} />}
         {activeModal === 'reward' && rewardBurst && (
           <RewardCelebration
             key="reward"

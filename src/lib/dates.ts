@@ -46,3 +46,11 @@ export function formatTimeNL(timestamptz: string): string {
     minute: '2-digit',
   })
 }
+
+/**
+ * Clock time of a log, or null when it was filled in on a later day: then the
+ * stored moment says nothing about when it was eaten.
+ */
+export function logTime(entry: { date: string; created_at: string }): string | null {
+  return toISODate(new Date(entry.created_at)) === entry.date ? formatTimeNL(entry.created_at) : null
+}

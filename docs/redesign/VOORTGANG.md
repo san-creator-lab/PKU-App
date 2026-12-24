@@ -27,20 +27,6 @@
   - **Held (`loek-held.svg`):** Geregistreerd als `'loek-held'` in `src/assets/manifest.ts`; `HeroAvatar.tsx` omgeschakeld met exact uitgelijnde cosmetische lagen (`helm_vizier`, `helm_kroon`, `helm_ruimte`, `helm_ninja`, aura's, maatje) op `viewBox="10 28 225 350"`. `flits-hero` blijft ongewijzigd voor het Phaser-spel.
 - **Checks:** `npm run lint` (0 waarschuwingen), `npm run build` (2,56 s, 65 PWA precache entries), `npm test` (16/16 groen).
 - **Schermafbeeldingen:** 28 schermen vastgelegd op 390×844 en 1194×834 in `test-results/fase1/`; visueel gecontroleerd op Basis, Heldenkamer en Eetschrift.
-- **Afwijkingen van het ontwerp:** Geen.
-
-## Fase 3 — Basis (afgerond)
-
-- **Branch:** `redesign/03-basis` (afgesplitst van `redesign/tablet`).
-- **Gebouwd:**
-  - **`src/lib/nextUp.ts` + `src/lib/__tests__/nextUp.test.ts`:** Pure functie `determineNextUp()` volgens `ONTWERP.md` hoofdstuk 7 met de standaard tijdvakken (Ontbijt `06:00`, Middag `11:30`, Tussendoor `15:00`, Avond `17:00`), drankje-prioriteit wanneer geopend, en *"Alles binnen voor vandaag!"* zonder logknop. 6/6 nieuwe Vitest-tests groen.
-  - **`src/hooks/useIsTablet.ts`:** Breakpoint-hook (`min-width: 1024px`) zodat telefoon en tablet nooit dubbele verborgen koppen of animaties in de DOM renderen.
-  - **`src/components/basis/`:** Vijf modulaire componenten naar exact voorbeeld van `reference/basis.html`: `HeroStage` (`night`-podium met stralen, zon, Loek, tekstballon en volgende upgrade), `AdventureCard` (Bliksemstad-kaart), `FuelPanel` (grote `FuelCells` + *"Mijn schrift"*), `NextUpCard` (gele kaart *"Nu aan de beurt"* + 4 `Stamp`-rondjes + blauwe drankje-knop) en `StreakCard` (rode streakkaart met Ma–Zo weekrondjes en schilden).
-  - **`src/screens/HeroDashboard.tsx`:** Volledige twee-koloms tablet-indeling vanaf `lg` (kopbalk 60 px, links 392 px podium + avontuur, rechts brandstofpaneel, kristalkaart/stempelbonus wanneer actief, *"Nu aan de beurt"*, en onderaan `MissionsPanel` altijd open naast `StreakCard`). Telefoonweergave (`< lg`) ongewijzigd.
-  - **`scripts/verify-game.mjs`:** Strict-mode linkselector op `AvatarRoomScreen` verduidelijkt naar `/heldenwinkel/i` (20/20 groen).
-- **Checks:** `npm run lint` (0 waarschuwingen), `npm run build`, `npm test` (22/22), `verify-flow.mjs` (11/11, realtime 54 ms), `verify-game.mjs` (20/20).
-- **Schermafbeeldingen:** 28 schermen op 390×844 en 1194×834 in `test-results/fase3/`; tablet Basis visueel vergeleken met `basis.html`.
-- **Open beslissing (met standaard ingevuld):** Tijdvakken eetmomenten staan op Ontbijt `06:00`, Middag `11:30`, Tussendoor `15:00`, Avond `17:00`.
 - **Afwijkingen van het ontwerp:** Geen. `FuelTank` blijft als alias naast `FuelCells` geëxporteerd zodat bestaande schermen blijven werken tot hun eigen fase.
 
 ## Fase 2 — Schil (afgerond)

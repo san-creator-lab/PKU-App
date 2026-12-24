@@ -10,6 +10,7 @@ export interface StreakCardProps {
   today: string
   entries: FoodEntry[]
   gear: Gear
+  className?: string
 }
 
 const WEEK_DAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']
@@ -32,6 +33,7 @@ export function StreakCard({
   today,
   entries,
   gear,
+  className = 'min-[1180px]:w-[250px]',
 }: StreakCardProps) {
   const monday = weekStartISO(today)
   const dayStates = WEEK_DAYS.map((label, idx) => {
@@ -61,7 +63,7 @@ export function StreakCard({
   return (
     <section
       aria-label="Logstreak"
-      className="flex w-full shrink-0 flex-col rounded-[14px] border-[3px] border-ink bg-comic-red p-4 text-white shadow-[6px_6px_0_#141414] min-[1180px]:w-[250px]"
+      className={`flex w-full shrink-0 flex-col rounded-[14px] border-[3px] border-ink bg-comic-red p-4 text-white shadow-[6px_6px_0_#141414] ${className}`}
     >
       <p className="font-display text-xs font-black uppercase tracking-[0.08em]">
         Logstreak

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { Art } from '@/components/Art'
+import { ComicArrowLeft, ComicLockClosed, ComicSpeaker } from '@/components/ComicIcons'
 import season1Raw from '@/game/content/season-1.json'
 import type { SeasonDef } from '@/game/content/types'
 import { useAppStore } from '@/hooks/useAppStore'
@@ -24,44 +25,43 @@ export function StripAlbumScreen() {
   const unlockedCount = completedIds.size
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col gap-4 bg-paper p-4 pb-8">
-      <header className="flex items-center gap-3">
+    <div className="flex flex-col gap-5 p-4 pt-5 lg:px-7 lg:pt-6">
+      <header className="flex min-h-[52px] items-center gap-3 lg:min-h-[60px]">
         <Link
           to="/strip"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border-[3px] border-ink bg-white font-display text-xl font-black text-ink shadow-comic-sm"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] border-[3px] border-ink bg-white text-ink shadow-[3px_3px_0_#141414] active:translate-x-px active:translate-y-px"
           aria-label="Terug naar stadskaart"
         >
-          ←
+          <ComicArrowLeft className="h-6 w-6" />
         </Link>
         <div className="min-w-0 flex-1">
-          <div className="font-display text-[11px] font-black uppercase tracking-wider text-comic-red">
-            Seizoen 1 · Stripboek
-          </div>
-          <h1 className="comic-heading truncate text-2xl text-ink">
-            Mijn Verhaalvakjes
-          </h1>
+          <h1 className="comic-heading text-[25px] lg:text-[34px]">Mijn verhaalvakjes</h1>
+          <p className="mt-1.5 truncate text-sm font-extrabold leading-[18px] text-muted">
+            Haal een level en lees het verhaal
+          </p>
         </div>
-        <span className="rounded-[8px] border-2 border-ink bg-comic-yellow px-2.5 py-1.5 font-display text-xs font-black text-ink shadow-comic-sm">
-          {unlockedCount}/{totalLevels}
+        <span className="shrink-0 rounded-[6px] bg-ink px-2.5 py-1 text-sm font-black text-white">
+          {unlockedCount} van {totalLevels}
         </span>
       </header>
 
       {season1.chapters.map((chapter) => (
         <section key={chapter.id} className="flex flex-col gap-2.5" aria-label={chapter.title}>
-          <h2 className="comic-heading text-lg text-ink">
+          <h2 className="comic-heading text-[26px]">
             {chapter.number}. {chapter.districtName}
           </h2>
+          <div className="grid items-start gap-2.5 lg:grid-cols-2 lg:gap-4">
           {chapter.levels.map((level) => {
             const unlocked = completedIds.has(level.id)
             if (!unlocked) {
               return (
-                <div
+                <p
                   key={level.id}
-                  className="flex items-center justify-between rounded-[8px] border-2 border-dashed border-stone-400 bg-white/60 px-3.5 py-3 text-xs font-bold text-stone-500"
+                  className="flex min-h-[52px] items-center gap-2.5 rounded-[10px] border-[2.5px] border-dashed border-locked bg-white px-3.5 text-sm font-black text-muted"
                 >
-                  <span>🔒 Level {level.number}: {level.title}</span>
-                  <span>Nog niet vrijgespeeld</span>
-                </div>
+                  <ComicLockClosed className="h-5 w-5 shrink-0" />
+                  Level {level.number}: {level.title}
+                </p>
               )
             }
             return (
@@ -70,7 +70,7 @@ export function StripAlbumScreen() {
                 className="comic-panel bg-white p-3.5"
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <h3 className="comic-heading text-base text-comic-red">
+                  <h3 className="comic-heading text-xl">
                     {level.storyCard.title}
                   </h3>
                   <button
@@ -79,9 +79,10 @@ export function StripAlbumScreen() {
                       unlockAudio()
                       void speakLines(level.storyCard.lines.map((l) => l.text))
                     }}
-                    className="flex h-9 items-center rounded-[6px] border-2 border-ink bg-comic-yellow px-2.5 font-display text-xs font-black text-ink shadow-comic-sm"
+                    className="flex min-h-[48px] shrink-0 items-center gap-2 rounded-[8px] border-[2.5px] border-ink bg-comic-yellow px-3 text-sm font-black text-ink active:translate-y-px"
                   >
-                    🔊 Lees voor
+                    <ComicSpeaker className="h-5 w-5" />
+                    Lees voor
                   </button>
                 </div>
                 <div className="flex items-start gap-3">
@@ -90,12 +91,12 @@ export function StripAlbumScreen() {
                     {level.storyCard.lines.map((line, idx) => (
                       <p
                         key={idx}
-                        className={`rounded-[6px] border-2 border-ink px-2.5 py-1 font-display text-xs font-black ${
+                        className={`rounded-[6px] border-2 border-ink px-2.5 py-1.5 text-sm font-extrabold leading-[18px] ${
                           line.speaker === 'dr_duister'
                             ? 'bg-comic-purple/20 text-ink'
                             : line.speaker === 'flits'
                               ? 'bg-comic-yellow/40 text-ink'
-                              : 'bg-paper text-stone-800'
+                              : 'bg-paper text-ink'
                         }`}
                       >
                         {line.text}
@@ -106,6 +107,7 @@ export function StripAlbumScreen() {
               </article>
             )
           })}
+          </div>
         </section>
       ))}
     </div>

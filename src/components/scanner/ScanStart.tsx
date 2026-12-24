@@ -73,7 +73,7 @@ export function ScanStart({ scanner: s }: { scanner: Scanner }) {
           className="h-[52px] min-w-0 flex-1 rounded-[8px] border-[3px] border-ink bg-white px-3 text-lg font-extrabold tabular-nums tracking-wide text-ink placeholder:text-muted"
           inputMode="numeric"
           autoComplete="off"
-          placeholder="Bijv. 8715700407760"
+          placeholder="Typ de cijfers"
           value={ean}
           onChange={(e) => setEan(e.target.value.replace(/\D/g, '').slice(0, 14))}
           aria-label="Streepjescode invoeren"

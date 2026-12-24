@@ -1,6 +1,8 @@
-import { AnimatePresence, motion } from 'framer-motion'
-import { useState, type FormEvent } from 'react'
-import { HeroAvatar } from '@/components/HeroAvatar'
+import { motion } from 'framer-motion'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { ComicBolt, ComicCheck, ComicTeam } from '@/components/ComicIcons'
+import { BigButton, Field, Heading, Problem, TeamCodeInput, TextButton } from '@/components/start/fields'
+import { StartFrame } from '@/components/start/StartFrame'
 import { useAppStore } from '@/hooks/useAppStore'
 import { backend, type UserRole } from '@/lib/backend'
 import { t } from '@/lib/i18n'
@@ -46,6 +48,12 @@ export function OnboardingScreen() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  function show(next: Step) {
+    setError(null)
+    setStep(next)
+    window.scrollTo(0, 0)
+  }
+
   const needsFamily = bootStatus === 'needsFamily'
 
   async function run(action: () => Promise<unknown>) {
@@ -84,322 +92,301 @@ export function OnboardingScreen() {
   // -- family code reveal after create ---------------------------------
   if (freshFamilyCode) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center gap-6 p-6 text-center">
-        <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
-          transition={{ type: 'spring', stiffness: 200, damping: 15 }}>
-          <div className="text-6xl" aria-hidden="true">🎉</div>
-        </motion.div>
-        <h1 className="font-display text-3xl text-gold-500">Jullie team is klaar!</h1>
-        <p className="text-slate-300">
-          Dit is jullie geheime teamcode. Voer &apos;m in op de telefoon van je held
-          en van andere sidekicks om samen te syncen.
-        </p>
+      <StartFrame step={3}>
+        <Heading title="Jullie team is klaar!" text="Dit is jullie geheime teamcode. Vul hem in op het apparaat van je held en van andere sidekicks." />
         <motion.div
-          className="glass-card px-8 py-5 font-display text-5xl font-bold tracking-[0.3em] text-electric-400 shadow-glow"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
+          className="mt-7 grid max-w-[434px] grid-cols-6 gap-2 lg:gap-2.5"
+          initial={{ scale: 0.7, rotate: -4 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 15 }}
         >
-          {freshFamilyCode}
+          <div className="sr-only">{freshFamilyCode}</div>
+          {[...freshFamilyCode].map((digit, i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className="comic-heading flex h-[68px] items-center justify-center rounded-[10px] border-[3px] border-ink bg-comic-yellow text-[42px] text-ink shadow-[4px_4px_0_#141414]"
+            >
+              {digit}
+            </span>
+          ))}
         </motion.div>
-        <p className="text-sm text-slate-400">
-          Kwijt? Geen paniek — de code staat ook in Instellingen.
+        <p className="mt-5 text-[15px] font-bold leading-5 text-muted">
+          Kwijt? Geen probleem. De code staat ook bij Instellingen.
         </p>
-        <button className="btn-hero w-full" onClick={clearFreshFamilyCode}>
-          Naar jullie basis! 🚀
-        </button>
-      </div>
+        <div className="mt-auto pt-8">
+          <BigButton bolt onClick={clearFreshFamilyCode}>
+            Naar jullie basis!
+          </BigButton>
+        </div>
+      </StartFrame>
     )
   }
 
   // -- signed in but no family yet --------------------------------------
   if (needsFamily) {
     return (
-      <div className="mx-auto flex min-h-dvh max-w-lg flex-col justify-center gap-4 p-6">
-        <h1 className="text-center font-display text-3xl">Bijna klaar! 🦸</h1>
-        <p className="text-center text-slate-300">
-          Start een nieuw team of join met de teamcode van je familie.
-        </p>
-        {error && <p className="text-center text-hero-400" role="alert">{error}</p>}
-        <button className="btn-hero" disabled={busy} onClick={() => run(() => createFamily())}>
-          {t('auth.newFamily')}
-        </button>
+      <StartFrame step={2}>
+        <Heading title="Bijna klaar!" text="Vul de teamcode van je familie in, of start zelf een nieuw team." />
         <form
-          className="flex flex-col gap-3"
+          className="mt-6 flex flex-1 flex-col gap-5"
           onSubmit={(e) => {
             e.preventDefault()
             void run(() => joinFamily(code))
           }}
         >
-          <input
-            className="input-hero text-center font-display text-2xl tracking-[0.3em]"
-            inputMode="numeric"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            placeholder="000000"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-            aria-label={t('auth.familyCode')}
-          />
-          <button className="btn-gold" disabled={busy || code.length !== 6}>
-            {t('auth.joinFamily')}
-          </button>
+          <TeamCodeInput id="nf-code" label={t('auth.familyCode')} value={code} onChange={setCode} />
+          <Problem>{error}</Problem>
+          <div className="mt-auto flex flex-col gap-3 pt-4">
+            <BigButton type="submit" bolt disabled={busy || code.length !== 6}>
+              {t('auth.joinFamily')}
+            </BigButton>
+            <div className="flex flex-wrap justify-center gap-x-7">
+              <TextButton disabled={busy} onClick={() => void run(() => createFamily())}>
+                {t('auth.newFamily')}
+              </TextButton>
+              <TextButton onClick={() => void signOut()}>{t('settings.logout')}</TextButton>
+            </div>
+          </div>
         </form>
-        <button className="btn-ghost" onClick={() => void signOut()}>
-          {t('settings.logout')}
-        </button>
-      </div>
+      </StartFrame>
     )
   }
 
   // -- main wizard -------------------------------------------------------
-  return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col p-6">
-      <AnimatePresence mode="wait">
-        {step === 'splash' && (
-          <motion.div
-            key="splash"
-            className="flex flex-1 flex-col items-center justify-center gap-6 text-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-          >
-            <motion.div
-              initial={{ y: 40, scale: 0.6, opacity: 0 }}
-              animate={{ y: 0, scale: 1, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 120, damping: 12 }}
-            >
-              <HeroAvatar state="green" level={8} size={190} />
-            </motion.div>
-            <motion.h1
-              className="comic-heading text-5xl text-comic-red"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
-            >
-              Hero Fuel ⚡
-            </motion.h1>
-            <motion.p
-              className="max-w-xs text-lg text-slate-300"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.45 }}
-            >
-              Jouw dagelijkse missie: houd je brandstof op peil en power je held op!
-            </motion.p>
-            <motion.button
-              className="btn-hero w-full max-w-xs text-xl"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6 }}
-              onClick={() => setStep('choice')}
-            >
-              Start missie 🚀
-            </motion.button>
-            {backend.kind === 'local' && (
-              <motion.div
-                className="flex w-full max-w-xs flex-col gap-2"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.75 }}
-              >
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="btn-gold w-full text-base"
-                  onClick={() => void run(() => startDemoMode('hero'))}
-                >
-                  {busy ? t('common.loading') : '🎮 Direct proberen (Demo-gezin)'}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="text-xs font-semibold text-electric-400 underline"
-                  onClick={() => void run(() => startDemoMode('sidekick'))}
-                >
-                  Of open direct Sidekick HQ (ouder-weergave) →
-                </button>
-              </motion.div>
-            )}
-          </motion.div>
-        )}
+  if (step === 'splash') {
+    return (
+      <StartFrame step={1} big>
+        <div className="mt-5">
+          <h1 className="comic-heading text-[38px] lg:text-[56px]">Klaar om te vliegen?</h1>
+          <p className="mt-2 max-w-[460px] text-base font-bold leading-[22px] text-muted">
+            Log wat je eet, verdien krachten en red Bliksemstad.
+          </p>
+        </div>
+        <figure className="relative mt-6 hidden max-h-[340px] min-h-[180px] flex-1 overflow-hidden rounded-[14px] border-[3px] border-ink bg-comic-blue shadow-[5px_5px_0_#141414] lg:block">
+          <img
+            src={`${import.meta.env.BASE_URL}assets/flight/key-wide.webp`}
+            alt="Je held vliegt boven Bliksemstad"
+            width={960}
+            height={540}
+            className="absolute inset-0 h-full w-full object-cover object-[60%_30%]"
+          />
+        </figure>
+        <div className="mt-auto flex flex-col gap-3.5 pt-6">
+          <BigButton bolt onClick={() => show('choice')}>
+            Start missie
+          </BigButton>
+          {backend.kind === 'local' && (
+            <>
+              <BigButton tone="yellow" disabled={busy} onClick={() => void run(() => startDemoMode('hero'))}>
+                {busy ? t('common.loading') : 'Eerst proberen'}
+              </BigButton>
+              <div className="text-center">
+                <TextButton disabled={busy} onClick={() => void run(() => startDemoMode('sidekick'))}>
+                  Bekijk het voorbeeld voor ouders
+                </TextButton>
+              </div>
+            </>
+          )}
+          <Problem>{error}</Problem>
+        </div>
+      </StartFrame>
+    )
+  }
 
-        {step === 'choice' && (
-          <motion.div
-            key="choice"
-            className="flex flex-1 flex-col justify-center gap-4"
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 }}
-          >
-            <h2 className="text-center font-display text-3xl">Hoe start jij?</h2>
-            <button className="btn-hero" onClick={() => setStep('signup')}>
-              🛡️ {t('auth.newFamily')}
-            </button>
-            <p className="text-center text-sm text-slate-400">
-              Voor de eerste ouder — je krijgt een teamcode voor de rest.
-            </p>
-            <button className="btn-gold" onClick={() => setStep('join')}>
-              🔢 {t('auth.joinFamily')}
-            </button>
-            <p className="text-center text-sm text-slate-400">
-              Voor de held én extra sidekicks, met de 6-cijferige code.
-            </p>
-            <button className="btn-ghost" onClick={() => setStep('login')}>
-              Ik heb al een account
-            </button>
-          </motion.div>
-        )}
+  if (step === 'choice') {
+    return (
+      <StartFrame step={2}>
+        <Heading title="Hoe start jij?" text="Heeft iemand thuis al een teamcode? Dan ben je er zo." />
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <ChoiceCard
+            tone="yellow"
+            icon={<ComicBolt className="h-10 w-10" />}
+            title={t('auth.joinFamily')}
+            text="Voor de held, en voor een extra sidekick."
+            onClick={() => {
+              setRole('hero')
+              show('join')
+            }}
+          />
+          <ChoiceCard
+            icon={<ComicTeam className="h-10 w-10" />}
+            title={t('auth.newFamily')}
+            text="Voor de eerste ouder. Je krijgt een code voor de rest."
+            onClick={() => show('signup')}
+          />
+        </div>
+        <div className="mt-auto flex justify-center gap-7 pt-8">
+          <TextButton onClick={() => show('login')}>Ik heb al een account</TextButton>
+          <TextButton onClick={() => show('splash')}>{t('common.back')}</TextButton>
+        </div>
+      </StartFrame>
+    )
+  }
 
-        {step === 'signup' && (
-          <motion.form
-            key="signup"
-            className="flex flex-1 flex-col justify-center gap-3"
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 }}
-            onSubmit={handleSignupAndCreate}
-          >
-            <h2 className="text-center font-display text-3xl">Nieuw team 🛡️</h2>
-            <p className="text-center text-sm text-slate-400">
-              Jij bent de eerste sidekick. Je held joint straks met de teamcode
-              en maakt daar z&apos;n eigen heldenprofiel.
-            </p>
-            <label className="text-sm font-semibold text-slate-300" htmlFor="su-name">
-              {t('auth.yourName')}
-            </label>
-            <input id="su-name" className="input-hero" required minLength={2}
-              value={name} onChange={(e) => setName(e.target.value)}
-              placeholder="Bijv. Sanne" autoComplete="name" />
-            <label className="text-sm font-semibold text-slate-300" htmlFor="su-email">
-              {t('auth.email')}
-            </label>
-            <input id="su-email" className="input-hero" type="email" required
-              value={email} onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email" placeholder="jij@voorbeeld.nl" />
-            <label className="text-sm font-semibold text-slate-300" htmlFor="su-pass">
-              {t('auth.password')}
-            </label>
-            <input id="su-pass" className="input-hero" type="password" required minLength={6}
-              value={password} onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password" />
-            {error && <p className="text-hero-400" role="alert">{error}</p>}
-            <button className="btn-hero mt-2" disabled={busy}>
+  if (step === 'signup') {
+    return (
+      <StartFrame step={2}>
+        <Heading title="Nieuw team" text="Jij bent de eerste sidekick. Je held maakt straks een eigen profiel met jullie teamcode." />
+        <form className="mt-6 flex flex-1 flex-col gap-4" onSubmit={handleSignupAndCreate}>
+          <Field id="su-name" label={t('auth.yourName')} required minLength={2} value={name}
+            onChange={(e) => setName(e.target.value)} placeholder="Bijv. Sanne" autoComplete="name" />
+          <Field id="su-email" label={t('auth.email')} type="email" required value={email}
+            onChange={(e) => setEmail(e.target.value)} placeholder="jij@voorbeeld.nl" autoComplete="email" />
+          <Field id="su-pass" label={t('auth.password')} type="password" required minLength={6} value={password}
+            onChange={(e) => setPassword(e.target.value)} placeholder="Minstens 6 tekens" autoComplete="new-password" />
+          <Problem>{error}</Problem>
+          <div className="mt-auto flex flex-col gap-2 pt-4">
+            <BigButton type="submit" bolt disabled={busy}>
               {busy ? t('common.loading') : t('auth.signup')}
-            </button>
-            <button type="button" className="btn-ghost" onClick={() => setStep('choice')}>
-              {t('common.back')}
-            </button>
-          </motion.form>
-        )}
-
-        {step === 'join' && (
-          <motion.form
-            key="join"
-            className="flex flex-1 flex-col justify-center gap-3"
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 }}
-            onSubmit={handleJoin}
-          >
-            <h2 className="text-center font-display text-3xl">Join het team 🔢</h2>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Wie ben jij?">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={role === 'hero'}
-                className={`min-h-[64px] rounded-hero border-2 p-3 font-display font-semibold transition ${
-                  role === 'hero'
-                    ? 'border-gold-500 bg-gold-500/15 text-gold-400'
-                    : 'border-white/15 bg-white/5 text-slate-300'
-                }`}
-                onClick={() => setRole('hero')}
-              >
-                🦸 {t('auth.iAmHero')}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={role === 'sidekick'}
-                className={`min-h-[64px] rounded-hero border-2 p-3 font-display font-semibold transition ${
-                  role === 'sidekick'
-                    ? 'border-electric-500 bg-electric-500/15 text-electric-400'
-                    : 'border-white/15 bg-white/5 text-slate-300'
-                }`}
-                onClick={() => setRole('sidekick')}
-              >
-                🧢 {t('auth.iAmSidekick')}
-              </button>
+            </BigButton>
+            <div className="text-center">
+              <TextButton onClick={() => show('choice')}>{t('common.back')}</TextButton>
             </div>
-            <label className="text-sm font-semibold text-slate-300" htmlFor="j-code">
-              {t('auth.familyCode')}
-            </label>
-            <input id="j-code" className="input-hero text-center font-display text-2xl tracking-[0.3em]"
-              inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required
-              placeholder="000000" value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
-            <label className="text-sm font-semibold text-slate-300" htmlFor="j-name">
-              {role === 'hero' ? 'Hoe heet jij, held?' : t('auth.yourName')}
-            </label>
-            <input id="j-name" className="input-hero" required minLength={2}
-              value={name} onChange={(e) => setName(e.target.value)}
-              placeholder={role === 'hero' ? 'Bijv. Max' : 'Bijv. Sanne'} />
-            <label className="text-sm font-semibold text-slate-300" htmlFor="j-email">
-              {t('auth.email')}
-            </label>
-            <input id="j-email" className="input-hero" type="email" required
-              value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email"
-              placeholder={role === 'hero' ? 'held@voorbeeld.nl' : 'jij@voorbeeld.nl'} />
-            <label className="text-sm font-semibold text-slate-300" htmlFor="j-pass">
-              {t('auth.password')}
-            </label>
-            <input id="j-pass" className="input-hero" type="password" required minLength={6}
-              value={password} onChange={(e) => setPassword(e.target.value)}
-              autoComplete="new-password" />
-            <p className="text-xs text-slate-400">
-              💡 Op de telefoon van je held blijf je ingelogd — nooit meer opnieuw inloggen.
-            </p>
-            {error && <p className="text-hero-400" role="alert">{error}</p>}
-            <button className="btn-gold mt-1" disabled={busy || code.length !== 6}>
-              {busy ? t('common.loading') : 'Join! 🚀'}
-            </button>
-            <button type="button" className="btn-ghost" onClick={() => setStep('choice')}>
-              {t('common.back')}
-            </button>
-          </motion.form>
-        )}
+          </div>
+        </form>
+      </StartFrame>
+    )
+  }
 
-        {step === 'login' && (
-          <motion.form
-            key="login"
-            className="flex flex-1 flex-col justify-center gap-3"
-            initial={{ opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 }}
-            onSubmit={handleLogin}
-          >
-            <h2 className="text-center font-display text-3xl">Welkom terug! 👋</h2>
-            <label className="text-sm font-semibold text-slate-300" htmlFor="li-email">
-              {t('auth.email')}
-            </label>
-            <input id="li-email" className="input-hero" type="email" required
-              value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-            <label className="text-sm font-semibold text-slate-300" htmlFor="li-pass">
-              {t('auth.password')}
-            </label>
-            <input id="li-pass" className="input-hero" type="password" required
-              value={password} onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password" />
-            {error && <p className="text-hero-400" role="alert">{error}</p>}
-            <button className="btn-hero mt-2" disabled={busy}>
-              {busy ? t('common.loading') : t('auth.login')}
-            </button>
-            <button type="button" className="btn-ghost" onClick={() => setStep('choice')}>
-              {t('common.back')}
-            </button>
-          </motion.form>
-        )}
-      </AnimatePresence>
-    </div>
+  if (step === 'join') {
+    return (
+      <StartFrame step={2}>
+        <Heading title="Join het team" text="Kies wie je bent en vul jullie teamcode in." />
+        <form className="mt-5 flex flex-1 flex-col gap-4" onSubmit={handleJoin}>
+          <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Wie ben jij?">
+            <RoleCard
+              active={role === 'hero'}
+              icon={<ComicBolt className="h-9 w-9" />}
+              title="Ik ben de held"
+              text="Ik log zelf mijn brandstof"
+              onClick={() => setRole('hero')}
+            />
+            <RoleCard
+              active={role === 'sidekick'}
+              icon={<ComicTeam className="h-9 w-9" />}
+              title="Ik ben een sidekick"
+              text="Ouder of verzorger"
+              onClick={() => setRole('sidekick')}
+            />
+          </div>
+          <Field id="j-name" label={role === 'hero' ? 'Hoe heet jij, held?' : t('auth.yourName')} required minLength={2}
+            value={name} onChange={(e) => setName(e.target.value)} autoComplete="given-name"
+            placeholder={role === 'hero' ? 'Bijv. Max' : 'Bijv. Sanne'} />
+          <TeamCodeInput id="j-code" label={t('auth.familyCode')} value={code} onChange={setCode}
+            hint="Je ouders vinden de code bij Instellingen." />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Field id="j-email" label={t('auth.email')} type="email" required value={email}
+              onChange={(e) => setEmail(e.target.value)} autoComplete="email"
+              placeholder={role === 'hero' ? 'held@voorbeeld.nl' : 'jij@voorbeeld.nl'} />
+            <Field id="j-pass" label={t('auth.password')} type="password" required minLength={6} value={password}
+              onChange={(e) => setPassword(e.target.value)} placeholder="Minstens 6 tekens" autoComplete="new-password" />
+          </div>
+          <Problem>{error}</Problem>
+          <div className="mt-auto flex flex-col gap-2 pt-3">
+            <BigButton type="submit" bolt disabled={busy || code.length !== 6}>
+              {busy ? t('common.loading') : 'Join!'}
+            </BigButton>
+            <p className="text-center text-[13px] font-bold leading-[18px] text-muted">
+              Dit hoeft maar één keer. Daarna blijf je ingelogd.
+            </p>
+            <div className="text-center">
+              <TextButton onClick={() => show('choice')}>{t('common.back')}</TextButton>
+            </div>
+          </div>
+        </form>
+      </StartFrame>
+    )
+  }
+
+  return (
+    <StartFrame step={2}>
+      <Heading title="Welkom terug!" text="Log in, dan ga je verder waar je was." />
+      <form className="mt-6 flex flex-1 flex-col gap-4" onSubmit={handleLogin}>
+        <Field id="li-email" label={t('auth.email')} type="email" required value={email}
+          onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+        <Field id="li-pass" label={t('auth.password')} type="password" required value={password}
+          onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        <Problem>{error}</Problem>
+        <div className="mt-auto flex flex-col gap-2 pt-4">
+          <BigButton type="submit" bolt disabled={busy}>
+            {busy ? t('common.loading') : t('auth.login')}
+          </BigButton>
+          <div className="text-center">
+            <TextButton onClick={() => show('choice')}>{t('common.back')}</TextButton>
+          </div>
+        </div>
+      </form>
+    </StartFrame>
+  )
+}
+
+function ChoiceCard({
+  tone = 'white',
+  icon,
+  title,
+  text,
+  onClick,
+}: {
+  tone?: 'yellow' | 'white'
+  icon: ReactNode
+  title: string
+  text: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex min-h-[124px] items-center gap-4 rounded-[14px] border-[3px] border-ink p-4 text-left text-ink shadow-[5px_5px_0_#141414] transition active:translate-x-[3px] active:translate-y-[3px] active:shadow-[2px_2px_0_#141414] lg:min-h-[190px] lg:flex-col lg:items-start lg:justify-between ${
+        tone === 'yellow' ? 'bg-comic-yellow' : 'bg-white'
+      }`}
+    >
+      {icon}
+      <span>
+        <span className="comic-heading block text-[26px] lg:text-[30px]">{title}</span>
+        <span className="mt-1.5 block text-[15px] font-extrabold leading-5">{text}</span>
+      </span>
+    </button>
+  )
+}
+
+function RoleCard({
+  active,
+  icon,
+  title,
+  text,
+  onClick,
+}: {
+  active: boolean
+  icon: ReactNode
+  title: string
+  text: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={`flex min-h-[124px] flex-col justify-between gap-2 rounded-[12px] border-[3px] border-ink p-3 text-left text-ink transition lg:p-4 ${
+        active ? 'bg-comic-yellow shadow-[5px_5px_0_#141414]' : 'bg-white'
+      }`}
+    >
+      <span className="flex w-full items-center justify-between">
+        {icon}
+        <span
+          aria-hidden="true"
+          className={`flex h-7 w-7 items-center justify-center rounded-full border-[2.5px] border-ink ${active ? 'bg-ink text-white' : 'bg-white'}`}
+        >
+          {active && <ComicCheck className="h-4 w-4" />}
+        </span>
+      </span>
+      <span>
+        <span className="comic-heading block text-[21px] lg:text-2xl">{title}</span>
+        <span className="mt-1 block text-[13px] font-extrabold leading-4">{text}</span>
+      </span>
+    </button>
   )
 }

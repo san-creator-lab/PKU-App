@@ -293,3 +293,11 @@
     transform: translateY(-14px);
   }
 }
+
+/* Team code: ring around the box where the next digit lands. */
+.peer:focus ~ .group .code-next {
+  box-shadow: 0 0 0 4px #ffd60a;
+}
+.peer:focus-visible ~ .group > span {
+  border-color: #141414;
+}

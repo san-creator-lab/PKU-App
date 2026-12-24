@@ -7,25 +7,13 @@ import type { MealType } from '@/lib/backend'
 import { nl1, parseDecimal } from '@/lib/format'
 import { buzz } from '@/lib/haptics'
 import { logRewardPreview, previewLog } from '@/lib/preview'
+import { AmountChips, StepButton } from './Amount'
+import { portionLabel, QTY_CHIPS, QTY_MAX, qtyLabel, SCALE_CHIPS, stepWeight } from './amounts'
 import { LogButton } from './LogButton'
 import { MissionPicker } from './MissionPicker'
 import { PreviewBox } from './PreviewBox'
 import { RewardHint } from './RewardHint'
 import type { PickedIngredient, SelectableFood } from './types'
-
-const QTY_CHIPS = [0.5, 1, 1.5, 2]
-const SCALE_CHIPS = [30, 50, 100, 150]
-const QTY_MAX = 10
-
-function qtyLabel(q: number): string {
-  const whole = Math.floor(q)
-  if (q === whole) return String(whole)
-  return whole === 0 ? '½' : `${whole}½`
-}
-
-function portionLabel(q: number): string {
-  return `${qtyLabel(q)} ${q > 1 ? 'porties' : 'portie'}`
-}
 
 /** Grams mentioned in a serving text, e.g. "1 appel (150 g)" → "150". */
 function servingGrams(description: string): string {
@@ -89,9 +77,7 @@ export function ChoiceForm({
   function step(dir: 1 | -1) {
     buzz(8)
     if (scale) {
-      const base = validWeight ? weight : 0
-      const next = dir > 0 ? Math.floor(base / 5) * 5 + 5 : Math.ceil(base / 5) * 5 - 5
-      setWeighed(String(Math.min(2000, Math.max(5, next))))
+      setWeighed(String(stepWeight(validWeight ? weight : 0, dir)))
     } else {
       setQty((q) => Math.min(QTY_MAX, Math.max(0.5, q + dir * 0.5)))
     }
@@ -133,8 +119,6 @@ export function ChoiceForm({
       setBusy(false)
     }
   }
-
-  const chips = scale ? SCALE_CHIPS : QTY_CHIPS
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -214,25 +198,13 @@ export function ChoiceForm({
               <ComicPlus className="h-6 w-6" />
             </StepButton>
           </div>
-          <div className="mt-2 grid grid-cols-4 gap-2">
-            {chips.map((c) => {
-              const active = scale ? weight === c : qty === c
-              return (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={active}
-                  aria-label={scale ? `${c} gram op de weegschaal` : portionLabel(c)}
-                  onClick={() => (scale ? setWeighed(String(c)) : setQty(c))}
-                  className={`min-h-[48px] rounded-[8px] border-[2.5px] border-ink text-[15px] font-black transition active:translate-y-[1px] ${
-                    active ? 'bg-ink text-white' : 'bg-white text-ink'
-                  }`}
-                >
-                  {scale ? `${c} g` : qtyLabel(c)}
-                </button>
-              )
-            })}
-          </div>
+          <AmountChips
+            options={scale ? SCALE_CHIPS : QTY_CHIPS}
+            value={scale ? weight : qty}
+            onChange={(v) => (scale ? setWeighed(String(v)) : setQty(v))}
+            text={(v) => (scale ? `${v} g` : qtyLabel(v))}
+            label={(v) => (scale ? `${v} gram op de weegschaal` : portionLabel(v))}
+          />
         </div>
 
         {!onPickIngredient && (
@@ -263,29 +235,5 @@ export function ChoiceForm({
         {!onPickIngredient && <RewardHint reward={reward} />}
       </div>
     </div>
-  )
-}
-
-function StepButton({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string
-  onClick: () => void
-  disabled?: boolean
-  children: React.ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[10px] border-[3px] border-ink bg-white text-ink shadow-[3px_3px_0_#141414] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0_#141414] disabled:opacity-40"
-    >
-      {children}
-    </button>
   )
 }

@@ -1,6 +1,7 @@
 // Verifies the Hero Scanner end-to-end with the keyless Tesseract provider:
 // happy path (synthetic Dutch nutrition label → detected values → log) and
-// the low-confidence fallback (noise image → manual entry panel).
+// the low-confidence fallback (noise image → manual entry panel), plus our own
+// barcode reader: from a photo and live from a (fake) camera.
 // Usage: node scripts/verify-scanner.mjs [baseUrl]
 import fs from 'node:fs'
 import { chromium } from 'playwright'
@@ -40,7 +41,7 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 /** Dismiss any queued badge-unlock modals. */
 async function dismissModals(page) {
   for (let i = 0; i < 5; i++) {
-    const btn = page.getByRole('button', { name: /te gek/i })
+    const btn = page.getByRole('button', { name: /pak je buit|in mijn boek|door!/i })
     if (await btn.isVisible().catch(() => false)) {
       await btn.click()
       await page.waitForTimeout(400)
@@ -56,10 +57,44 @@ await gen.setContent(
   '<body style="margin:0"><canvas id="c" width="600" height="400"></canvas><script>const x=document.getElementById("c").getContext("2d");x.fillStyle="#888";x.fillRect(0,0,600,400);for(let i=0;i<4000;i++){x.fillStyle=`rgb(${Math.random()*255},${Math.random()*255},${Math.random()*255})`;x.fillRect(Math.random()*600,Math.random()*400,3,3)}</script></body>',
 )
 const noisePng = await gen.locator('canvas').screenshot()
+
+/** Black and white modules of an EAN-13, quiet zones included. */
+function eanModules(code) {
+  const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011']
+  const R = L.map((c) => [...c].map((b) => (b === '1' ? '0' : '1')).join(''))
+  const G = R.map((c) => [...c].reverse().join(''))
+  const parity = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'][code[0]]
+  const left = [...code.slice(1, 7)].map((d, i) => (parity[i] === 'L' ? L : G)[d]).join('')
+  const right = [...code.slice(7)].map((d) => R[d]).join('')
+  return `${'0'.repeat(12)}101${left}01010${right}101${'0'.repeat(12)}`
+}
+const EAN = '8715700407760'
+const bars = [...eanModules(EAN)]
+  .map((b) => `<i style="display:block;width:5px;height:220px;background:${b === '1' ? '#1a1a1a' : '#f4f1ea'}"></i>`)
+  .join('')
+await gen.setContent(`<body style="margin:0"><div id="b" style="display:flex;padding:60px 40px;background:#f4f1ea;width:max-content;transform:rotate(1.5deg)">${bars}</div></body>`)
+const barcodePng = await gen.locator('#b').screenshot()
 await gen.close()
+
+/** One uncompressed Y4M frame with the barcode: Chromium plays it as camera. */
+function barcodeVideo(file) {
+  const [w, h, px] = [1280, 720, 8]
+  const modules = eanModules(EAN)
+  const from = Math.floor((w - modules.length * px) / 2)
+  const luma = Buffer.alloc(w * h, 200)
+  for (let y = 200; y < 520; y++) {
+    for (let m = 0; m < modules.length; m++) {
+      if (modules[m] === '1') luma.fill(35, y * w + from + m * px, y * w + from + (m + 1) * px)
+    }
+  }
+  const chroma = Buffer.alloc((w * h) / 2, 128)
+  const frame = Buffer.concat([Buffer.from('FRAME\n'), luma, chroma])
+  fs.writeFileSync(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F10:1 Ip A1:1 C420\n`), ...Array(5).fill(frame)]))
+}
 
 // --- sign up a fresh family ---------------------------------------------------
 const page = await ctx.newPage()
+page.setDefaultTimeout(12000)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 await page.goto(base, { waitUntil: 'networkidle' })
@@ -71,11 +106,12 @@ await page.locator('#su-pass').fill('scangeheim1')
 await page.getByRole('button', { name: /account maken/i }).click()
 await page.waitForSelector('text=/teamcode/i', { timeout: 15000 })
 await page.getByRole('button', { name: /naar jullie basis/i }).click()
-await page.waitForSelector('text=/missies van vandaag/i')
+await page.waitForSelector('text=/brandstof vandaag/i')
 
 // --- happy path ---------------------------------------------------------------
-await page.getByRole('button', { name: /brandstof loggen/i }).click()
-await page.getByRole('tab', { name: /scannen/i }).click()
+
+await page.getByRole('button', { name: /^loggen$/i }).click()
+await page.getByRole('tab', { name: /scan/i }).click()
 await page.waitForSelector('text=/heldenscanner/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/20-scanner-hud.png' })
 
@@ -93,15 +129,19 @@ ok('serving size shown (30 g)', servingShown)
 await page.screenshot({ path: 'test-results/21-scanner-confirm.png' })
 
 await page.getByRole('button', { name: /loggen!/i }).click()
-await page.waitForSelector('text=/missies van vandaag/i', { timeout: 15000 })
+await page.waitForURL(/#\/$/, { timeout: 15000 })
 await dismissModals(page)
+const diary = page.getByRole('button', { name: /dagboek/i }).first()
+if (await diary.isVisible().catch(() => false)) await diary.click()
+await page.waitForTimeout(400)
 const scanned = await page.getByText(/gescand/i).first().isVisible().catch(() => false)
 ok('scanned entry on dashboard', scanned)
 await page.screenshot({ path: 'test-results/22-scan-logged.png' })
 
 // --- low-confidence fallback ---------------------------------------------------
-await page.getByRole('button', { name: /brandstof loggen/i }).click()
-await page.getByRole('tab', { name: /scannen/i }).click()
+
+await page.getByRole('button', { name: /^loggen$/i }).click()
+await page.getByRole('tab', { name: /scan/i }).click()
 await page.waitForSelector('text=/heldenscanner/i')
 await page.setInputFiles('input[type=file]', {
   name: 'noise.png',
@@ -113,9 +153,42 @@ ok('low-confidence → manual fallback shown', true)
 await page.screenshot({ path: 'test-results/23-scanner-fallback.png' })
 await page.locator('#sc-grams').fill('1,5')
 await page.getByRole('button', { name: /loggen!/i }).click()
-await page.waitForSelector('text=/missies van vandaag/i', { timeout: 15000 })
+await page.waitForURL(/#\/$/, { timeout: 15000 })
 await dismissModals(page)
 ok('fallback manual entry logged', true)
+
+// --- barcode from a photo, with our own reader (no BarcodeDetector here) ------
+await page.goto(`${base}/#/scan`)
+await page.waitForSelector('text=/heldenscanner/i')
+ok(
+  'browser has no BarcodeDetector, like Safari',
+  await page.evaluate(() => typeof window.BarcodeDetector === 'undefined'),
+)
+await page.setInputFiles('input[type=file]', { name: 'barcode.png', mimeType: 'image/png', buffer: barcodePng })
+await page.waitForSelector('text=/gevonden!/i', { timeout: 20000 })
+const photoName = await page.getByLabel(/wat heb je gescand/i).inputValue()
+ok('barcode photo is read', /ketchup/i.test(photoName), photoName)
+await page.screenshot({ path: 'test-results/24-barcode-photo.png', fullPage: true })
+
+// --- barcode live from the camera ---------------------------------------------
+const video = 'test-results/barcode.y4m'
+barcodeVideo(video)
+const camBrowser = await chromium.launch({
+  ...(executablePath ? { executablePath } : {}),
+  args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${video}`],
+})
+const cam = await (await camBrowser.newContext({ viewport: { width: 1194, height: 834 }, permissions: ['camera'] })).newPage()
+cam.on('pageerror', (e) => errors.push(e.message))
+await cam.goto(base)
+await cam.waitForFunction(() => window.__appStore)
+await cam.evaluate(() => window.__appStore.getState().startDemoMode('hero'))
+await cam.waitForTimeout(500)
+await cam.goto(`${base}/#/scan`)
+const liveFound = await cam.waitForSelector('text=/gevonden!/i', { timeout: 15000 }).catch(() => null)
+ok('barcode is read live from the camera', Boolean(liveFound))
+await cam.screenshot({ path: 'test-results/25-barcode-live.png' })
+await camBrowser.close()
+fs.rmSync(video, { force: true })
 
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
 await browser.close()

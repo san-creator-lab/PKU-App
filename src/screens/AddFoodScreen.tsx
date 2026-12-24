@@ -88,7 +88,7 @@ export function AddFoodScreen() {
             aria-label={label}
             onClick={() =>
               key === 'scan'
-                ? navigate('/scan')
+                ? navigate('/scan?mode=ocr')
                 : setParams(presetMeal ? { tab: key, meal: presetMeal } : { tab: key }, { replace: true })
             }
             className={`flex min-h-[60px] flex-col items-center justify-center gap-0.5 rounded-[10px] border-[3px] border-ink px-1 text-[13px] font-black leading-4 text-ink transition active:translate-y-[1px] lg:min-h-[56px] lg:flex-row lg:gap-2 lg:text-[15px] min-[1180px]:text-base ${

@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   CapsuleGeometry,
   Color,
+  CylinderGeometry,
   DoubleSide,
   Group,
   Matrix4,
@@ -14,6 +15,7 @@ import {
   Vector3,
   type IUniform,
 } from 'three'
+import { FACE_COLORS } from '@/lib/heroFace'
 import { clamp, clamp01, damp, lerp, smoothstep, TAU } from '../sim/math'
 import { Sculpt } from './geo'
 import { FACE, HeroFace, type Expression } from './heroFace'
@@ -48,8 +50,9 @@ const PALETTES: Record<string, Palette> = {
   suit_goud: { main: 0xffc21a, shade: 0xe08a00, legs: 0x5a3208, accent: 0xfff3b8, emblem: 0xffffff, trim: 0xffffff },
 }
 
-const SKIN = 0xf7cda8
-const SKIN_SHADE = 0xedb48c
+const hex = (c: string): number => parseInt(c.slice(1), 16)
+const SKIN = hex(FACE_COLORS.skin)
+const SKIN_SHADE = hex(FACE_COLORS.skinShade)
 
 /** Joint angles in radians; everything a pose needs. */
 export interface Pose {
@@ -365,16 +368,20 @@ export class HeroModel {
 
     const hair = hairGeometry(R)
     const hairMaterial = paint({
-      color: 0xe6b45c,
+      color: hex(FACE_COLORS.hair),
       side: DoubleSide,
       rim: 0.3,
       soft: 0.34,
       surfaceCode: `
-        float strand = abs(fract(vUvP.x * 13. + sin(vUvP.y * 3.) * .12) - .5);
+        float strand = abs(fract(vUvP.x * 17. + sin(vUvP.y * 3.) * .16) - .5);
         float lineW = smoothstep(.09, .03, strand) * smoothstep(.06, .3, vUvP.y);
-        base = mix(base, vec3(.76, .54, .22), lineW * .8);
+        base = mix(base, vec3(.576, .400, .184), lineW * .8);
+        // the parting, off centre like in the drawing
+        float parting = smoothstep(.022, .006, abs(vLocal.x * .914 - vLocal.z * .407)) * step(-.05, vLocal.z) * step(.3, vLocal.y);
+        base = mix(base, vec3(.42, .28, .12), parting * .85);
+        base = mix(base, base * vec3(.84, .80, .74), smoothstep(.5, 1., vUvP.y) * .5);
         float sheen = smoothstep(.05, .0, abs(vUvP.y - .34 - sin(vUvP.x * 40.) * .015)) * step(.18, strand);
-        base = mix(base, vec3(1., .90, .60), sheen * .85);
+        base = mix(base, vec3(.98, .88, .64), sheen * .85);
         if (!gl_FrontFacing) base *= .68;`,
     })
     const hairMesh = new Mesh(hair, hairMaterial)
@@ -385,17 +392,34 @@ export class HeroModel {
     this.gearDisposables.push(hair, hairMaterial)
 
     const helmet = look.helmet ?? 'helm_klassiek'
-    this.face.setMask(helmet === 'helm_ninja' ? '#7A1420' : '#1D243B')
+    this.face.setMask(helmet === 'helm_ninja' ? '#7A1420' : helmet === 'helm_vizier' ? '' : FACE_COLORS.mask)
     if (helmet === 'helm_vizier') {
+      // see-through, so the eyes still laugh along
       const s = new Sculpt()
       for (let i = -5; i <= 5; i++) {
         const a = i * 0.2
-        s.box(0.105, 0.19, 0.03, 0x38cfee, { at: [Math.sin(a) * 0.475, -0.02, Math.cos(a) * 0.475], rot: [0, a, 0] }, 0.3)
-        s.box(0.108, 0.035, 0.05, 0x20243c, { at: [Math.sin(a) * 0.48, 0.08, Math.cos(a) * 0.48], rot: [0, a, 0] })
-        s.box(0.108, 0.035, 0.05, 0x20243c, { at: [Math.sin(a) * 0.48, -0.12, Math.cos(a) * 0.48], rot: [0, a, 0] })
+        s.box(0.108, 0.03, 0.05, 0x20243c, { at: [Math.sin(a) * 0.5, 0.115, Math.cos(a) * 0.5], rot: [0, a, 0] })
+        s.box(0.108, 0.03, 0.05, 0x20243c, { at: [Math.sin(a) * 0.5, -0.1, Math.cos(a) * 0.5], rot: [0, a, 0] })
       }
-      for (const x of [-1, 1]) s.tube(0.09, 0.09, 0.08, 0xd92b2a, { at: [x * 0.47, 0, 0.12], rot: [0, 0, H] }, 14)
+      for (const x of [-1, 1]) s.tube(0.09, 0.09, 0.08, 0xd92b2a, { at: [x * 0.5, 0, 0.12], rot: [0, 0, H] }, 14)
       this.mesh(s, this.skull, false)
+      const glass = paint({
+        color: 0x00b8f0,
+        transparent: true,
+        opacity: 0.42,
+        rim: 0.8,
+        side: DoubleSide,
+        surfaceCode: `
+          float hi = smoothstep(.03, .02, abs(vLocal.y - .06)) * step(-.3, vLocal.x) * step(vLocal.x, .08);
+          base = mix(base, vec3(.9, .98, 1.), hi); alpha = max(alpha, hi * .9);`,
+      })
+      const pane = new CylinderGeometry(0.505, 0.505, 0.21, 24, 1, true, -1.1, 2.2)
+      const mesh = new Mesh(pane, glass)
+      mesh.position.y = 0.008
+      mesh.renderOrder = 5
+      this.skull.add(mesh)
+      this.gearParts.push(mesh)
+      this.gearDisposables.push(pane, glass)
     } else if (helmet === 'helm_ninja') {
       const s = new Sculpt()
       s.ring(0.478, 0.055, 0xd92b2a, { at: [0, 0.17, -0.02], rot: [H - 0.12, 0, 0], scale: [1, 0.98, 1.1] }, 34)
@@ -726,9 +750,9 @@ export class HeroModel {
   }
 }
 
-/** Asymmetric bob with a swept fringe and flicked ends, like the 2D hero. */
+/** Side parting, long fringe swept across and layered ends, like the 2D hero. */
 function hairGeometry(R: number): BufferGeometry {
-  const around = 56
+  const around = 104
   const down = 16
   const pos: number[] = []
   const uv: number[] = []
@@ -736,7 +760,7 @@ function hairGeometry(R: number): BufferGeometry {
   const deg = (v: number): number => (v * Math.PI) / 180
   // lower edge of the hair per azimuth (0 = face front, + = viewer right)
   const edge: Array<[number, number]> = [
-    [-180, -0.52], [-120, -0.54], [-85, -0.5], [-66, -0.4], [-50, -0.2], [-34, 0.08], [-18, 0.24], [0, 0.35], [14, 0.4], [24, 0.41], [36, 0.3], [50, 0.12], [64, -0.12], [78, -0.4], [95, -0.52], [130, -0.54], [180, -0.52],
+[-180, -0.52], [-120, -0.52], [-90, -0.5], [-74, -0.44], [-62, -0.28], [-52, -0.08], [-42, 0.06], [-30, 0.16], [-15, 0.25], [0, 0.32], [14, 0.38], [30, 0.41], [40, 0.36], [50, 0.2], [58, -0.04], [66, -0.3], [80, -0.48], [130, -0.52], [180, -0.52],
   ]
   const bottomAt = (a: number): number => {
     for (let i = 1; i < edge.length; i++) {
@@ -754,17 +778,20 @@ function hairGeometry(R: number): BufferGeometry {
     const front = 1 - smoothstep(40, 100, Math.abs(a))
     for (let j = 0; j <= down; j++) {
       const f = j / down
-      const top = R * 1.17
+      const top = R * 1.2
       const y = lerp(top, bottom, Math.pow(f, 0.92))
-      const shell = R * lerp(1.13, 1.075, front)
+      const shell = R * lerp(1.13, 1.09, front)
       let r = y > 0 ? Math.sqrt(Math.max(0, 1 - (y / top) ** 2)) * shell : shell * (1 - 0.1 * smoothstep(0, -0.3, y))
       // flicked ends at the sides and back
       const flick = smoothstep(-0.3, -0.54, y) * (1 - front)
       r += flick * 0.17
       // fringe hugs the forehead
-      if (front > 0) r = Math.max(r, y > 0 ? Math.sqrt(Math.max(0, 1 - (y / (R * 1.02)) ** 2)) * R * 1.05 : 0)
+      if (front > 0) r = Math.max(r, y > 0 ? Math.sqrt(Math.max(0, 1 - (y / (R * 1.05)) ** 2)) * R * 1.075 : 0)
       const lock = 1 + Math.sin(deg(a) * 13) * 0.014 * smoothstep(0.2, 1, f)
-      pos.push(Math.sin(deg(a)) * r * lock, y + (f > 0.94 ? Math.sin(deg(a) * 9) * 0.03 : 0), Math.cos(deg(a)) * r * lock * 0.99)
+      // uneven points instead of a cut straight line
+      const saw = Math.abs(((a * 13) / 360 + 40.2) % 1 - 0.5) * 2
+      const tip = smoothstep(0.72, 1, f) * (0.075 * saw + 0.03 * Math.sin(deg(a) * 5)) * (0.35 + 0.65 * smoothstep(0.1, -0.3, bottom))
+      pos.push(Math.sin(deg(a)) * r * lock, y - tip + 0.03 * smoothstep(0.72, 1, f), Math.cos(deg(a)) * r * lock * 0.99)
       uv.push(i / around, f)
       if (i < around && j < down) {
         const p = i * (down + 1) + j

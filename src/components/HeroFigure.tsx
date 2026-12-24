@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { EYE_PATH, EYES, FACE_COLORS as C, FACE_PATHS as F } from '@/lib/heroFace'
 import { capeLook, suitLook } from '@/lib/heroLook'
 
 const K = '#141414'
@@ -54,6 +55,9 @@ export function HeroFigure({
       <defs>
         <clipPath id={`${uid}cape`}>
           <path d={capePath} />
+        </clipPath>
+        <clipPath id={`${uid}eye`}>
+          <path d={EYE_PATH} />
         </clipPath>
         {c.pattern === 'plasma' && (
           <linearGradient id={`${uid}plasma`} x1="0" y1="0" x2="0.3" y2="1">
@@ -147,12 +151,7 @@ export function HeroFigure({
 
         {/* everything above the belt breathes */}
         <g className="hf-body">
-          <path
-            className="hf-hair-back"
-            d="M78 98 C68 58 92 36 124 36 C158 36 182 60 172 100 C174 118 178 130 186 140 C174 148 160 146 152 136 L96 136 C88 146 74 148 62 140 C70 130 76 118 78 98 Z"
-            fill="#DDA94F"
-            strokeWidth="4"
-          />
+          <path className="hf-hair-back" d={F.hairBack} fill={C.hairBack} strokeWidth="4" />
           {/* arm on the hip */}
           <path d="M154 168 L190 206 L164 238" fill="none" strokeWidth="29" />
           <path d="M154 168 L190 206 L176 223" fill="none" stroke={s.main} strokeWidth="21" />
@@ -202,63 +201,61 @@ export function HeroFigure({
 
           {/* head */}
           <g className="hf-head">
-            <path d="M114 132 L114 152 Q124 158 134 152 L134 132 Z" fill="#EDB48C" strokeWidth="4" />
-            <ellipse cx="167" cy="106" rx="7" ry="10" fill="#F7CDA8" strokeWidth="3.5" />
-            <ellipse cx="124" cy="98" rx="43" ry="45" fill="#F7CDA8" strokeWidth="4" />
-            <circle cx="97" cy="122" r="7" fill="#F2A08F" stroke="none" opacity="0.6" />
-            <circle cx="151" cy="122" r="7" fill="#F2A08F" stroke="none" opacity="0.6" />
-            {visor ? (
+            <path d={F.neck} fill={C.skin} strokeWidth="4" />
+            <path d={F.neckShade} fill={C.skinShade} stroke="none" />
+            <path d={F.head} fill={C.skin} strokeWidth="4" />
+            <ellipse cx="94.5" cy="119" rx="9" ry="6.5" fill={C.cheek} stroke="none" opacity="0.55" />
+            <ellipse cx="154" cy="118" rx="8.5" ry="6.5" fill={C.cheek} stroke="none" opacity="0.55" />
+            <path d={F.browLeft} fill="none" stroke={C.brow} strokeWidth="4.2" />
+            <path d={F.browRight} fill="none" stroke={C.brow} strokeWidth="4.2" />
+            {!visor && (
               <>
-                <path
-                  d="M80 86 C94 78 152 78 168 86 L170 104 C154 116 134 114 124 108 C114 114 94 116 79 104 Z"
-                  fill="#00A8E8"
-                  strokeWidth="4"
-                />
-                <path d="M88 90 C104 85 126 85 140 87" fill="none" stroke="#BFF0FF" strokeWidth="4" />
-                <path d="M92 101 h20 M136 101 h12" fill="none" stroke="#5CE7FF" strokeWidth="3" />
-                <circle cx="169" cy="96" r="7" fill="#D92B2A" strokeWidth="3" />
-              </>
-            ) : (
-              <>
+                <path d={F.mask} fill={C.mask} strokeWidth="3.5" />
                 {proMask && (
-                  <path d="M86 90 L62 74 L70 90 L64 92 L84 108 Z M163 90 L188 74 L179 90 L185 92 L165 108 Z" fill="#1D243B" strokeWidth="3.5" />
+                  <path d="M89 94 C99 89 114 90.5 124 97 C134 90.5 149 89 159 94" fill="none" stroke="#5CE7FF" strokeWidth="2.6" />
                 )}
-                <path
-                  d="M84 94 C96 84 114 86 124 93 C134 86 152 84 165 94 C165 108 152 115 140 113 C132 111 128 105 124 103 C120 105 116 111 108 113 C96 115 84 108 84 94 Z"
-                  fill="#1D243B"
-                  strokeWidth="3.5"
-                />
-                {proMask && (
-                  <path d="M89 93 C99 87 114 89 124 97 C134 89 150 87 160 93" fill="none" stroke="#5CE7FF" strokeWidth="3" />
-                )}
-                <g className="hf-eyes">
-                  <ellipse cx="106" cy="99" rx="9.5" ry="7.5" fill="#FFFFFF" strokeWidth="2.5" />
-                  <ellipse cx="143" cy="99" rx="9.5" ry="7.5" fill="#FFFFFF" strokeWidth="2.5" />
-                  <circle cx="107" cy="100" r="5" fill="#6F9DBF" strokeWidth="1.5" />
-                  <circle cx="144" cy="100" r="5" fill="#6F9DBF" strokeWidth="1.5" />
-                  <circle cx="107" cy="100" r="2.2" fill={K} stroke="none" />
-                  <circle cx="144" cy="100" r="2.2" fill={K} stroke="none" />
-                  <circle cx="109" cy="98" r="1.3" fill="#FFFFFF" stroke="none" />
-                  <circle cx="146" cy="98" r="1.3" fill="#FFFFFF" stroke="none" />
-                </g>
               </>
             )}
-            <path d="M123 111 q4 5 -2 7" fill="none" strokeWidth="2.5" />
-            <path d="M102 122 C112 127 136 127 147 122 C144 139 106 139 102 122 Z" fill="#7A1F1F" strokeWidth="3" />
-            <path d="M107 124.5 C116 128 133 128 142 124.5 L140 130 C131 133 118 133 109 130 Z" fill="#FFFFFF" stroke="none" />
-            <rect x="121" y="125.5" width="7" height="7.5" fill="#7A1F1F" stroke="none" />
-            <path
-              d="M148 48 C120 56 98 76 86 108 C82 120 82 130 84 138 C72 130 70 110 74 92 C78 58 100 40 126 38 C154 36 176 56 174 86 C174 94 172 100 169 104 C168 84 160 64 148 48 Z"
-              fill="#E6B45C"
-              strokeWidth="4"
-            />
-            <path
-              d="M140 54 C118 64 100 82 90 106 M128 46 C108 54 92 70 82 94"
-              fill="none"
-              stroke="#C9903C"
-              strokeWidth="2.5"
-            />
-            <path d="M154 56 C160 64 165 76 167 88" fill="none" stroke="#F4D58A" strokeWidth="4" />
+            <g className="hf-eyes">
+              {EYES.map(({ x, y }) => (
+                <g key={x} transform={`translate(${x} ${y})`}>
+                  <path d={EYE_PATH} fill="#FFFFFF" stroke="none" />
+                  <g clipPath={`url(#${uid}eye)`}>
+                    <circle cx="1" cy="-1.2" r="5.6" fill={C.iris} stroke={C.irisRing} strokeWidth="1.5" />
+                    <circle cx="1" cy="-1.2" r="2.7" fill={K} stroke="none" />
+                    <circle cx="3" cy="-3.4" r="1.6" fill="#FFFFFF" stroke="none" />
+                  </g>
+                  <path d={EYE_PATH} fill="none" strokeWidth="2.5" />
+                </g>
+              ))}
+            </g>
+            <path d={F.nose} fill="none" stroke={C.nose} strokeWidth="3" />
+            <path d={F.smileLines} fill="none" stroke={C.nose} strokeWidth="2" />
+            <path d={F.mouth} fill={C.mouth} strokeWidth="3" />
+            <path d={F.tongue} fill={C.tongue} stroke="none" />
+            {F.teeth.map((d) => (
+              <path key={d} d={d} fill={C.teeth} stroke="none" />
+            ))}
+            {proMask && !visor && (
+              <path d="M84 91 L58 72 L66 90 L60 93 L83 107 Z M164 91 L191 72 L182 90 L188 93 L165 107 Z" fill={C.mask} strokeWidth="3.5" />
+            )}
+            <path d={F.hairStrands} fill="none" stroke={C.hairShade} strokeWidth="2.4" />
+            <path d={F.hairShort} fill={C.hair} strokeWidth="4" />
+            <path d={F.hairLong} fill={C.hair} strokeWidth="4" />
+            <path d={F.hairShadeLines} fill="none" stroke={C.hairShade} strokeWidth="2.5" />
+            <path d={F.hairLightLines} fill="none" stroke={C.hairLight} strokeWidth="3.5" />
+            {visor && (
+              <>
+                <path
+                  d="M76 86 C94 77 154 77 172 86 L173 104 C156 115 134 113 124 107 C114 113 92 115 75 104 Z"
+                  fill="#00B8F0"
+                  fillOpacity=".5"
+                  strokeWidth="4"
+                />
+                <path d="M84 90 C102 84.5 126 84.5 142 86.5" fill="none" stroke="#E4FAFF" strokeWidth="4" />
+                <circle cx="173" cy="95" r="7" fill="#D92B2A" strokeWidth="3" />
+              </>
+            )}
 
             {helmet === 'helm_kroon' && (
               <g transform="translate(88 6) rotate(-4 32 20)">

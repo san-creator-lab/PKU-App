@@ -80,7 +80,7 @@ export default function FlightScreen() {
   const dailyDone = gear.daily.claimed.includes(DAILY_FLIGHT_CLAIM)
 
   const canvas = useRef<HTMLCanvasElement>(null)
-  const box = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLElement>(null)
   const hud = useRef<HudHandle>(null)
   const engine = useRef<FlightEngine | null>(null)
   const radio = useRef<Radio | null>(null)
@@ -438,7 +438,7 @@ export default function FlightScreen() {
   const showCaption = settings.captions ? (caption?.text ?? null) : null
 
   return (
-    <div ref={box} className="fixed inset-0 overflow-hidden bg-comic-blue" data-flight={view} data-paused={paused || undefined}>
+    <main ref={box} className="fixed inset-0 overflow-hidden bg-comic-blue" data-flight={view} data-paused={paused || undefined}>
       <canvas ref={canvas} key={generation} className="absolute inset-0 h-full w-full" />
 
       {view === 'loading' && (
@@ -466,7 +466,7 @@ export default function FlightScreen() {
       )}
 
       {(inMenu || view === 'brief' || view === 'turn') && (
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 pt-[max(env(safe-area-inset-top),12px)] sm:p-5 lg:right-[470px]">
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 pt-[max(env(safe-area-inset-top),12px)] sm:p-5 lg:right-[470px] landscape:max-lg:right-[calc(52%+4px)]">
           <button
             type="button"
             onClick={() => { tap(); if (view === 'home') navigate('/'); else if (view === 'brief') openMap(mission ? districtIndex(mission.district) : 0); else if (view === 'settings' && backTo === 'play') setView('play'); else goHome() }}
@@ -475,7 +475,7 @@ export default function FlightScreen() {
             <ComicArrowLeft className="h-6 w-6" />{view === 'home' ? 'Basis' : 'Terug'}
           </button>
           {view === 'home' && (
-            <div className="flex gap-2">
+            <div className="flex gap-2 landscape:max-lg:flex-col">
               <CornerButton label="Album" onClick={() => { tap(); setView('album') }}><ComicBook className="h-8 w-8" /></CornerButton>
               <CornerButton label="Foto maken" onClick={() => { tap(); setBackTo('home'); engine.current?.enterPhoto(); setView('photo') }}><CameraIcon className="h-8 w-8" /></CornerButton>
               <CornerButton label="Instellingen" onClick={() => { tap(); setBackTo('home'); setView('settings') }}><GearIcon className="h-8 w-8" /></CornerButton>
@@ -541,6 +541,6 @@ export default function FlightScreen() {
           onClose={() => { engine.current?.leavePhoto(); if (backTo === 'play') { engine.current?.setPaused(true); setPaused(true) } setView(backTo) }}
         />
       )}
-    </div>
+    </main>
   )
 }

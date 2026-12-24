@@ -1,3 +1,4 @@
+import { nl1 } from '@/lib/format'
 import { useEffect, useState } from 'react'
 import { ComicArrowLeft, ComicArrowRight, ComicCross, ComicLockClosed } from '@/components/ComicIcons'
 import { ComicButton } from '@/components/ui/ComicButton'
@@ -295,7 +296,7 @@ export function DuelTurn({ names, times, mission, onFly, onRematch, onHome }: { 
   return (
     <Sheet label="Uitslag">
       <h2 className="comic-heading text-[42px] leading-[.92] text-ink">{win < 0 ? 'Gelijkspel!' : `${names[win as 0 | 1]} wint!`}</h2>
-      <p className="mt-1 font-display text-base font-extrabold text-ink">{win < 0 ? 'Precies even snel. Ongelofelijk!' : gap < 2 ? `Met maar ${gap.toFixed(1)} seconde verschil. Spannend!` : `Met ${gap.toFixed(1)} seconden verschil.`}</p>
+      <p className="mt-1 font-display text-base font-extrabold text-ink">{win < 0 ? 'Precies even snel. Ongelofelijk!' : gap < 2 ? `Met maar ${nl1(gap)} seconde verschil. Spannend!` : `Met ${nl1(gap)} seconden verschil.`}</p>
       <ol className="mt-3 space-y-2">
         {[0, 1].sort((a, b) => times[a] - times[b]).map((i, place) => (
           <li key={i} className={`flex items-center justify-between rounded-[12px] border-[3px] border-ink px-4 py-3 ${place ? 'bg-white' : 'bg-comic-yellow shadow-comic-sm'}`}>

@@ -15,6 +15,21 @@ const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromi
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
 const page = await ctx.newPage()
 
+async function dismissCelebrations(p) {
+  const btn = p.getByRole('button', { name: /pak je buit|in mijn boek|door!/i }).first()
+  while (await btn.waitFor({ state: 'visible', timeout: 1200 }).then(() => true, () => false)) {
+    await p.waitForTimeout(500) // the reward ignores taps in its first moments
+    await btn.click({ timeout: 3000 }).catch(() => {})
+  }
+}
+
+/** The diary of today sits behind a button on the phone. */
+async function openDiary(p) {
+  const btn = p.getByRole('button', { name: /missies & dagboek/i })
+  await btn.waitFor({ timeout: 15000 })
+  if ((await btn.getAttribute('aria-expanded')) !== 'true') await btn.click()
+}
+
 // --- manifest -----------------------------------------------------------------
 await page.goto(base, { waitUntil: 'networkidle' })
 const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href')
@@ -54,46 +69,44 @@ await page.locator('#su-pass').fill('pwageheim1')
 await page.getByRole('button', { name: /account maken/i }).click()
 await page.waitForSelector('text=/teamcode/i', { timeout: 15000 })
 await page.getByRole('button', { name: /naar jullie basis/i }).click()
-await page.waitForSelector('text=/missies van vandaag/i')
+await page.waitForSelector('text=/brandstof vandaag/i')
 // ensure SW has the page controlled before going offline
 await page.reload({ waitUntil: 'networkidle' })
-await page.waitForSelector('text=/missies van vandaag/i')
+await page.waitForSelector('text=/brandstof vandaag/i')
 
 // --- offline: app shell + logging ------------------------------------------------
 await ctx.setOffline(true)
 await page.reload({ waitUntil: 'domcontentloaded' })
 const shellOffline = await page
-  .waitForSelector('text=/missies van vandaag/i', { timeout: 15000 })
+  .waitForSelector('text=/brandstof vandaag/i', { timeout: 15000 })
   .then(() => true)
   .catch(() => false)
 ok('app shell loads while offline (SW cache)', shellOffline)
 const banner = await page.getByText(/offline — alles wordt bewaard/i).isVisible()
 ok('offline banner shown', banner)
 
-await page.getByRole('button', { name: /brandstof loggen/i }).click()
-await page.getByRole('tab', { name: /zelf invullen/i }).click()
+await page.getByRole('button', { name: /^loggen$/i }).click()
+await page.getByRole('tab', { name: /zelf/i }).click()
+await page.getByRole('tab', { name: /direct brandstof/i }).click()
 await page.locator('#m-grams').fill('1,3')
 await page.locator('#m-name').fill('Offline snack')
 await page.getByRole('button', { name: /loggen!/i }).click()
+await dismissCelebrations(page)
+await openDiary(page)
 await page.waitForSelector('text=Offline snack', { timeout: 10000 })
 ok('entry logged while offline', true)
-for (let i = 0; i < 4; i++) {
-  const btn = page.getByRole('button', { name: /te gek/i })
-  if (await btn.isVisible().catch(() => false)) {
-    await btn.click({ force: true })
-    await page.waitForTimeout(400)
-  } else break
-}
 await page.screenshot({ path: 'test-results/40-offline-logged.png' })
 
 // survive an offline reload
 await page.reload({ waitUntil: 'domcontentloaded' })
+await openDiary(page)
 await page.waitForSelector('text=Offline snack', { timeout: 15000 })
 ok('offline entry survives offline reload', true)
 
 // --- reconnect --------------------------------------------------------------------
 await ctx.setOffline(false)
 await page.reload({ waitUntil: 'networkidle' })
+await openDiary(page)
 await page.waitForSelector('text=Offline snack', { timeout: 15000 })
 const bannerGone = !(await page
   .getByText(/offline — alles wordt bewaard/i)
@@ -104,6 +117,7 @@ ok('entry present after reconnect, banner gone', bannerGone)
 // cross-tab visibility after reconnect (realtime path still alive)
 const page2 = await ctx.newPage()
 await page2.goto(base, { waitUntil: 'networkidle' })
+await openDiary(page2)
 await page2.waitForSelector('text=Offline snack', { timeout: 15000 })
 ok('reconnected data visible in second tab', true)
 

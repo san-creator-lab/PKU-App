@@ -61,9 +61,9 @@ export function CardGrid({ columns }: { columns: string }) {
     <>
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title} className="mb-4 last:mb-1">
-          <h3 className="log-label mb-2.5">
+          <h2 className="log-label mb-2.5">
             {group.title} <span className="text-muted">({group.cards.length})</span>
-          </h3>
+          </h2>
           <ul className={`grid gap-3 ${columns}`}>
             {group.cards.map((card) => (
               <li key={card.badge.type}>

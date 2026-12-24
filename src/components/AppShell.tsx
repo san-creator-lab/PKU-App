@@ -333,7 +333,7 @@ function ComicNavTab({
           <div className="relative">
             {children(isActive)}
             {badge > 0 && (
-              <span className="absolute -right-2.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-ink bg-comic-yellow px-1 font-display text-[10px] font-black text-ink">
+              <span className="absolute -right-2.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-ink bg-comic-yellow px-1 font-display text-[11px] font-black text-ink">
                 {badge}
               </span>
             )}

@@ -7,7 +7,7 @@ export interface SwitchProps {
 
 /**
  * Accessible toggle switch per ONTWERP.md:
- * 56×30 px visible track, >= 44 px tall touch target, green when ON, white when OFF.
+ * 56×30 px visible track, >= 48 px tall touch target, green when ON, white when OFF.
  */
 export function Switch({
   checked,
@@ -23,7 +23,7 @@ export function Switch({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className="inline-flex min-h-[44px] min-w-[56px] items-center justify-center disabled:opacity-45"
+      className="inline-flex min-h-[48px] min-w-[56px] items-center justify-center disabled:opacity-45"
     >
       <span
         className={`relative inline-flex h-[30px] w-[56px] items-center rounded-full border-[2.5px] border-ink transition-colors ${

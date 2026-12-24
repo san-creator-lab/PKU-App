@@ -52,7 +52,7 @@ function Splash() {
   return (
     <div className="flex min-h-dvh items-center justify-center">
       <div className="comic-heading animate-pulse text-4xl text-comic-red">
-        Hero Fuel ⚡
+        Hero Fuel
       </div>
     </div>
   )

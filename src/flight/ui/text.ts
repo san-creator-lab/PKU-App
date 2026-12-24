@@ -3,7 +3,8 @@ import type { MissionDef, MissionKind } from '../sim/missions'
 export const clockText = (s: number): string => {
   const m = Math.floor(s / 60)
   const rest = s - m * 60
-  return m ? `${m}:${rest.toFixed(1).padStart(4, '0')}` : rest.toFixed(1)
+  const tenths = rest.toFixed(1).replace('.', ',')
+  return m ? `${m}:${tenths.padStart(4, '0')}` : tenths
 }
 
 /** "42.1 s" or "1:03.5". */

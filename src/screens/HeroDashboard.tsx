@@ -389,7 +389,7 @@ export function HeroDashboard() {
         <Link
           to="/shop"
           aria-label={`${hero?.coins ?? 0} sterren, naar de winkel`}
-          className="flex shrink-0 items-center gap-1.5 rounded-[6px] border-[3px] border-ink bg-white px-3.5 py-1.5 font-display text-xl font-black text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-comic-sm"
+          className="flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-[6px] border-[3px] border-ink bg-white px-3.5 py-1.5 font-display text-xl font-black text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-comic-sm"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
             <polygon

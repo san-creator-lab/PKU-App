@@ -102,7 +102,7 @@ export function NavRail({ homePips, heroPip }: NavRailProps) {
         <ComicHome className="h-[26px] w-[26px]" />
         <span>Basis</span>
         {homePips > 0 && (
-          <span className="absolute right-1.5 top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-ink bg-comic-yellow px-1 font-display text-[10px] font-black text-ink">
+          <span className="absolute right-1.5 top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border-2 border-ink bg-comic-yellow px-1 font-display text-[11px] font-black text-ink">
             {homePips}
           </span>
         )}

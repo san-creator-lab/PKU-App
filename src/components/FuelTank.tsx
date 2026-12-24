@@ -133,7 +133,7 @@ export function FuelCells({
   }
 
   return (
-    <section
+    <div
       className="comic-panel relative flex flex-col gap-2.5 px-4 py-3.5 shadow-[5px_5px_0_#141414]"
       role="img"
       aria-label={`${fmt(total)} van ${fmt(safeLimit)} brandstof gebruikt vandaag`}
@@ -167,7 +167,7 @@ export function FuelCells({
           </motion.div>
         )}
       </AnimatePresence>
-    </section>
+    </div>
   )
 }
 

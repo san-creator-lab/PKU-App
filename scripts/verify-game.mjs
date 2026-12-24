@@ -105,7 +105,7 @@ ok('missions satisfied via store', missionIds.length === 3, missionIds.join(', '
 // --- claim any remaining non-log missions (e.g. game1); log missions auto-claim ---
 for (let i = 0; i < 3; i++) {
   await dismissModals()
-  const claim = page.getByRole('button', { name: /claim/i }).first()
+  const claim = page.getByRole('button', { name: /^pak \d+ sterren/i }).first()
   if (await claim.isVisible().catch(() => false)) {
     await claim.click()
     await page.waitForTimeout(500)
@@ -114,7 +114,7 @@ for (let i = 0; i < 3; i++) {
   }
 }
 await dismissModals()
-const claimedAll = await page.getByText(/3\/3 klaar/i).isVisible()
+const claimedAll = await page.getByText(/3 van 3 gehaald/i).isVisible()
 const debugMissions = claimedAll
   ? ''
   : await page.evaluate(() => {

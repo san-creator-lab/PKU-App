@@ -393,3 +393,49 @@ export function ComicArrowRight({ className = DEF }: IconProps) {
     </svg>
   )
 }
+
+export function ComicSun({ className = DEF }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="4.4" fill="#FFD60A" stroke={INK} strokeWidth="2.2" />
+      <path
+        d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"
+        fill="none"
+        stroke={INK}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+export function ComicApple({ className = DEF }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M12 8c-3-2-7 0-7 5 0 4 3 8 5 8 1 0 1-.6 2-.6s1 .6 2 .6c2 0 5-4 5-8 0-5-4-7-7-5z"
+        fill="#D92B2A"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path d="M12 8c0-2 1-4 3-5" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function ComicGamepad({ className = DEF }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M7 7h10c3 0 5 3 5 7s-2 5-3.6 5c-1.7 0-2.4-3-4-3H9.6c-1.6 0-2.3 3-4 3C4 19 2 18 2 14s2-7 5-7z"
+        fill="#00A8E8"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path d="M8 10v4M6 12h4" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="16" cy="12" r="1.5" fill="#FFD60A" stroke={INK} strokeWidth="1.4" />
+    </svg>
+  )
+}

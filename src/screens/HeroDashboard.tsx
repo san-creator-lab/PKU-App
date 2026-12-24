@@ -17,10 +17,11 @@ import { MorningMissionReport } from '@/components/MorningMissionReport'
 import { SpeechBubble } from '@/components/SpeechBubble'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { useIsTablet } from '@/hooks/useIsTablet'
+import { useNow } from '@/hooks/useNow'
 import { usePullToRefresh } from '@/hooks/usePullToRefresh'
 import type { MealType } from '@/lib/backend'
 import { todayISO } from '@/lib/dates'
-import { parseGear } from '@/lib/economy'
+import { COINS, parseGear } from '@/lib/economy'
 import {
   dayTotal,
   levelForXp,
@@ -28,7 +29,7 @@ import {
   zoneFor,
 } from '@/lib/gamification'
 import { buzz } from '@/lib/haptics'
-import { determineNextUp } from '@/lib/nextUp'
+import { determineNextUp, motivationFor } from '@/lib/nextUp'
 import { sfx } from '@/lib/sfx'
 import { speak } from '@/lib/voice'
 
@@ -67,6 +68,7 @@ export function HeroDashboard() {
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
+  const now = useNow()
   const today = todayISO()
   const todayEntries = useMemo(
     () =>
@@ -105,7 +107,7 @@ export function HeroDashboard() {
   const stampedCount = [hasBreakfast, hasLunch, hasSnack, hasDinner].filter(Boolean).length
 
   // Right-side primary tile adapts to time of day (Middag vs Avondeten)
-  const hour = new Date().getHours()
+  const hour = now.getHours()
   const rightSlot: { meal: MealType; label: string; done: boolean } =
     !hasLunch && hour < 15
       ? { meal: 'lunch', label: 'Middageten', done: hasLunch }
@@ -163,18 +165,33 @@ export function HeroDashboard() {
       loggedMeals: logged,
       potionsTaken,
       potionTarget,
+      now,
     })
-  }, [hasBreakfast, hasLunch, hasSnack, hasDinner, potionsTaken, potionTarget])
+  }, [hasBreakfast, hasLunch, hasSnack, hasDinner, potionsTaken, potionTarget, now])
 
-  const nextUpMotivation =
-    stampedCount < 4
-      ? `Nog ${4 - stampedCount} ${4 - stampedCount === 1 ? 'stempel' : 'stempels'}: Dagboek-kaart!`
-      : potionsDone
-        ? 'Alle stempels en drankjes zijn binnen!'
-        : 'Nog even je superdrankje voor een topdag!'
+  const nextUpMotivation = motivationFor({
+    stampedCount,
+    potionsTaken,
+    potionTarget,
+    hasDiaryCard: badges.some(
+      (b) => b.profile_id === hero?.id && b.badge_type === 'diary_day_4',
+    ),
+  })
 
   return (
     <div style={{ transform: pull ? `translateY(${pull}px)` : undefined }}>
+      {/* Pull-to-refresh indicator (phone + tablet) */}
+      {(pull > 0 || refreshing) && (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-1 z-10 flex justify-center"
+          aria-live="polite"
+        >
+          <span className="inline-flex items-center gap-1.5 rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
+            <ComicBolt className="h-3.5 w-3.5" />
+            Opladen…
+          </span>
+        </div>
+      )}
       {isTablet ? (
       /* ==================== TABLET LANDSCAPE (lg >= 1024px) ==================== */
       <div className="flex flex-col gap-4 px-7 py-6">
@@ -245,8 +262,8 @@ export function HeroDashboard() {
 
         {/* Two-column body */}
         <div className="flex items-start gap-5">
-          {/* Left column (fixed 392px): Hero podium + Adventure card */}
-          <div className="flex w-[392px] shrink-0 flex-col gap-4">
+          {/* Left column (344px, 392px from 1180px): Hero podium + Adventure card */}
+          <div className="flex w-[344px] shrink-0 flex-col gap-4 min-[1180px]:w-[392px]">
             <HeroStage
               state={state}
               level={level}
@@ -278,7 +295,7 @@ export function HeroDashboard() {
                     Alle 4 stempels vol!
                   </div>
                   <div className="text-xs font-extrabold text-ink">
-                    Pak je Dagboek-bonus: +40 sterren &amp; +1 speelbeurt!
+                    Pak je Dagboek-bonus: +{COINS.STAMP_CARD_BONUS} sterren &amp; +1 speelbeurt!
                   </div>
                 </div>
                 <span className="comic-heading rounded-[8px] border-[3px] border-ink bg-comic-red px-4 py-2 text-lg text-white shadow-[3px_3px_0_#141414]">
@@ -304,7 +321,7 @@ export function HeroDashboard() {
               }}
             />
 
-            <div className="flex items-stretch gap-4">
+            <div className="flex flex-col items-stretch gap-4 min-[1180px]:flex-row">
               <div className="min-w-0 flex-1">
                 <MissionsPanel />
               </div>
@@ -322,18 +339,6 @@ export function HeroDashboard() {
       ) : (
       /* ==================== PHONE & PORTRAIT (< lg) ==================== */
       <div className="flex flex-col gap-3.5 px-4 pb-4 pt-4">
-      {/* Pull-to-refresh indicator */}
-      {(pull > 0 || refreshing) && (
-        <div
-          className="pointer-events-none absolute inset-x-0 top-1 flex justify-center"
-          aria-live="polite"
-        >
-          <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black">
-            ⚡ OPLADEN…
-          </span>
-        </div>
-      )}
-
       {/* 1. COMIC TOP BAR: Tilted Red Level Square + HOI [NAAM]! + XP Bar + Star Box */}
       <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
@@ -454,7 +459,7 @@ export function HeroDashboard() {
         >
           <span>ALLE 4 STEMPELS VOL —</span>
           <span className="rounded border-2 border-ink bg-ink px-2 py-0.5 text-comic-yellow">
-            +25 ★ BONUS!
+            +{COINS.STAMP_CARD_BONUS} ★ BONUS!
           </span>
         </motion.button>
       )}

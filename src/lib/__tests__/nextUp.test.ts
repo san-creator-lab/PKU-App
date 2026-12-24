@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { determineNextUp } from '../nextUp'
+import { determineNextUp, motivationFor } from '../nextUp'
 
 function at(hours: number, minutes = 0): Date {
   return new Date(2026, 11, 16, hours, minutes, 0)
@@ -91,5 +91,31 @@ describe('determineNextUp (ONTWERP.md Ch. 7)', () => {
       kind: 'done',
       title: 'Alles binnen voor vandaag!',
     })
+  })
+})
+
+describe('motivationFor', () => {
+  const base = { stampedCount: 0, potionsTaken: 0, potionTarget: 2, hasDiaryCard: false }
+
+  it('promises the diary card only while it can still be earned', () => {
+    expect(motivationFor({ ...base, stampedCount: 3 })).toBe('Nog 1 stempel: Dagboek-kaart!')
+    expect(motivationFor({ ...base, stampedCount: 2, hasDiaryCard: true })).toBe(
+      'Nog 2 stempels: volle stempelkaart!',
+    )
+  })
+
+  it('counts open superdrankjes once all stamps are in', () => {
+    expect(motivationFor({ ...base, stampedCount: 4, potionsTaken: 1 })).toBe(
+      'Nog 1 superdrankje voor een topdag!',
+    )
+    expect(motivationFor({ ...base, stampedCount: 4 })).toBe(
+      'Nog 2 superdrankjes voor een topdag!',
+    )
+  })
+
+  it('never mentions drinks when the family switched them off', () => {
+    expect(motivationFor({ ...base, stampedCount: 4, potionTarget: 0 })).toBe(
+      'Alle stempels zijn binnen!',
+    )
   })
 })

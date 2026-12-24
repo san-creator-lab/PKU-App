@@ -40,10 +40,10 @@ export function NextUpCard({
   return (
     <section
       aria-label="Nu aan de beurt"
-      className="flex min-h-[188px] gap-[18px] rounded-[14px] border-[3px] border-ink bg-comic-yellow px-[22px] py-4 shadow-[6px_6px_0_#141414]"
+      className="flex min-h-[188px] flex-col gap-3 rounded-[14px] border-[3px] border-ink bg-comic-yellow px-[22px] py-4 shadow-[6px_6px_0_#141414] min-[1180px]:flex-row min-[1180px]:gap-[18px]"
     >
       {/* Left: What's next + primary red CTA */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col gap-0">
         <p className="font-display text-xs font-black uppercase tracking-[0.08em] text-ink">
           Nu aan de beurt
         </p>
@@ -53,7 +53,7 @@ export function NextUpCard({
         <p className="mt-1 text-sm font-black leading-5 text-ink">
           {motivationText}
         </p>
-        <div className="flex-1" />
+        <div className="min-h-3 flex-1" />
 
         {nextUp.kind === 'meal' && (
           <Link
@@ -78,10 +78,13 @@ export function NextUpCard({
       </div>
 
       {/* Vertical ink divider */}
-      <div aria-hidden="true" className="w-[3px] shrink-0 bg-ink" />
+      <div
+        aria-hidden="true"
+        className="h-[3px] w-full shrink-0 bg-ink min-[1180px]:h-auto min-[1180px]:w-[3px]"
+      />
 
       {/* Right: Dagstempels + Superdrankje button */}
-      <div className="flex w-[270px] shrink-0 flex-col">
+      <div className="flex w-full shrink-0 flex-col min-[1180px]:w-[270px]">
         <div className="flex h-[22px] items-center justify-between">
           <h3 className="font-display text-xs font-black uppercase tracking-[0.08em] text-ink">
             Dagstempels
@@ -102,7 +105,7 @@ export function NextUpCard({
           <Stamp done={stamps.dinner} size={40} label="Avond" />
         </div>
 
-        <div className="flex-1" />
+        <div className="min-h-3 flex-1" />
 
         {potionTarget > 0 && (
           <button

@@ -13,7 +13,14 @@ export interface StreakCardProps {
 }
 
 const WEEK_DAYS = ['Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za', 'Zo']
-const STREAK_GOALS = [3, 7, 14, 30, 60]
+/** Card names match the streak badges in `BADGES`, so the promise is real. */
+const STREAK_GOALS: Array<{ days: number; card: string }> = [
+  { days: 3, card: 'Goede start-kaart' },
+  { days: 7, card: 'On Fire-kaart' },
+  { days: 14, card: 'Supergeleider-kaart' },
+  { days: 30, card: 'Maanmissie-kaart' },
+  { days: 60, card: 'Raket-kaart' },
+]
 
 /**
  * Red Logstreak card (`reference/basis.html` lines 221–244).
@@ -46,14 +53,15 @@ export function StreakCard({
     return { label, iso, isToday, complete }
   })
 
-  const nextGoal = STREAK_GOALS.find((g) => streak < g) ?? 100
+  const goal = STREAK_GOALS.find((g) => streak < g.days) ?? null
+  const nextGoal = goal?.days ?? 100
   const daysLeft = Math.max(0, nextGoal - streak)
   const progressPct = Math.min(100, Math.round((streak / nextGoal) * 100))
 
   return (
     <section
       aria-label="Logstreak"
-      className="flex w-[250px] shrink-0 flex-col rounded-[14px] border-[3px] border-ink bg-comic-red p-4 text-white shadow-[6px_6px_0_#141414]"
+      className="flex w-full shrink-0 flex-col rounded-[14px] border-[3px] border-ink bg-comic-red p-4 text-white shadow-[6px_6px_0_#141414] min-[1180px]:w-[250px]"
     >
       <p className="font-display text-xs font-black uppercase tracking-[0.08em]">
         Logstreak
@@ -93,7 +101,7 @@ export function StreakCard({
 
       <p className="mt-3 text-sm font-black leading-[18px]">
         {daysLeft > 0
-          ? `Nog ${daysLeft} ${daysLeft === 1 ? 'dag' : 'dagen'}: ${nextGoal}-dagenkaart!`
+          ? `Nog ${daysLeft} ${daysLeft === 1 ? 'dag' : 'dagen'}: ${goal?.card ?? '100 dagen'}!`
           : 'Superstreak! Ga zo door!'}
       </p>
 

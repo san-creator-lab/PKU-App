@@ -64,7 +64,7 @@ export function FuelPanel({ total, limit }: FuelPanelProps) {
         </p>
         <Link
           to="/schrift"
-          className="inline-flex min-h-[32px] items-center gap-1.5 text-sm font-black text-ink underline"
+          className="-my-2 inline-flex min-h-[48px] items-center px-1 gap-1.5 text-sm font-black text-ink underline"
         >
           <ComicBook className="h-[18px] w-[18px]" />
           <span>Mijn schrift</span>

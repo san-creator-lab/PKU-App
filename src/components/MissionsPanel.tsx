@@ -1,12 +1,35 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
-import { ComicStar } from '@/components/ComicIcons'
+import {
+  ComicApple,
+  ComicBolt,
+  ComicBook,
+  ComicCheck,
+  ComicChest,
+  ComicGamepad,
+  ComicPerson,
+  ComicScanFrame,
+  ComicStar,
+  ComicSun,
+  type IconProps,
+} from '@/components/ComicIcons'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { parseGear, type ShopItem } from '@/lib/economy'
+import { COINS, parseGear, type ShopItem } from '@/lib/economy'
 import { todayISO } from '@/lib/dates'
 import { buzz } from '@/lib/haptics'
 import { allMissionsClaimed, missionStates } from '@/lib/missions'
 
+const MISSION_ICONS: Record<string, (props: IconProps) => JSX.Element> = {
+  log3: ComicBolt,
+  morning: ComicSun,
+  fruitveg: ComicApple,
+  scan: ComicScanFrame,
+  handboek: ComicBook,
+  zelf2: ComicPerson,
+  game1: ComicGamepad,
+}
+
+/** Three daily missions + bonus chest (`reference/basis.html` lines 181–219). */
 export function MissionsPanel() {
   const entries = useAppStore((s) => s.entries)
   const myProfile = useAppStore((s) => s.myProfile)
@@ -45,82 +68,92 @@ export function MissionsPanel() {
   }
 
   return (
-    <section className="comic-panel p-4" aria-label="Dagmissies">
-      <div className="mb-2.5 flex items-center justify-between">
-        <h2 className="comic-heading text-lg text-ink">Dagmissies 🎯</h2>
-        <span className="font-display text-xs font-black text-stone-600">
-          {missions.filter((m) => m.claimed).length}/{missions.length} klaar
+    <section
+      className="flex h-full flex-col rounded-[14px] border-[3px] border-ink bg-white p-4 shadow-[6px_6px_0_#141414]"
+      aria-label="Dagmissies"
+    >
+      <div className="flex min-h-[28px] flex-wrap items-center justify-between gap-x-3">
+        <h2 className="comic-heading text-[26px] text-ink">Dagmissies</h2>
+        <span className="font-display text-[13px] font-black text-muted">
+          {missions.filter((m) => m.claimed).length} van {missions.length} gehaald
         </span>
       </div>
 
-      <ul className="flex flex-col gap-2">
-        {missions.map((mission) => (
-          <li
-            key={mission.id}
-            className={`flex min-h-[52px] items-center gap-3 rounded-[8px] border-2 border-ink px-3 py-2 ${
-              mission.claimed
-                ? 'bg-comic-green/35'
-                : mission.completed
-                  ? 'bg-comic-yellow/45'
-                  : 'bg-paper/60'
-            }`}
-          >
-            <span className="text-2xl" aria-hidden="true">
-              {mission.claimed ? '✅' : mission.emoji}
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-display text-sm font-black text-ink">
-                {mission.title}
-              </div>
-              <div className="truncate text-xs font-semibold text-stone-600">
-                {mission.description}
-              </div>
-              {mission.target > 1 && !mission.claimed && (
-                <div className="mt-1 h-2 w-24 overflow-hidden rounded-[2px] border border-ink bg-white">
-                  <div
-                    className="h-full bg-comic-yellow transition-all"
-                    style={{ width: `${(mission.current / mission.target) * 100}%` }}
-                  />
-                </div>
-              )}
-            </div>
-            {mission.claimed ? (
-              <span className="font-display text-xs font-black text-ink">+15 ⭐</span>
-            ) : mission.completed ? (
-              <motion.button
-                className="flex min-h-[38px] items-center gap-1 rounded-[6px] border-2 border-ink bg-ink px-3 font-display text-xs font-black text-comic-yellow shadow-comic-sm"
-                whileTap={{ scale: 0.92 }}
-                onClick={() => {
-                  buzz()
-                  void claimMission(mission.id)
-                }}
+      <ul className="mt-2.5 flex flex-col gap-2">
+        {missions.map((mission) => {
+          const Icon = MISSION_ICONS[mission.id] ?? ComicBolt
+          return (
+            <li key={mission.id} className="flex min-h-[52px] items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] border-[2.5px] border-ink text-ink ${
+                  mission.claimed
+                    ? 'bg-comic-green'
+                    : mission.completed
+                      ? 'bg-comic-yellow'
+                      : 'bg-white'
+                }`}
               >
-                <span>CLAIM</span>
-                <ComicStar className="h-3.5 w-3.5 shrink-0" />
-              </motion.button>
-            ) : (
-              <span className="font-display text-xs font-black tabular-nums text-stone-500">
-                {mission.current}/{mission.target}
+                <Icon className="h-[22px] w-[22px]" />
               </span>
-            )}
-          </li>
-        ))}
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-sm font-black leading-tight text-ink">
+                  {mission.title}
+                </div>
+                <div className="text-xs font-bold leading-tight text-muted">
+                  {mission.description}
+                </div>
+              </div>
+              {mission.claimed ? (
+                <span className="flex w-[92px] shrink-0 items-center justify-center gap-1 font-display text-[13px] font-black text-green-text">
+                  <ComicCheck className="h-[18px] w-[18px]" />
+                  Binnen
+                </span>
+              ) : mission.completed ? (
+                <motion.button
+                  type="button"
+                  aria-label={`Pak ${COINS.MISSION} sterren voor ${mission.title}`}
+                  className="comic-heading flex h-12 w-[92px] shrink-0 items-center justify-center gap-1 rounded-[8px] border-[3px] border-ink bg-comic-yellow text-lg text-ink shadow-[3px_3px_0_#141414]"
+                  whileTap={{ scale: 0.92 }}
+                  onClick={() => {
+                    buzz()
+                    void claimMission(mission.id)
+                  }}
+                >
+                  Pak +{COINS.MISSION}
+                </motion.button>
+              ) : (
+                <span className="w-[92px] shrink-0 text-center font-display text-[13px] font-black tabular-nums text-muted">
+                  {mission.current} van {mission.target}
+                </span>
+              )}
+            </li>
+          )
+        })}
       </ul>
 
-      <AnimatePresence>
-        {chestAvailable && (
-          <motion.button
-            className="btn-hero mt-3 w-full"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => void handleChest()}
-            disabled={chestBusy}
-          >
-            🎁 Open je bonuskist!
-          </motion.button>
-        )}
-      </AnimatePresence>
+      <div className="min-h-2 flex-1" />
+
+      {chestAvailable ? (
+        <motion.button
+          type="button"
+          className="btn-hero mt-2 w-full"
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          onClick={() => void handleChest()}
+          disabled={chestBusy}
+        >
+          <ComicChest className="h-6 w-6 shrink-0" />
+          Open je bonuskist!
+        </motion.button>
+      ) : (
+        <p className="flex min-h-[28px] items-center gap-2 font-display text-[13px] font-extrabold text-ink">
+          <ComicChest className="h-5 w-5 shrink-0" />
+          {gear.daily.chestOpened
+            ? 'Bonuskist geopend. Morgen weer een!'
+            : 'Alle 3 gepakt? Bonuskist open!'}
+        </p>
+      )}
 
       <AnimatePresence>
         {chestResult && (
@@ -139,7 +172,7 @@ export function MissionsPanel() {
               animate={{ scale: 1, y: 0 }}
               transition={{ type: 'spring', stiffness: 240, damping: 22 }}
             >
-              <div className="text-7xl" aria-hidden="true">🎁</div>
+              <ComicChest className="mx-auto h-20 w-20" />
               <h2 className="comic-heading mt-2 text-3xl text-ink">Bonuskist!</h2>
               <p className="mt-2 inline-flex items-center justify-center gap-1.5 rounded-[8px] border-2 border-ink bg-ink px-4 py-1.5 font-display text-2xl font-black text-comic-yellow shadow-comic-sm">
                 <ComicStar className="h-6 w-6 shrink-0" />
@@ -154,7 +187,7 @@ export function MissionsPanel() {
                 </div>
               )}
               <button className="btn-gold mt-5 w-full" onClick={() => setChestResult(null)} autoFocus>
-                Yes! 🎉
+                Yes!
               </button>
             </motion.div>
           </motion.div>

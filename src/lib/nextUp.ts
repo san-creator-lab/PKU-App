@@ -97,3 +97,37 @@ export function determineNextUp({
     buttonLabel: remainingMeal.buttonLabel,
   }
 }
+
+export interface MotivationInput {
+  stampedCount: number
+  potionsTaken: number
+  potionTarget: number
+  /** True once the "Dagboek-kampioen" card is in the card book. */
+  hasDiaryCard: boolean
+}
+
+/** One short line under "Nu aan de beurt": only promises what is really coming. */
+export function motivationFor({
+  stampedCount,
+  potionsTaken,
+  potionTarget,
+  hasDiaryCard,
+}: MotivationInput): string {
+  const stampsLeft = Math.max(0, 4 - stampedCount)
+  const potionsLeft = Math.max(0, potionTarget - potionsTaken)
+
+  if (stampsLeft > 0) {
+    const noun = stampsLeft === 1 ? 'stempel' : 'stempels'
+    return hasDiaryCard
+      ? `Nog ${stampsLeft} ${noun}: volle stempelkaart!`
+      : `Nog ${stampsLeft} ${noun}: Dagboek-kaart!`
+  }
+  if (potionsLeft > 0) {
+    return potionsLeft === 1
+      ? 'Nog 1 superdrankje voor een topdag!'
+      : `Nog ${potionsLeft} superdrankjes voor een topdag!`
+  }
+  return potionTarget > 0
+    ? 'Alle stempels en drankjes zijn binnen!'
+    : 'Alle stempels zijn binnen!'
+}

@@ -52,6 +52,12 @@ export function hasMomentStarted(meal: MealType, now: Date): boolean {
   return minutesOf(now) >= MEAL_WINDOWS.find((w) => w.meal === meal)!.startMinutes
 }
 
+/** False once the moment after this one has begun: laying it out would be too late. */
+export function isStillAhead(meal: MealType, now: Date): boolean {
+  const next = MEAL_WINDOWS[MEAL_WINDOWS.findIndex((w) => w.meal === meal) + 1]
+  return !next || minutesOf(now) < next.startMinutes
+}
+
 /**
  * Determines what is "Nu aan de beurt" on the Basis screen (ONTWERP.md Ch. 7):
  * 1. First unlogged meal whose time window has started (06:00, 11:30, 15:00, 17:00).

@@ -6,6 +6,7 @@
 
 export interface Searchable {
   name: string
+  aliases?: readonly string[]
   category?: string | null
 }
 
@@ -39,6 +40,7 @@ const SYNONYMS: Record<string, string[]> = {
   ketjap: ['saus'],
   pannekoek: ['pannenkoek'],
   poffertjes: ['pannenkoek'],
+  volkorenbrood: ['bruin brood'],
   cornflakes: ['ontbijtgranen', 'loops'],
   ontbijtgranen: ['loops'],
   toetje: ['rijstdessert', 'kokosyoghurt'],
@@ -173,6 +175,11 @@ function wordScore(query: Word, target: Word[]): number | null {
   return best
 }
 
+/** Really another word for the same; the others are the nearest thing in the handbook. */
+const SAME_THING = new Set(
+  ['patat', 'patatje', 'frieten', 'pieper', 'krieltjes', 'ranja', 'siroop', 'frisdrank', 'prik', 'confituur', 'mayo', 'mandarijntje', 'clementine', 'boontjes', 'sla', 'bosbessen', 'nacho'].map(stemOf),
+)
+
 const SYNONYM_BY_STEM = new Map(Object.entries(SYNONYMS).map(([word, to]) => [stemOf(word), to]))
 
 /** Score of a name for a query of one or more words, or null when it does not match. */
@@ -186,7 +193,7 @@ export function matchScore(query: string, name: string): number | null {
     for (const other of SYNONYM_BY_STEM.get(word.stem) ?? []) {
       const parts = analyse(other).map((w) => wordScore(w, target))
       if (parts.every((p): p is number => p !== null)) {
-        const via = Math.max(...parts) + 0.75
+        const via = Math.max(...parts) + (SAME_THING.has(word.stem) ? 0.4 : 0.75)
         if (score === null || via < score) score = via
       }
     }
@@ -194,6 +201,16 @@ export function matchScore(query: string, name: string): number | null {
     total += score
   }
   return total / words.length
+}
+
+/** The same for a product, that may have more names. */
+export function foodScore(query: string, food: Searchable): number | null {
+  let best = matchScore(query, food.name)
+  for (const alias of food.aliases ?? []) {
+    const score = matchScore(query, alias)
+    if (score !== null && (best === null || score + 0.3 < best)) best = score + 0.3
+  }
+  return best
 }
 
 export interface SearchHit<T> {
@@ -213,7 +230,7 @@ export function searchFoods<T extends Searchable>(
 ): Array<SearchHit<T>> {
   const hits: Array<SearchHit<T> & { i: number }> = []
   all.forEach((food, i) => {
-    const score = matchScore(query, food.name)
+    const score = foodScore(query, food)
     if (score !== null) hits.push({ food, i, score: score - weight(food) })
   })
   hits.sort((a, b) => a.score - b.score || a.food.name.length - b.food.name.length || a.i - b.i)

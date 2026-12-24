@@ -6,7 +6,7 @@ import { WeekChart } from '@/components/WeekChart'
 import type { FoodEntry, Profile } from '@/lib/backend'
 import { formatDateNL } from '@/lib/dates'
 import type { Gear } from '@/lib/economy'
-import { nl1 } from '@/lib/format'
+import { listNL, nl1 } from '@/lib/format'
 import { dayTotal, gramsToPhe, zoneFor, type PowerZone } from '@/lib/gamification'
 import { momentStart } from '@/lib/nextUp'
 import { selfLogged, trendDays, trendStats, type AttentionItem } from '@/lib/parentInsights'
@@ -29,10 +29,6 @@ const MEAL_NAME: Record<string, string> = {
   snack: 'Tussendoor',
   dinner: 'Avondeten',
 }
-
-/** "jam en jelly", "a, b en c". */
-const listNL = (names: string[]) =>
-  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`
 
 const days = (n: number) => `${n} ${n === 1 ? 'dag' : 'dgn'}`
 
@@ -111,7 +107,7 @@ export function DrinkPanel({
 }) {
   const left = Math.max(0, target - taken)
   return (
-    <Panel mode="parent" aria-label="Aminozuurmengsel" className="flex flex-col p-4">
+    <Panel mode="parent" aria-label="Aminozuurmengsel" className="flex flex-col p-4 lg:px-[18px]">
       <HqTitle sub="Superdrankje · telt 0 g mee">Aminozuurmengsel</HqTitle>
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <Figure value={Math.min(taken, target)} unit={`van ${target} genomen`} />
@@ -161,7 +157,7 @@ export function SelfLoggedPanel({
   const share = selfLogged(entries, own ? hero.id : '', today)
   const { week, today: day, percent, helpersToday } = share
   return (
-    <Panel mode="parent" aria-label="Zelf gelogd" className="flex min-w-0 flex-1 flex-col p-4">
+    <Panel mode="parent" aria-label="Zelf gelogd" className="flex min-w-0 flex-col p-4 lg:px-[18px]">
       <HqTitle sub={own ? `Deze week, door ${hero.display_name} zelf` : undefined}>Zelf gelogd</HqTitle>
       {!own ? (
         <p className="mt-2.5 text-[13px] font-bold leading-[18px] text-muted">
@@ -331,7 +327,7 @@ function AttentionRow({
       <>
         <ComicPlate className="h-[22px] w-[22px] shrink-0" />
         <RowText title={`${MEAL_NAME[item.meal]} nog niet gelogd`} sub={`Aan de beurt sinds ${momentStart(item.meal)}`} />
-        <Link to={`/add?meal=${item.meal}`} className={`${hqButton()} shrink-0 !px-3.5 !text-[13px]`}>
+        <Link to={`/hq/log?meal=${item.meal}`} className={`${hqButton()} shrink-0 !px-3.5 !text-[13px]`}>
           Log nu
         </Link>
       </>

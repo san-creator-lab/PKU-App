@@ -6,11 +6,13 @@ export function SearchField({
   onChange,
   placeholder,
   label,
+  onEnter,
 }: {
   value: string
   onChange: (value: string) => void
   placeholder: string
   label: string
+  onEnter?: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   return (
@@ -25,6 +27,11 @@ export function SearchField({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing || !onEnter) return
+          e.preventDefault()
+          onEnter()
+        }}
         aria-label={label}
       />
       {value && (

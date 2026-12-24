@@ -12,14 +12,16 @@ interface PickProps {
   onPlate?: PlateItem
   /** The amount one tap will add. */
   amount?: Amount
+  /** That amount is how it went the last time. */
+  usual?: boolean
   /** Whether that amount still fits in today's tank. */
   fits: boolean
   fuel: number
   onPick: () => void
 }
 
-const spoken = (food: PlateFood, onPlate?: PlateItem) =>
-  onPlate ? `${food.name}, ligt op je bord: ${amountText(onPlate.amount)}. Nog een erbij` : `${food.name} op je bord`
+const spoken = (food: PlateFood, onPlate?: PlateItem, bord = 'je') =>
+  onPlate ? `${food.name}, ligt op ${bord} bord: ${amountText(onPlate.amount)}. Nog een erbij` : `${food.name} op ${bord} bord`
 
 /** Big picture tile for what is eaten often: tap and it is on the plate. */
 export function PickTile({ food, onPlate, amount, fits, fuel, onPick }: PickProps) {
@@ -68,8 +70,8 @@ function Corner({ item, hint }: { item?: PlateItem; hint?: Amount }) {
 }
 
 /** One product per line, for search results and groups. */
-export function PickRow({ food, onPlate, amount, fits, fuel, onPick, parent = false, trailing }: PickProps & { parent?: boolean; trailing?: ReactNode }) {
-  const detail = amount && !(amount.kind === 'portion' && amount.qty === 1) ? `meestal ${amountText(amount)}` : servingText(food)
+export function PickRow({ food, onPlate, amount, usual = false, fits, fuel, onPick, parent = false, trailing }: PickProps & { parent?: boolean; trailing?: ReactNode }) {
+  const detail = amount && !(amount.kind === 'portion' && amount.qty === 1) ? `${usual ? 'meestal ' : ''}${amountText(amount)}` : servingText(food)
   return (
     <div
       className={`flex min-h-[60px] items-stretch rounded-[10px] border-[2.5px] border-ink text-ink transition-colors ${
@@ -78,7 +80,7 @@ export function PickRow({ food, onPlate, amount, fits, fuel, onPick, parent = fa
     >
       <button
         type="button"
-        aria-label={spoken(food, onPlate)}
+        aria-label={spoken(food, onPlate, parent ? 'het' : 'je')}
         onClick={onPick}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-[8px] py-1.5 pl-3 pr-2.5 text-left active:bg-paper-warm"
       >
@@ -133,7 +135,7 @@ export function MealCardPick({
       whileTap={{ scale: 0.98 }}
       onClick={onPick}
       disabled={done}
-      aria-label={`${label}: ${names.join(', ')}. ${done ? 'Ligt op je bord' : action}`}
+      aria-label={`${label}: ${names.join(', ')}. ${done ? (parent ? 'Ligt op het bord' : 'Ligt op je bord') : action}`}
       className={`flex w-full flex-col gap-1.5 rounded-[12px] border-[3px] border-ink p-3 text-left text-ink ${
         done ? 'bg-comic-yellow' : tone === 'blue' ? 'bg-comic-blue-soft shadow-[4px_4px_0_#141414]' : 'bg-white shadow-[3px_3px_0_#141414]'
       }`}
@@ -146,13 +148,15 @@ export function MealCardPick({
             </span>
           ))}
         </span>
-        <span className="comic-heading min-w-0 flex-1 text-xl leading-5">{label}</span>
+        <span lang="nl" className={`comic-heading min-w-0 flex-1 hyphens-auto [overflow-wrap:anywhere] ${label.length > 11 ? 'text-base leading-[17px]' : 'text-xl leading-5'}`}>
+          {label}
+        </span>
         <span className="font-comic text-[26px] font-extrabold leading-none tabular-nums">{parent ? nl2(fuel) : nl1(fuel)}</span>
       </span>
       <span className="flex w-full flex-1 items-end gap-2">
         <span className="line-clamp-2 min-w-0 flex-1 text-[13px] font-bold leading-[17px] [overflow-wrap:anywhere]">{names.join(', ')}</span>
         <span className="shrink-0 whitespace-nowrap rounded-[6px] border-2 border-ink bg-ink px-2 text-xs font-black leading-5 text-white">
-          {done ? 'Op je bord' : action}
+          {done ? (parent ? 'Op het bord' : 'Op je bord') : action}
         </span>
       </span>
     </motion.button>

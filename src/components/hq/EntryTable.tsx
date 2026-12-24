@@ -1,7 +1,7 @@
 import { ComicPencil } from '@/components/ComicIcons'
 import type { FoodEntry } from '@/lib/backend'
 import { logTime } from '@/lib/dates'
-import { nl1 } from '@/lib/format'
+import { nl2 } from '@/lib/format'
 import { gramsToPhe } from '@/lib/gamification'
 import { MEAL_SHORT } from '@/lib/i18n'
 
@@ -10,7 +10,7 @@ const CELL = 'border-b-[1.5px] border-line-soft px-1.5'
 
 /**
  * Logs of one day as a real table. On phones the moment and the person move
- * under the food, so the figures keep their own columns.
+ * under the food and Phe under the protein, so names keep their room.
  */
 export function EntryTable({
   entries,
@@ -29,7 +29,9 @@ export function EntryTable({
   narrow?: boolean
 }) {
   const wide = narrow ? 'hidden' : 'hidden sm:table-cell'
-  const total = Math.round(entries.reduce((sum, e) => sum + Number(e.protein_grams), 0) * 10) / 10
+  /** Second line of a cell, for what has no column of its own on a phone. */
+  const under = `block text-xs leading-4 ${narrow ? '' : 'sm:hidden'}`
+  const total = Math.round(entries.reduce((sum, e) => sum + Number(e.protein_grams), 0) * 100) / 100
   return (
     <table className="w-full text-[13px] leading-[18px]">
       <caption className="sr-only">{caption}</caption>
@@ -39,8 +41,8 @@ export function EntryTable({
           <th scope="col" className={`${HEAD} ${wide} w-[86px]`}>Moment</th>
           <th scope="col" className={HEAD}>Wat</th>
           <th scope="col" className={`${HEAD} ${wide} w-[68px]`}>Door</th>
-          <th scope="col" className={`${HEAD} w-[52px] !text-right`}>Eiwit</th>
-          <th scope="col" className={`${HEAD} w-[62px] !text-right`}>Phe</th>
+          <th scope="col" className={`${HEAD} w-[58px] !text-right`}>Eiwit</th>
+          <th scope="col" className={`${HEAD} ${wide} w-[62px] !text-right`}>Phe</th>
           <th scope="col" className={`${HEAD} w-12 !px-0`}>
             <span className="sr-only">Bewerken</span>
           </th>
@@ -59,13 +61,15 @@ export function EntryTable({
               <td className={`${cell} ${wide} font-extrabold`}>{MEAL_SHORT[e.meal_type]}</td>
               <th scope="row" className={`${cell} text-left font-black`}>
                 <span className="block break-words">{e.food_name || 'Zonder naam'}</span>
-                <span className={`text-xs font-bold text-muted ${narrow ? 'block' : 'block sm:hidden'}`}>
+                <span className={`${under} font-bold text-muted`}>
                   {MEAL_SHORT[e.meal_type]} · {nameOf(e.logged_by)}
                 </span>
               </th>
               <td className={`${cell} ${wide} max-w-[68px] truncate font-extrabold`}>{nameOf(e.logged_by)}</td>
-              <td className={`${cell} whitespace-nowrap text-right font-black tabular-nums`}>{nl1(grams)} g</td>
-              <td className={`${cell} whitespace-nowrap text-right font-extrabold tabular-nums text-muted`}>
+              <td className={`${cell} whitespace-nowrap text-right font-black tabular-nums`}>
+                {nl2(grams)} g<span className={`${under} font-bold text-muted`}>{gramsToPhe(grams)} mg</span>
+              </td>
+              <td className={`${cell} ${wide} whitespace-nowrap text-right font-extrabold tabular-nums text-muted`}>
                 {gramsToPhe(grams)} mg
               </td>
               <td className={`${cell} !px-0 text-right`}>
@@ -88,8 +92,10 @@ export function EntryTable({
           <td className={`border-t-2 border-ink ${wide}`} />
           <th scope="row" className="border-t-2 border-ink px-1.5 text-left font-black">{totalLabel}</th>
           <td className={`border-t-2 border-ink ${wide}`} />
-          <td className="whitespace-nowrap border-t-2 border-ink px-1.5 text-right font-black tabular-nums">{nl1(total)} g</td>
-          <td className="whitespace-nowrap border-t-2 border-ink px-1.5 text-right font-black tabular-nums">{gramsToPhe(total)} mg</td>
+          <td className="whitespace-nowrap border-t-2 border-ink px-1.5 text-right font-black tabular-nums">
+            {nl2(total)} g<span className={`${under} font-extrabold`}>{gramsToPhe(total)} mg</span>
+          </td>
+          <td className={`${wide} whitespace-nowrap border-t-2 border-ink px-1.5 text-right font-black tabular-nums`}>{gramsToPhe(total)} mg</td>
           <td className="border-t-2 border-ink" />
         </tr>
       </tfoot>

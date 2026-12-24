@@ -12,6 +12,8 @@ export type Amount = { kind: 'portion'; qty: number } | { kind: 'weight'; grams:
 /** A product as the handbook, a scan or a search result knows it. */
 export interface PlateFood {
   name: string
+  /** Other names in the national food table, only to find it by. */
+  aliases?: string[]
   /** Fuel per 100 g; 0 with a filled portion value means "unknown, cannot be weighed". */
   per100: number
   perServing: number
@@ -77,7 +79,9 @@ export function defaultAmount(food: Pick<PlateFood, 'per100' | 'serving'>): Amou
 
 let counter = 0
 export function toItem(food: PlateFood, amount: Amount = defaultAmount(food)): PlateItem {
-  return { ...food, amount, key: `${Date.now().toString(36)}-${(counter++).toString(36)}` }
+  const plain = { ...food }
+  delete plain.aliases // only there to find it by
+  return { ...plain, amount, key: `${Date.now().toString(36)}-${(counter++).toString(36)}` }
 }
 
 // -- amounts in words ------------------------------------------------------

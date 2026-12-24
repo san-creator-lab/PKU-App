@@ -1,6 +1,7 @@
 import type { Profile } from './backend/types'
 import { todayISO } from './dates'
 import { readPlan, type PlanBook } from './dayPlan'
+import { readMeals, type TeamMeal } from './teamMeals'
 
 /**
  * Hero economy: coins (spendable), game tokens (arcade plays, earned by
@@ -96,6 +97,8 @@ export interface Gear {
   plan?: PlanBook
   /** Logs a parent has looked at and found right. */
   checked?: string[]
+  /** Named meals of the family (`lib/teamMeals`), on the profile of who saved them. */
+  meals?: TeamMeal[]
 }
 
 /** Keep at most the most recent 60 ISO date entries in dailyLog. */
@@ -186,6 +189,7 @@ export function parseGear(profile: Profile | null): Gear {
     },
     ...(raw.plan ? { plan: readPlan(raw.plan) } : {}),
     ...(Array.isArray(raw.checked) ? { checked: raw.checked.filter((id) => typeof id === 'string') } : {}),
+    ...(Array.isArray(raw.meals) ? { meals: readMeals(raw.meals) } : {}),
   }
 }
 

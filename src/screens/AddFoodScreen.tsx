@@ -4,23 +4,26 @@ import { ComicArrowLeft, ComicBook, ComicCross, ComicPencil, ComicScanFrame } fr
 import { FoodGlyphIcon } from '@/components/FoodIcon'
 import { GroupLabel } from '@/components/log/GroupLabel'
 import { SearchField } from '@/components/log/SearchField'
+import { FoodResults, FoodRows } from '@/components/plate/FoodResults'
 import { Heard } from '@/components/plate/Heard'
 import { MomentPicker } from '@/components/plate/MomentPicker'
-import { MealCardPick, PickRow, PickTile } from '@/components/plate/PickCards'
+import { MealCardPick, PickTile } from '@/components/plate/PickCards'
 import { PlateDesk } from '@/components/plate/PlateDesk'
 import { useDayPlan } from '@/hooks/useDayPlan'
 import { useFoodBook } from '@/hooks/useFoodBook'
-import { nevoToFood, offToFood, useExternalFoods } from '@/hooks/useFoodSearch'
+import { useExternalFoods } from '@/hooks/useFoodSearch'
+import { useHeard } from '@/hooks/useHeard'
 import { useIsTablet } from '@/hooks/useIsTablet'
 import { usePlate } from '@/hooks/usePlate'
 import { usePlateDesk } from '@/hooks/usePlateDesk'
+import { useTeamMeals } from '@/hooks/useTeamMeals'
 import type { MealType } from '@/lib/backend'
 import type { FoodGlyph } from '@/lib/foodGlyph'
 import { buzz } from '@/lib/haptics'
 import { MEAL_ORDER, t } from '@/lib/i18n'
 import { defaultMealType } from '@/lib/meals'
 import { planFuel } from '@/lib/dayPlan'
-import type { PlateFood, PlateItem } from '@/lib/plate'
+import { plateFuel, type PlateFood, type PlateItem } from '@/lib/plate'
 
 const MEAL_QUESTION: Record<MealType, string> = {
   breakfast: 'Wat eet je bij het ontbijt?',
@@ -65,7 +68,7 @@ export function AddFoodScreen() {
   const preset = params.get('meal') as MealType | null
   const meal = chosenMeal ?? (preset && MEAL_ORDER.includes(preset) ? preset : defaultMealType())
   const book = useFoodBook(meal)
-  const desk = usePlateDesk(meal, book, params.get('tab') === 'manual' ? { kind: 'own', name: '' } : null)
+  const desk = usePlateDesk(meal, book, { start: params.get('tab') === 'manual' ? { kind: 'own', name: '' } : null })
 
   const [query, setQuery] = useState('')
   const [group, setGroup] = useState<(typeof GROUPS)[number] | null>(null)
@@ -83,30 +86,18 @@ export function AddFoodScreen() {
     if (params.size > 0) setParams({}, { replace: true })
   }, [preset, params, setParams, setMeal, addAll, plan, meal, book])
 
-  const heard = useMemo(() => (query.trim() ? book.read(query) : null), [query, book])
+  const heard = useHeard(query, book)
   const results = useMemo(() => (query.trim() && !heard ? book.search(query) : []), [query, heard, book])
   const external = useExternalFoods(heard ? '' : query)
 
-  const rows = (foods: PlateFood[], key: string) => (
-    <ul className="flex flex-col gap-2">
-      {foods.map((f, i) => (
-        <li key={`${key}-${i}-${f.name}`}>
-          <PickRow {...desk.pickProps(f)} />
-        </li>
-      ))}
-    </ul>
-  )
-
   const allOn = (list: readonly PlateItem[]) => list.length > 0 && list.every((i) => Boolean(desk.onPlate(i)))
   const laidOut = plan.open[meal]
+  const named = useTeamMeals()
   // What a new family sees before there are habits to learn from.
   const often = book.usual.slice(0, tablet ? 10 : 9)
   const starters = book.library.filter((f) => f.source === 'favorite' && !often.some((h) => h.food.name === f.name))
   const tiles: PlateFood[] = [...often.map((h) => book.find(h.food.name) ?? h.food), ...starters].slice(0, tablet ? 10 : 9)
   const grouped = group ? book.library.filter((f) => group.categories.includes(f.category ?? '')) : []
-
-  const nothing =
-    query.trim() !== '' && !heard && results.length === 0 && external.nevo.length === 0 && external.online.length === 0 && !external.searching
 
   return (
     <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 p-4 pt-5 lg:px-7 lg:py-6">
@@ -217,6 +208,24 @@ export function AddFoodScreen() {
                 </section>
               )}
 
+              {named.length > 0 && (
+                <section className="flex flex-col gap-2.5">
+                  <GroupLabel>Van ons team</GroupLabel>
+                  <div className="grid gap-2.5 min-[600px]:grid-cols-2">
+                    {named.map((m) => (
+                      <MealCardPick
+                        key={m.name}
+                        label={m.name}
+                        items={m.items}
+                        fuel={plateFuel(m.items)}
+                        done={allOn(m.items)}
+                        onPick={() => desk.addItems(m.items)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
               <section className="flex flex-col gap-2.5">
                 <GroupLabel>Zoek met plaatjes</GroupLabel>
                 <div className="grid grid-cols-4 gap-2.5">
@@ -253,41 +262,11 @@ export function AddFoodScreen() {
                 <FoodGlyphIcon glyph={group.glyph} className="h-9 w-9" />
                 <h2 className="comic-heading text-[28px]">{group.label}</h2>
               </div>
-              {rows(grouped, group.label)}
+              <FoodRows foods={grouped} desk={desk} />
             </section>
           )}
 
-          {results.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <GroupLabel>Gevonden</GroupLabel>
-              {rows(results, 'l')}
-            </section>
-          )}
-
-          {external.nevo.length > 0 && (
-            <section className="flex flex-col gap-2">
-              <GroupLabel aside="Officiële lijst, werkt ook zonder internet">Grote voedingslijst</GroupLabel>
-              {rows(external.nevo.map(nevoToFood), 'n')}
-              <p className="text-right text-[11px] font-bold text-muted">Bron: RIVM, NEVO-online versie 2025/9.0</p>
-            </section>
-          )}
-
-          {query.trim() !== '' && !heard && (external.searching || external.online.length > 0) && (
-            <section className="flex flex-col gap-2">
-              <GroupLabel aside={external.searching ? t('common.loading') : undefined}>Uit de supermarkt</GroupLabel>
-              {rows(external.online.map(offToFood), 'o')}
-            </section>
-          )}
-
-          {nothing && (
-            <div className="flex flex-col items-center gap-3 rounded-[10px] border-[2.5px] border-dashed border-locked bg-white px-4 py-6 text-center">
-              <p className="text-[15px] font-extrabold">Niks gevonden voor &ldquo;{query.trim()}&rdquo;.</p>
-              <p className="text-sm font-bold text-muted">Weeg het af en vul het zelf in. Dat telt net zo goed.</p>
-              <button type="button" onClick={() => desk.show({ kind: 'own', name: query.trim() })} className="btn-hero !normal-case">
-                Zelf invullen
-              </button>
-            </div>
-          )}
+          {!heard && <FoodResults query={query} results={results} external={external} desk={desk} />}
         </div>
 
         <PlateDesk desk={desk} onOwn={() => setQuery('')} />

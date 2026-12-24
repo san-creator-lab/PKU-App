@@ -47,6 +47,14 @@ function readItem(raw: unknown, i: number): PlateItem | null {
   }
 }
 
+/** Products from stored jsonb; broken ones are left out. */
+export const readItems = (raw: readonly unknown[]): PlateItem[] =>
+  raw.map(readItem).filter((x): x is PlateItem => x !== null)
+
+/** Ready to store. The photo belongs to a scan, not to a plan; keys are made on reading. */
+export const cleanItems = (items: readonly PlateItem[]): PlateItem[] =>
+  items.slice(0, KEEP).map(({ photo: _photo, key: _key, ...rest }) => ({ ...rest, key: '' }))
+
 /** Safe read of the stored jsonb: unknown or broken parts are left out. */
 export function readPlan(raw: unknown): PlanBook {
   if (!raw || typeof raw !== 'object') return {}
@@ -56,8 +64,7 @@ export function readPlan(raw: unknown): PlanBook {
     for (const meal of MEALS) {
       const plan = (meals as Record<string, { items?: unknown[]; at?: unknown } | undefined>)[meal]
       if (!plan || typeof plan.at !== 'string' || !Array.isArray(plan.items)) continue
-      const items = plan.items.map(readItem).filter((x): x is PlateItem => x !== null)
-      book[date] = { ...book[date], [meal]: { items, at: plan.at } }
+      book[date] = { ...book[date], [meal]: { items: readItems(plan.items), at: plan.at } }
     }
   }
   return book
@@ -67,9 +74,7 @@ export function readPlan(raw: unknown): PlanBook {
 export function writePlan(book: PlanBook, date: string, meal: MealType, items: readonly PlateItem[], at: string, today: string): PlanBook {
   const next: PlanBook = {}
   for (const [day, meals] of Object.entries(book)) if (day >= today) next[day] = meals
-  // The photo belongs to a scan, not to a plan; keys are made on reading.
-  const clean = items.slice(0, KEEP).map(({ photo: _photo, key: _key, ...rest }) => ({ ...rest, key: '' }))
-  next[date] = { ...next[date], [meal]: { items: clean, at } }
+  next[date] = { ...next[date], [meal]: { items: cleanItems(items), at } }
   return next
 }
 

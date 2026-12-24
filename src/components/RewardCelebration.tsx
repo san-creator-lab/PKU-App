@@ -87,6 +87,7 @@ export function RewardCelebration({
     clear()
     addAll(logged?.items ?? [])
     setMeal(burst.meal)
+    usePlate.setState({ logged: null })
     navigate('/add')
     void useAppStore.getState().removeEntries(rows.map((r) => r.id)).catch(() => undefined)
   }
@@ -171,7 +172,7 @@ export function RewardCelebration({
                 <HeroAvatar
                   state="green"
                   level={bar.level}
-                  size={tablet ? (window.innerHeight < 800 ? 440 : 500) : window.innerHeight < 800 ? 128 : cards.length > 0 ? 148 : 190}
+                  size={tablet ? (window.innerHeight < 800 ? 440 : 500) : window.innerHeight < 800 ? 128 : cards.length > 0 || burst.tokens > 0 ? 148 : 190}
                   gear={gear.equipped}
                   wave
                 />
@@ -286,7 +287,8 @@ export function RewardCelebration({
                 </div>
               </motion.div>
 
-              <div className="flex gap-2.5 pb-3 pt-0.5 lg:gap-3.5 lg:pb-0">
+              {/* On a small phone the button stays in sight above the level bar. */}
+              <div className="sticky bottom-[64px] z-10 flex gap-2.5 pb-3 pt-0.5 lg:static lg:gap-3.5 lg:pb-0">
                 <button
                   type="button"
                   data-autofocus

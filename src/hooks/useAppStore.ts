@@ -18,7 +18,7 @@ import type {
   WeeklyChallenge,
 } from '@/lib/backend'
 import { addDays, todayISO, weekStartISO } from '@/lib/dates'
-import { DEMO_DAYS, DEMO_PLAN, demoItems } from '@/lib/data/demoDiary'
+import { DEMO_DAYS, DEMO_MEALS, DEMO_PLAN, demoItems } from '@/lib/data/demoDiary'
 import { writePlan } from '@/lib/dayPlan'
 import {
   coinsForScore,
@@ -56,6 +56,7 @@ import { ProfileSync } from '@/lib/profileSync'
 import { useParentPlate, usePlate } from '@/hooks/usePlate'
 import { SCAN_MEMORY_KEY } from '@/lib/scanMemory'
 import { sfx } from '@/lib/sfx'
+import { writeMeal, type TeamMeal } from '@/lib/teamMeals'
 import { clearSnapshot, readSnapshot, saveSnapshot } from '@/lib/snapshot'
 
 const ENTRY_WINDOW_DAYS = 60
@@ -172,7 +173,8 @@ interface AppState {
     date?: string
   }): Promise<void>
   /** Logs everything on a plate in one go, with one celebration. */
-  logPlate(input: { items: readonly PlateItem[]; meal: MealType; date?: string }): Promise<void>
+  /** Answers with the key of the plate, to take it back as a whole. */
+  logPlate(input: { items: readonly PlateItem[]; meal: MealType; date?: string }): Promise<string | null>
   updateEntry(id: string, patch: Partial<FoodEntry>): Promise<void>
   /** Takes logs away. When a whole plate goes, so does what it earned on this device. */
   removeEntries(ids: readonly string[]): Promise<void>
@@ -180,6 +182,10 @@ interface AppState {
   restoreEntries(rows: readonly FoodEntry[]): Promise<void>
   /** Lays out a meal for later; no items takes it off the table. */
   planMeal(date: string, meal: MealType, items: readonly PlateItem[]): Promise<void>
+  /** Several moments of one day at once. */
+  planDay(date: string, meals: Partial<Record<MealType, readonly PlateItem[]>>): Promise<void>
+  /** Saves a meal under a name; without items it is removed. */
+  saveTeamMeal(name: string, items: readonly PlateItem[]): Promise<void>
   /** A parent looked at these logs and they are right. */
   markChecked(ids: readonly string[]): Promise<void>
 
@@ -920,7 +926,11 @@ export const useAppStore = create<AppState>((set, get) => {
 
     pushToast(toast) {
       const id = crypto.randomUUID()
-      set((s) => ({ toasts: [...s.toasts.slice(-2), { ...toast, id }] }))
+      set((s) => {
+        // One undo at a time: two stacked ones hide too much, and only the last matters.
+        const others = toast.action ? s.toasts.filter((t) => !t.action) : s.toasts
+        return { toasts: [...others.slice(-2), { ...toast, id }] }
+      })
     },
 
     dismissToast(id) {
@@ -1045,8 +1055,10 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     async logPlate({ items, meal, date }) {
-      if (items.length === 0) return
-      await logRows(toNewEntries(items, meal, date ?? todayISO()))
+      if (items.length === 0) return null
+      const rows = toNewEntries(items, meal, date ?? todayISO())
+      await logRows(rows)
+      return plateKey({ id: rows[0].client_id, client_id: rows[0].client_id })
     },
 
     async updateEntry(id, patch) {
@@ -1102,11 +1114,27 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     async planMeal(date, meal, items) {
+      await get().planDay(date, { [meal]: items })
+    },
+
+    async planDay(date, meals) {
       const me = get().myProfile
       if (!me) return
       const gear = parseGear(me)
-      const plan = writePlan(gear.plan ?? {}, date, meal, items, new Date().toISOString(), todayISO())
+      const [at, today] = [new Date().toISOString(), todayISO()]
+      const plan = MEAL_ORDER.reduce((book, meal) => {
+        const items = meals[meal]
+        return items ? writePlan(book, date, meal, items, at, today) : book
+      }, gear.plan ?? {})
       await safeUpdateProfile(me.id, { gear: { ...gear, plan } as unknown as Profile['gear'] })
+    },
+
+    async saveTeamMeal(name, items) {
+      const me = get().myProfile
+      if (!me || !name.trim()) return
+      const gear = parseGear(me)
+      const meals = writeMeal(gear.meals ?? [], name, items, new Date().toISOString())
+      await safeUpdateProfile(me.id, { gear: { ...gear, meals } as unknown as Profile['gear'] })
     },
 
     async markChecked(ids) {
@@ -1663,7 +1691,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       const supper = demoItems(DEMO_PLAN.items, inHandbook)
       const plan = writePlan({}, today, DEMO_PLAN.meal, supper, new Date().toISOString(), today)
-      await backend.updateProfile(parentSession.userId, { gear: { plan } as unknown as Profile['gear'] })
+      await backend.updateProfile(parentSession.userId, { gear: { plan, meals: DEMO_MEALS.reduce((book, m) => writeMeal(book, m.name, demoItems(m.items, inHandbook), new Date().toISOString()), [] as TeamMeal[]) } as unknown as Profile['gear'] })
 
       const initialGear: Gear = {
         owned: ['suit_paars', 'helm_vizier'],

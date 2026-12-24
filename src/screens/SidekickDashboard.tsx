@@ -12,12 +12,14 @@ import {
   TrendPanel,
   type TrendRange,
 } from '@/components/hq/panels'
+import { DayPlanPanel, ReviewPanel } from '@/components/hq/planPanels'
 import { ParentSheet, type SheetView } from '@/components/hq/ParentSheet'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { useNow } from '@/hooks/useNow'
 import { formatDateNL, toISODate } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { nl1 } from '@/lib/format'
+import { reviewLogs } from '@/lib/logCheck'
 import { needsAttention } from '@/lib/parentInsights'
 
 /** Parent HQ (`reference/ouders-hq.html`): today in figures, the trend and what still needs a hand. */
@@ -41,6 +43,12 @@ export function SidekickDashboard() {
   const limit = Number(hero?.daily_protein_limit ?? 8)
   const attention = useMemo(() => needsAttention({ entries, gear, today, now }), [entries, gear, today, now])
 
+  const checked = useMemo(() => new Set(parseGear(myProfile).checked ?? []), [myProfile])
+  const review = useMemo(
+    () => reviewLogs({ entries, heroId: hero?.role === 'hero' ? hero.id : null, limit, today, checked }),
+    [entries, hero, limit, today, checked],
+  )
+
   const nameOf = (id: string) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
   const openDay = (date: string) => setSheet({ kind: 'day', date })
 
@@ -58,7 +66,7 @@ export function SidekickDashboard() {
             <ComicDocument className="h-5 w-5 shrink-0" />
             Diëtistenrapport
           </HqButton>
-          <Link to="/add" className={`${hqButton('yellow')} flex-1 !px-3 min-[600px]:flex-none lg:!px-[18px]`}>
+          <Link to="/hq/log" className={`${hqButton('yellow')} flex-1 !px-3 min-[600px]:flex-none lg:!px-[18px]`}>
             <ComicPlus className="h-5 w-5 shrink-0" />
             <span className="truncate">Log voor {heroName}</span>
           </Link>
@@ -76,23 +84,27 @@ export function SidekickDashboard() {
             onEdit={(entry) => setSheet({ kind: 'edit', entry })}
             nameOf={nameOf}
           />
-          <div className="grid gap-4 min-[600px]:grid-cols-2">
-            {gear.potionTarget > 0 && (
-              <DrinkPanel
-                taken={gear.daily.potionsTaken}
-                target={gear.potionTarget}
-                onAdd={() => void drinkPotion()}
-                onUndo={() => void undoPotion()}
-              />
-            )}
-            <div className={`flex ${gear.potionTarget > 0 ? '' : 'min-[600px]:col-span-2'}`}>
-              <SelfLoggedPanel entries={entries} hero={hero} today={today} nameOf={nameOf} />
-            </div>
-          </div>
+          <ReviewPanel
+            items={review}
+            limit={limit}
+            today={today}
+            nameOf={nameOf}
+            onEdit={(entry) => setSheet({ kind: 'edit', entry })}
+          />
+          <DayPlanPanel entries={entries} limit={limit} today={today} now={now} heroName={heroName} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
+          {gear.potionTarget > 0 && (
+            <DrinkPanel
+              taken={gear.daily.potionsTaken}
+              target={gear.potionTarget}
+              onAdd={() => void drinkPotion()}
+              onUndo={() => void undoPotion()}
+            />
+          )}
           <TrendPanel entries={entries} limit={limit} today={today} range={range} onRange={setRange} onOpen={openDay} />
           <AttentionPanel items={attention} gear={gear} onDrink={() => void drinkPotion()} onOpen={openDay} />
+          <SelfLoggedPanel entries={entries} hero={hero} today={today} nameOf={nameOf} />
         </div>
       </div>
 

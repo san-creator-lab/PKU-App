@@ -226,7 +226,7 @@ export function AppShell() {
               onClick={() => {
                 sfx.pop()
                 buzz()
-                navigate('/add')
+                navigate(parentMode ? '/hq/log' : '/add')
               }}
               aria-label={t('nav.add')}
               className="-mt-7 mb-1 flex h-16 w-16 -rotate-3 items-center justify-center rounded-[6px] border-[3.5px] border-ink bg-comic-yellow shadow-[4px_4px_0_#141414] transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#141414]"

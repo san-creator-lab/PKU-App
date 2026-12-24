@@ -61,6 +61,12 @@ export const DEMO_PLAN: { meal: MealType; items: DemoItem[] } = {
   items: ['Eiwitarme pasta', 'Tomatensaus (pasta, basis)', ['Komkommer', '60 g']],
 }
 
+/** Meals this family has given a name. */
+export const DEMO_MEALS: Array<{ name: string; items: DemoItem[] }> = [
+  { name: 'Pannenkoekendag', items: [['Eiwitarme pannenkoek', 2], 'Schenkstroop (pannenkoek)', 'Aardbeien'] },
+  { name: 'Patatje vrijdag', items: ['Friet', 'Appelmoes', 'Mayonaise', ['Komkommer', '50 g']] },
+]
+
 export function demoItems(items: readonly DemoItem[], find: (name: string) => PlateFood | undefined): PlateItem[] {
   return items.flatMap((item) => {
     const [name, given] = typeof item === 'string' ? [item, 1] : item

@@ -15,11 +15,11 @@ const CHILD = [
   '/', '/add', '/add?tab=manual', '/library', '/badges', '/avatar', '/shop', '/schrift', '/scan',
   '/strip', '/strip/ch1-l1', '/strip/album', '/game', '/game/jump',
 ]
-const PARENT = ['/', '/hq', '/hq/history', '/settings', '/settings?section=meldingen']
+const PARENT = ['/', '/hq', '/hq/log', '/hq/scan', '/hq/history', '/settings', '/settings?section=meldingen']
 /** Games fill the screen; the menu is for the diary. */
 const FULLSCREEN = /^\/(game|strip\/ch|vlucht)/
 /** The phone needs the whole height here; these have their own way back. */
-const NO_BOTTOM_MENU = /^\/(scan|strip)/
+const NO_BOTTOM_MENU = /^\/(hq\/)?(scan|strip)/
 /** A tablet shows these inside the hero screen. */
 const JOINED = { '/badges': /^#\/avatar/, '/shop': /^#\/avatar/ }
 

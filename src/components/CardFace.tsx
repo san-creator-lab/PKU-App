@@ -50,7 +50,7 @@ export function CardFace({
         )}
       </span>
       {!compact && <span className="flex h-[38%] flex-col items-center justify-center gap-0.5 px-1">
-        <span className={`line-clamp-2 font-black text-ink ${large ? 'text-[23px] leading-[26px]' : 'text-[13px] leading-[15px]'}`}>
+        <span lang="nl" className={`line-clamp-2 max-w-full font-black text-ink [hyphens:auto] [overflow-wrap:anywhere] ${large ? 'text-[23px] leading-[26px]' : 'text-[13px] leading-[15px]'}`}>
           {badge.name}
         </span>
         <span

@@ -115,6 +115,14 @@ export function Heard({
                     </button>
                   )
                 })}
+                <button
+                  type="button"
+                  onClick={() => onUnknown(item.query)}
+                  className="flex min-h-[48px] items-center gap-2 rounded-[8px] border-[2.5px] border-dashed border-ink bg-white px-2 text-left text-sm font-black"
+                >
+                  <ComicPencil className="h-4 w-4 shrink-0" />
+                  Iets anders
+                </button>
               </div>
             )}
           </li>

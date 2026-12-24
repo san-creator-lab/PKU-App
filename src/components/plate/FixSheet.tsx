@@ -8,7 +8,6 @@ import { useFoodBook } from '@/hooks/useFoodBook'
 import type { FoodEntry, MealType } from '@/lib/backend'
 import { formatDateNL, logTime, todayISO } from '@/lib/dates'
 import { nl1 } from '@/lib/format'
-import { buzz } from '@/lib/haptics'
 import { MEAL_ORDER, MEAL_SHORT } from '@/lib/i18n'
 import {
   amountText,
@@ -21,16 +20,10 @@ import {
   type Amount,
 } from '@/lib/plate'
 import { AmountPad } from './AmountPad'
+import { Leftovers } from './Leftovers'
 import { MomentPicker } from './MomentPicker'
 
 export type FixView = { kind: 'day'; date: string } | { kind: 'entry'; entry: FoodEntry; fromDay?: boolean }
-
-const LEFTOVERS: Array<{ factor: number; label: string }> = [
-  { factor: 1, label: 'Alles op' },
-  { factor: 0.75, label: '¾ op' },
-  { factor: 0.5, label: '½ op' },
-  { factor: 0.25, label: '¼ op' },
-]
 
 /** "Klopt er iets niet?": half a plate left, wrong moment, or logged by mistake. */
 export function FixSheet({ view, onView }: { view: FixView | null; onView: (view: FixView | null) => void }) {
@@ -184,25 +177,13 @@ function FixEntry({ entry, onBack, onDone }: { entry: FoodEntry; onBack?: () => 
 
       <div>
         <p className="log-label mb-1.5">Hoeveel is op?</p>
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Hoeveel is op?">
-          {LEFTOVERS.map((l) => (
-            <button
-              key={l.factor}
-              type="button"
-              aria-pressed={factor === l.factor}
-              onClick={() => {
-                buzz(8)
-                setFactor(l.factor)
-                setAmount(scaleAmount(item.amount, l.factor))
-              }}
-              className={`flex min-h-[56px] items-center justify-center rounded-[8px] border-[2.5px] border-ink px-1 text-[15px] font-black ${
-                factor === l.factor ? 'bg-comic-yellow shadow-[2px_2px_0_#141414]' : 'bg-white'
-              }`}
-            >
-              {l.label}
-            </button>
-          ))}
-        </div>
+        <Leftovers
+          factor={factor}
+          onFactor={(f) => {
+            setFactor(f)
+            setAmount(scaleAmount(item.amount, f))
+          }}
+        />
         <button
           type="button"
           onClick={() => setPad(true)}

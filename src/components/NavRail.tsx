@@ -41,6 +41,7 @@ export function NavRail({ homePips, heroPip }: NavRailProps) {
         </div>
 
         <ParentRailLink to="/hq" active={pathname === '/hq'} label="Vandaag" icon={RAIL_ICONS.today} />
+        <ParentRailLink to="/hq/log" active={pathname === '/hq/log' || pathname === '/hq/scan'} label="Loggen" icon={RAIL_ICONS.log} />
         <ParentRailLink to="/hq/history" active={pathname.startsWith('/hq/history')} label="Historie" icon={RAIL_ICONS.history} />
         <ParentRailLink to="/library" active={false} label="Handboek" icon={RAIL_ICONS.library} />
         <ParentRailLink to="/settings?section=meldingen" active={isMeldingen} label="Meldingen" icon={RAIL_ICONS.alerts} />
@@ -159,6 +160,7 @@ export function NavRail({ homePips, heroPip }: NavRailProps) {
 /** Line icons of the parent rail; they take the colour of their label. */
 const RAIL_ICONS = {
   today: 'M4 17a8 8 0 1 1 16 0M12 17l4-6',
+  log: 'M12 5v14M5 12h14',
   history: 'M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 8v4l3 2',
   library: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
   alerts: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0',

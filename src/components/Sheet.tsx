@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useDragControls } from 'framer-motion'
 import { useRef, type ReactNode } from 'react'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
+import { useCountSheet } from '@/hooks/useOpenSheets'
 
 interface Props {
   open: boolean
@@ -21,6 +22,7 @@ export function Sheet({ open, onClose, title, label, fill = false, children }: P
   const drag = useDragControls()
   const panel = useRef<HTMLDivElement>(null)
   useDialogFocus(open, panel, onClose)
+  useCountSheet(open)
 
   return (
     <AnimatePresence>

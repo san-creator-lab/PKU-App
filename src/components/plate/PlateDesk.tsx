@@ -123,6 +123,7 @@ export function PlateDesk({
           show(null)
           logging.confirm()
         }}
+        onSwap={logging.swap}
         onFix={(item) => {
           logging.dismiss()
           show({ kind: 'edit', item })

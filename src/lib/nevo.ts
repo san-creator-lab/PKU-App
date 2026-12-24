@@ -12,7 +12,8 @@ export interface NevoFood {
   protein_per_serving: number
   serving_description: string
   kcal_per_100g: number
-  synonym?: string
+  /** Everything else it is called, the library order of the table included. */
+  aliases?: string[]
   emoji: string
 }
 
@@ -51,6 +52,20 @@ function emojiForGroup(group: string): string {
   return '🍽️'
 }
 
+/**
+ * The table files things the way a library does: "Saus soja-", "Kip m vel".
+ * People say "Sojasaus" and "Kip met vel".
+ */
+export function readableName(name: string): string {
+  return name
+    .replace(/^(\S+) (\S+)-(?=\s|$)/, (_, head: string, sort: string) => sort + head.toLowerCase())
+    .replace(/ m /g, ' met ')
+    .replace(/ z /g, ' zonder ')
+    .replace(/ v /g, ' van ')
+    .replace(/ gem(?= |$)/g, '')
+    .replace(/^./, (c) => c.toUpperCase())
+}
+
 let cachedFoods: NevoFood[] | null = null
 let loadingPromise: Promise<NevoFood[]> | null = null
 
@@ -71,13 +86,13 @@ export async function loadNevoFoods(): Promise<NevoFood[]> {
         const group = payload.groups[groupIdx] ?? 'Overig'
         return {
           nevoCode,
-          name,
+          name: readableName(name),
           group,
           protein_per_100g: proteinPer100g,
           protein_per_serving: proteinPer100g,
           serving_description: '100 g · RIVM NEVO',
           kcal_per_100g: kcalPer100g,
-          synonym,
+          aliases: [name, synonym].filter((n): n is string => Boolean(n) && n !== readableName(name)),
           emoji: emojiForGroup(group),
         }
       })
@@ -104,8 +119,7 @@ export async function searchNevoFoods(query: string, limit = 25): Promise<NevoFo
 
   for (const item of all) {
     const nameLower = item.name.toLowerCase()
-    const synLower = item.synonym ? item.synonym.toLowerCase() : ''
-    const haystack = synLower ? `${nameLower} ${synLower}` : nameLower
+    const haystack = [nameLower, ...(item.aliases ?? []).map((a) => a.toLowerCase())].join(' ')
 
     let ok = true
     for (const tok of tokens) {

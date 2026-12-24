@@ -3,6 +3,7 @@ import { useAppStore } from '@/hooks/useAppStore'
 import type { MealType } from '@/lib/backend'
 import { todayISO } from '@/lib/dates'
 import { openPlans, plannedMeals, reservedFuel, type PlannedMeal } from '@/lib/dayPlan'
+import { listNL } from '@/lib/format'
 import { MEAL_ORDER, MEAL_SHORT } from '@/lib/i18n'
 
 export interface DayPlan {
@@ -28,9 +29,7 @@ export function useDayPlan(date: string = todayISO()): DayPlan {
       open,
       reserved: (except) => reservedFuel(open, except),
       reservedFor: (except) =>
-        MEAL_ORDER.filter((m) => m !== except && open[m])
-          .map((m) => MEAL_SHORT[m].toLowerCase())
-          .join(' en '),
+        listNL(MEAL_ORDER.filter((m) => m !== except && open[m]).map((m) => MEAL_SHORT[m].toLowerCase())),
       makerOf: (plan) => profiles.find((p) => p.id === plan.by)?.display_name.replace(/ \(.*\)$/, '') ?? 'je team',
     }
   }, [profiles, entries, date])

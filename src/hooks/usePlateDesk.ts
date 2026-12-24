@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useDayFuel, type DayFuel } from '@/hooks/useDayFuel'
 import { useDayPlan } from '@/hooks/useDayPlan'
 import type { FoodBook } from '@/hooks/useFoodBook'
-import { usePlate } from '@/hooks/usePlate'
+import { plateOf } from '@/hooks/usePlate'
 import type { MealType } from '@/lib/backend'
 import { buzz } from '@/lib/haptics'
 import {
@@ -40,6 +40,8 @@ export interface PlateDeskState {
   pickProps: (food: PlateFood) => {
     food: PlateFood
     amount: Amount
+    /** That amount is how it went the last time. */
+    usual: boolean
     fuel: number
     onPlate: PlateItem | undefined
     fits: boolean
@@ -48,13 +50,18 @@ export interface PlateDeskState {
   addItems: (items: readonly PlateItem[]) => void
 }
 
-/** The table around the child's plate: what a tap on food does, and which sheet is open. */
-export function usePlateDesk(meal: MealType, book: FoodBook, start: Popup | null = null): PlateDeskState {
-  const items = usePlate((s) => s.items)
-  const day = useDayFuel()
+/** The table around a plate: what a tap on food does, and which sheet is open. */
+export function usePlateDesk(
+  meal: MealType,
+  book: FoodBook,
+  { start = null, parent = false, date }: { start?: Popup | null; parent?: boolean; date?: string } = {},
+): PlateDeskState {
+  const usePlateHere = plateOf(parent)
+  const items = usePlateHere((s) => s.items)
+  const day = useDayFuel(date)
   const [popup, show] = useState<Popup | null>(start)
   const plateTotal = plateFuel(items)
-  const reserved = useDayPlan().reserved(meal)
+  const reserved = useDayPlan(date).reserved(meal)
 
   const onPlate = (food: PlateFood) =>
     items.find(
@@ -80,7 +87,7 @@ export function usePlateDesk(meal: MealType, book: FoodBook, start: Popup | null
       return
     }
     sfx.pop()
-    usePlate.getState().add(food, known ? undefined : startAmount(food))
+    usePlateHere.getState().add(food, known ? undefined : startAmount(food))
   }
 
   return {
@@ -98,6 +105,7 @@ export function usePlateDesk(meal: MealType, book: FoodBook, start: Popup | null
       return {
         food,
         amount,
+        usual: book.lastAmount(food.name) !== undefined,
         fuel,
         onPlate: lying,
         fits: fitsToday(day.total + plateTotal + reserved, fuel, day.limit),
@@ -108,7 +116,7 @@ export function usePlateDesk(meal: MealType, book: FoodBook, start: Popup | null
       if (more.length === 0) return
       sfx.pop()
       buzz()
-      usePlate.getState().addAll(more)
+      usePlateHere.getState().addAll(more)
     },
   }
 }

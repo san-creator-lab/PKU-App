@@ -18,6 +18,9 @@ const ScannerScreen = lazy(() =>
 const SidekickDashboard = lazy(() =>
   import('@/screens/SidekickDashboard').then((m) => ({ default: m.SidekickDashboard })),
 )
+const ParentLogScreen = lazy(() =>
+  import('@/screens/ParentLogScreen').then((m) => ({ default: m.ParentLogScreen })),
+)
 const HistoryScreen = lazy(() =>
   import('@/screens/HistoryScreen').then((m) => ({ default: m.HistoryScreen })),
 )
@@ -90,6 +93,7 @@ export default function App() {
               <Route path="/avatar" element={<AvatarRoomScreen />} />
               <Route path="/shop" element={<ShopScreen />} />
               <Route path="/hq" element={<SidekickDashboard />} />
+              <Route path="/hq/log" element={<ParentLogScreen />} />
               <Route path="/hq/scan" element={<ScannerScreen parent />} />
               <Route path="/hq/history" element={<HistoryScreen />} />
               <Route path="/schrift" element={<NotebookScreen />} />

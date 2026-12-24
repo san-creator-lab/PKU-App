@@ -41,7 +41,7 @@ const RULES: Array<[RegExp, FoodGlyph]> = [
   [/popcorn/, 'popcorn'],
   [/beschuit|cracker|knäck|knack|toast|stokjes/, 'cracker'],
   [/ciabatt|stokbrood|baguette|croissant|bolletje|broodje/, 'baguette'],
-  [/brood|pan carr/, 'bread'],
+  [/brood|boterham|pan carr/, 'bread'],
   [/ontbijtgranen|loops|cornflakes|muesli|havermout|pap\b|rijst|couscous|graan|quinoa/, 'bowl'],
   [/meel|bloem\b|mix\b|suiker|poeder(?!.*ei)/, 'flour'],
   [/kaas|violife|cheddar/, 'cheese'],

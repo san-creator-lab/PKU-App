@@ -20,3 +20,7 @@ export function nl2(value: number): string {
   const cents = Math.round(value * 100)
   return (cents / 100).toFixed(cents % 10 === 0 ? 1 : 2).replace('.', ',')
 }
+
+/** "jam", "jam en kaas", "jam, kaas en banaan". */
+export const listNL = (words: readonly string[]): string =>
+  words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} en ${words[words.length - 1]}`

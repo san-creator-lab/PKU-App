@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { CrystalArt } from '@/components/basis/CrystalArt'
 import { ComicBolt, ComicCross } from '@/components/ComicIcons'
 import { useAppStore, type GameToast } from '@/hooks/useAppStore'
+import { useOpenSheets } from '@/hooks/useOpenSheets'
 import { buzz } from '@/lib/haptics'
 
 const TONE_BG: Record<GameToast['tone'], string> = {
@@ -12,17 +13,20 @@ const TONE_BG: Record<GameToast['tone'], string> = {
 }
 
 /**
- * Comic-book quest & achievement notification banners at the top of the screen
- * with 1-tap mission claiming.
+ * Short notices, some with one button (claim a mission, undo a log). At the
+ * bottom of a phone; on tablets on the left, away from the plate and its buttons.
  */
 export function GameToastStack() {
   const toasts = useAppStore((s) => s.toasts)
   const dismissToast = useAppStore((s) => s.dismissToast)
   const claimMission = useAppStore((s) => s.claimMission)
+  const covered = useOpenSheets((s) => s.count > 0)
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-3 bottom-24 z-[70] mx-auto flex max-w-md flex-col gap-2"
+      className={`pointer-events-none fixed inset-x-3 bottom-24 z-[70] mx-auto flex max-w-md flex-col gap-2 lg:bottom-6 lg:left-[108px] lg:right-auto lg:w-[440px] ${
+        covered ? 'invisible' : ''
+      }`}
       aria-live="polite"
     >
       <AnimatePresence>

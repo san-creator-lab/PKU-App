@@ -6,6 +6,7 @@ import type { PlateFood } from '@/lib/plate'
 export function nevoToFood(item: NevoFood): PlateFood {
   return {
     name: item.name,
+    aliases: item.aliases,
     per100: item.protein_per_100g,
     perServing: item.protein_per_serving,
     serving: '100 g',
@@ -26,8 +27,14 @@ export function offToFood(item: OffProduct): PlateFood {
   }
 }
 
+export interface ExternalFoods {
+  nevo: NevoFood[]
+  online: OffProduct[]
+  searching: boolean
+}
+
 /** Official Dutch food table (offline) and supermarket products (online). */
-export function useExternalFoods(query: string, withNevo = true) {
+export function useExternalFoods(query: string, withNevo = true): ExternalFoods {
   const [nevo, setNevo] = useState<NevoFood[]>([])
   const [online, setOnline] = useState<OffProduct[]>([])
   const [searching, setSearching] = useState(false)

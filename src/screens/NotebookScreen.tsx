@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { StreakCard } from '@/components/basis/StreakCard'
 import {
@@ -14,14 +14,15 @@ import {
 import { FixSheet, type FixView } from '@/components/plate/FixSheet'
 import { Panel } from '@/components/ui'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { backend, type FoodEntry, type MealType } from '@/lib/backend'
+import { useDayEntries } from '@/hooks/useDayEntries'
+import type { FoodEntry, MealType } from '@/lib/backend'
 import { addDays, formatDateNL, logTime, todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { nl1 } from '@/lib/format'
 import { gramsToPhe, isDayComplete } from '@/lib/gamification'
 import { MEAL_ORDER, MEAL_SHORT } from '@/lib/i18n'
 import { defaultMealType } from '@/lib/meals'
-import { byTime, canFix } from '@/lib/plate'
+import { canFix } from '@/lib/plate'
 
 const PEN = 'text-[#1E3A8A]'
 const RED_PEN = 'text-red-text'
@@ -60,33 +61,11 @@ export function NotebookScreen() {
   const openedByParent = searchParams.get('ouders') === '1' || myProfile?.role === 'sidekick'
   const [showNumbers, setShowNumbers] = useState(openedByParent)
   const [fix, setFix] = useState<FixView | null>(null)
-  const [fetched, setFetched] = useState<{ date: string; rows: FoodEntry[] } | null>(null)
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
 
-  // The store holds the last 60 days, unsent changes included; older pages come from the backend.
-  const inStore = date >= addDays(today, -58)
-  useEffect(() => {
-    if (inStore) return
-    let cancelled = false
-    backend
-      .listEntries(date, date)
-      .then((rows) => {
-        if (!cancelled) setFetched({ date, rows })
-      })
-      .catch(() => {
-        if (!cancelled) setFetched(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [date, inStore])
-
-  const entries = useMemo(() => {
-    const source = !inStore && fetched?.date === date ? fetched.rows : storeEntries.filter((e) => e.date === date)
-    return [...source].sort(byTime)
-  }, [fetched, storeEntries, date, inStore])
+  const { entries } = useDayEntries(date)
 
   function dayState(iso: string, rows: FoodEntry[]) {
     const log = gear.dailyLog?.[iso]

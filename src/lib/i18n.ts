@@ -45,7 +45,7 @@ const nl = {
   'add.foodName': 'Wat heb je gegeten?',
   'add.grams': 'Brandstof (gram)',
   'add.mealType': 'Welke missie?',
-  'add.log': 'Loggen! ⚡',
+  'add.log': 'Loggen!',
   'add.servings': 'porties',
   'add.perServing': 'per portie',
   'add.per100': 'per 100 g',
@@ -117,7 +117,7 @@ const en: Partial<Record<StringKey, string>> = {
   'add.foodName': 'What did you eat?',
   'add.grams': 'Fuel (grams of protein)',
   'add.mealType': 'Which mission?',
-  'add.log': 'Log it! ⚡',
+  'add.log': 'Log it!',
   'add.servings': 'servings',
   'add.perServing': 'per serving',
   'add.per100': 'per 100 g',
@@ -171,6 +171,17 @@ export const MEAL_LABELS: Record<string, StringKey> = {
   dinner: 'meal.dinner',
   snack: 'meal.snack',
 }
+
+/** Short everyday names, used wherever a moment is picked or stamped. */
+export const MEAL_SHORT: Record<string, string> = {
+  breakfast: 'Ontbijt',
+  lunch: 'Middag',
+  snack: 'Tussendoor',
+  dinner: 'Avondeten',
+}
+
+/** Order of the day. */
+export const MEAL_ORDER = ['breakfast', 'lunch', 'snack', 'dinner'] as const
 
 export const MEAL_EMOJI: Record<string, string> = {
   breakfast: '☀️',

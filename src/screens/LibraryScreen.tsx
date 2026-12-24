@@ -1,11 +1,22 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ServingsSheet, type SelectableFood } from '@/components/ServingsSheet'
+import { ComicPencil, ComicPlus, ComicScanFrame, ComicStar } from '@/components/ComicIcons'
+import { ChoiceForm } from '@/components/log/ChoiceForm'
+import { EmptyChoice, SidePanel } from '@/components/log/ChoicePanel'
+import { FoodRow, GroupLabel } from '@/components/log/FoodCards'
+import { SearchField } from '@/components/log/SearchField'
+import type { SelectableFood } from '@/components/log/types'
+import { ServingsSheet } from '@/components/ServingsSheet'
 import { Sheet } from '@/components/Sheet'
 import { useAppStore } from '@/hooks/useAppStore'
-import type { CustomFood } from '@/lib/backend'
+import { useDayFuel } from '@/hooks/useDayFuel'
+import { offToFood, useExternalFoods } from '@/hooks/useFoodSearch'
+import { useIsTablet } from '@/hooks/useIsTablet'
+import type { CustomFood, MealType } from '@/lib/backend'
 import { t } from '@/lib/i18n'
-import { searchOpenFoodFacts, type OffProduct } from '@/lib/openfoodfacts'
+import { defaultMealType } from '@/lib/meals'
+import type { OffProduct } from '@/lib/openfoodfacts'
+import { fitsToday } from '@/lib/preview'
 
 const CATEGORIES = [
   'Fruit',
@@ -21,6 +32,10 @@ const CATEGORIES = [
   'Samengesteld',
 ]
 
+const ALL = 'Alles'
+const FAVORITES = 'Powerfoods'
+const OWN = 'Eigen'
+
 interface Row {
   key: string
   name: string
@@ -33,43 +48,22 @@ interface Row {
   isFavorite: boolean
 }
 
+/** Heldenhandboek: every food the family can log, with stars and own products. */
 export function LibraryScreen() {
   const navigate = useNavigate()
+  const isTablet = useIsTablet()
+  const day = useDayFuel()
   const foods = useAppStore((s) => s.foods)
   const customFoods = useAppStore((s) => s.customFoods)
   const addCustomFood = useAppStore((s) => s.addCustomFood)
   const updateCustomFood = useAppStore((s) => s.updateCustomFood)
 
   const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<string>('Alles')
+  const [filter, setFilter] = useState<string>(ALL)
   const [selected, setSelected] = useState<SelectableFood | null>(null)
+  const [mealType, setMealType] = useState<MealType>(defaultMealType)
   const [editing, setEditing] = useState<CustomFood | 'new' | null>(null)
-
-  const [onlineResults, setOnlineResults] = useState<OffProduct[]>([])
-  const [searchingOnline, setSearchingOnline] = useState(false)
-
-  useEffect(() => {
-    const q = query.trim()
-    if (q.length < 2) {
-      setOnlineResults([])
-      setSearchingOnline(false)
-      return
-    }
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => {
-      setSearchingOnline(true)
-      void searchOpenFoodFacts(q, ctrl.signal).then((items) => {
-        if (!ctrl.signal.aborted) {
-          setOnlineResults(items)
-          setSearchingOnline(false)
-        }
-      })
-    }, 350)
-    return () => {
-      clearTimeout(timer)
-      ctrl.abort()
-    }
-  }, [query])
+  const { online, searching } = useExternalFoods(query, false)
 
   const rows = useMemo<Row[]>(() => {
     const customRows: Row[] = customFoods.map((f) => ({
@@ -79,7 +73,7 @@ export function LibraryScreen() {
       protein_per_serving: Number(f.protein_per_serving),
       serving_description: f.serving_description,
       category: f.category,
-      emoji: f.emoji ?? '⭐',
+      emoji: f.emoji,
       custom: f,
       isFavorite: f.is_favorite,
     }))
@@ -104,9 +98,9 @@ export function LibraryScreen() {
     const q = query.trim().toLowerCase()
     return rows.filter((r) => {
       if (q && !r.name.toLowerCase().includes(q)) return false
-      if (filter === 'Alles') return true
-      if (filter === '⭐') return r.isFavorite
-      if (filter === 'Eigen') return r.custom !== null
+      if (filter === ALL) return true
+      if (filter === FAVORITES) return r.isFavorite
+      if (filter === OWN) return r.custom !== null
       return r.category === filter
     })
   }, [rows, query, filter])
@@ -143,59 +137,46 @@ export function LibraryScreen() {
     })
   }
 
-  return (
-    <div className="flex flex-col gap-3 p-4 pt-6">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="comic-heading text-3xl text-ink">{t('lib.title')}</h1>
-        <div className="flex gap-1.5">
-          <button
-            className="btn-ghost min-h-[44px] px-3 py-2 text-sm"
-            onClick={() => navigate('/scan?mode=barcode')}
-            aria-label="Scan streepjescode"
-          >
-            📊
-          </button>
-          <button
-            className="btn-hero min-h-[44px] px-4 py-2 text-sm"
-            onClick={() => setEditing('new')}
-          >
-            + {t('lib.custom')}
-          </button>
-        </div>
-      </div>
-
-      <input
-        className="input-hero"
-        type="search"
-        placeholder="Zoek in handboek of supermarkt…"
+  const list = (
+    <div className="flex min-w-0 flex-col gap-3.5">
+      <SearchField
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        aria-label={t('lib.search')}
+        onChange={setQuery}
+        placeholder="Zoek in handboek of supermarkt…"
+        label={t('lib.search')}
       />
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist">
-        {['Alles', '⭐', 'Eigen', ...CATEGORIES].map((cat) => (
+      <div
+        className="log-scroll -mx-4 flex gap-2 overflow-x-auto px-4 pb-1.5 lg:mx-0 lg:flex-wrap lg:px-0"
+        role="group"
+        aria-label="Soort eten"
+      >
+        {[ALL, FAVORITES, OWN, ...CATEGORIES].map((cat) => (
           <button
             key={cat}
-            role="tab"
-            aria-selected={filter === cat}
-            className={`min-h-[40px] shrink-0 rounded-[6px] border-2 border-ink px-3.5 font-display text-sm font-black shadow-comic-sm transition ${
-              filter === cat
-                ? 'bg-comic-yellow text-ink'
-                : 'bg-white text-ink'
+            type="button"
+            aria-pressed={filter === cat}
+            className={`min-h-[48px] shrink-0 rounded-[8px] border-[2.5px] border-ink px-3.5 text-sm font-black transition ${
+              filter === cat ? 'bg-ink text-white' : 'bg-white text-ink'
             }`}
             onClick={() => setFilter(cat)}
           >
-            {cat === '⭐' ? `⭐ ${t('lib.favorites')}` : cat}
+            {cat}
           </button>
         ))}
       </div>
 
       <ul className="flex flex-col gap-2">
         {visible.map((row) => (
-          <li key={row.key} className="glass-card flex min-h-[60px] items-center gap-2 px-3 py-2">
-            <button
-              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          <li key={row.key}>
+            <FoodRow
+              name={row.name}
+              category={row.category}
+              emoji={row.emoji}
+              fuel={row.protein_per_serving}
+              fits={fitsToday(day.total, row.protein_per_serving, day.limit)}
+              chosen={isTablet && selected?.name === row.name}
+              detail={row.serving_description || '1 portie'}
               onClick={() =>
                 setSelected({
                   name: row.name,
@@ -203,111 +184,78 @@ export function LibraryScreen() {
                   protein_per_100g: row.protein_per_100g,
                   serving_description: row.serving_description,
                   emoji: row.emoji,
+                  category: row.category,
                   source: row.isFavorite ? 'favorite' : 'library',
                 })
               }
-            >
-              <span className="text-2xl" aria-hidden="true">{row.emoji ?? '🍽️'}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-display font-medium">{row.name}</span>
-                <span className="block truncate text-xs text-slate-400">
-                  {row.serving_description}
-                  {row.protein_per_100g > 0
-                    ? ` · ${row.protein_per_100g.toFixed(1).replace('.', ',')} g /100g`
-                    : ''}
+              trailing={
+                <span className="flex shrink-0 items-stretch border-l-2 border-line-soft">
+                  {row.custom && (
+                    <button
+                      type="button"
+                      className="flex w-12 items-center justify-center text-ink active:bg-paper-warm"
+                      onClick={() => setEditing(row.custom)}
+                      aria-label={`${t('common.edit')}: ${row.name}`}
+                    >
+                      <ComicPencil className="h-5 w-5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="flex w-12 items-center justify-center rounded-r-[8px] active:bg-paper-warm"
+                    onClick={() => void toggleFavorite(row)}
+                    aria-label={row.isFavorite ? 'Verwijder uit powerfoods' : 'Voeg toe aan powerfoods'}
+                    aria-pressed={row.isFavorite}
+                  >
+                    <StarMark on={row.isFavorite} />
+                  </button>
                 </span>
-              </span>
-              <span className="shrink-0 font-display font-semibold text-electric-400">
-                {row.protein_per_serving.toFixed(1).replace('.', ',')} g
-              </span>
-            </button>
-            <button
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl transition active:scale-90"
-              onClick={() => void toggleFavorite(row)}
-              aria-label={row.isFavorite ? 'Verwijder uit powerfoods' : 'Voeg toe aan powerfoods'}
-              aria-pressed={row.isFavorite}
-            >
-              {row.isFavorite ? '⭐' : '☆'}
-            </button>
-            {row.custom && (
-              <button
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg text-slate-400 transition active:scale-90"
-                onClick={() => setEditing(row.custom)}
-                aria-label={`${t('common.edit')}: ${row.name}`}
-              >
-                ✏️
-              </button>
-            )}
+              }
+            />
           </li>
         ))}
         {visible.length === 0 && (
-          <li className="glass-card p-4 text-center text-slate-400">
-            Niks gevonden in het lokale handboek.
+          <li className="rounded-[10px] border-[2.5px] border-dashed border-locked bg-white px-4 py-5 text-center text-sm font-extrabold">
+            {filter === FAVORITES && !query
+              ? 'Nog geen powerfoods. Tik op een ster om er een te maken.'
+              : 'Niks gevonden in het handboek.'}
           </li>
         )}
       </ul>
 
-      {/* Open Food Facts supermarket search */}
       {query.trim().length >= 2 && (
-        <section className="mt-2 flex flex-col gap-2" aria-label="Supermarktproducten">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-sm font-semibold text-electric-400">
-              🌍 Supermarkt &amp; merkproducten (Open Food Facts)
-            </h2>
-            {searchingOnline && (
-              <span className="text-xs text-slate-400">{t('common.loading')}</span>
-            )}
-          </div>
-          {!searchingOnline && onlineResults.length === 0 ? (
-            <p className="text-xs text-slate-500">
-              Geen online merkproducten gevonden voor &ldquo;{query.trim()}&rdquo;.
+        <section className="flex flex-col gap-2" aria-label="Supermarktproducten">
+          <GroupLabel aside={searching ? t('common.loading') : undefined}>Uit de supermarkt</GroupLabel>
+          {!searching && online.length === 0 ? (
+            <p className="text-sm font-bold text-muted">
+              Geen merkproducten gevonden voor &ldquo;{query.trim()}&rdquo;.
             </p>
           ) : (
             <ul className="flex flex-col gap-2">
-              {onlineResults.map((item) => {
-                const saved = customFoods.some(
-                  (f) => f.name.toLowerCase() === item.name.toLowerCase(),
-                )
+              {online.map((item) => {
+                const saved = customFoods.some((f) => f.name.toLowerCase() === item.name.toLowerCase())
                 return (
-                  <li
-                    key={`${item.code}-${item.name}`}
-                    className="glass-card flex min-h-[60px] items-center gap-2 border-electric-500/20 px-3 py-2"
-                  >
-                    <button
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                      onClick={() =>
-                        setSelected({
-                          name: item.name,
-                          protein_per_serving: item.protein_per_serving,
-                          protein_per_100g: item.protein_per_100g,
-                          serving_description: item.serving_description,
-                          emoji: item.emoji,
-                          source: 'library',
-                        })
+                  <li key={`${item.code}-${item.name}`}>
+                    <FoodRow
+                      name={item.name}
+                      emoji={item.emoji}
+                      fuel={item.protein_per_serving}
+                      fits={fitsToday(day.total, item.protein_per_serving, day.limit)}
+                      chosen={isTablet && selected?.name === item.name}
+                      detail={item.serving_description}
+                      onClick={() => setSelected(offToFood(item))}
+                      trailing={
+                        <button
+                          type="button"
+                          className="flex w-12 shrink-0 items-center justify-center rounded-r-[8px] border-l-2 border-line-soft"
+                          onClick={() => void saveOnlineProduct(item)}
+                          disabled={saved}
+                          aria-label={saved ? 'Staat in je handboek' : 'Bewaar in mijn handboek'}
+                        >
+                          {saved ? <StarMark on /> : <ComicPlus className="h-5 w-5 text-ink" />}
+                        </button>
                       }
-                    >
-                      <span className="text-2xl" aria-hidden="true">{item.emoji}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-display font-medium">
-                          {item.name}
-                        </span>
-                        <span className="block truncate text-xs text-slate-400">
-                          {item.serving_description} ·{' '}
-                          {item.protein_per_100g.toFixed(1).replace('.', ',')} g /100g
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-display font-semibold text-electric-400">
-                        {item.protein_per_serving.toFixed(1).replace('.', ',')} g
-                      </span>
-                    </button>
-                    <button
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl transition active:scale-90"
-                      onClick={() => void saveOnlineProduct(item)}
-                      disabled={saved}
-                      aria-label="Bewaar in mijn handboek"
-                    >
-                      {saved ? '⭐' : '＋'}
-                    </button>
+                    />
                   </li>
                 )
               })}
@@ -316,11 +264,83 @@ export function LibraryScreen() {
         </section>
       )}
 
-      <p className="text-center text-xs text-slate-500">{t('settings.disclaimer')}</p>
+      <p className="text-center text-xs font-bold leading-4 text-muted">
+        De waarden zijn een richtlijn. Kijk op het etiket of vraag het je diëtist.
+      </p>
+    </div>
+  )
 
-      <ServingsSheet food={selected} onClose={() => setSelected(null)} />
+  return (
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4 p-4 pt-5 lg:px-7 lg:py-6">
+      <header className="flex min-h-[52px] items-center justify-between gap-3 lg:min-h-[60px]">
+        <div className="min-w-0">
+          <h1 className="comic-heading text-[25px] min-[430px]:text-[30px] lg:text-[34px]">{t('lib.title')}</h1>
+          <p className="mt-1.5 text-sm font-extrabold leading-[18px] text-muted">Kies, weeg en log</p>
+        </div>
+        <div className="flex shrink-0 gap-3">
+          <button
+            type="button"
+            className="flex h-12 min-w-[48px] items-center justify-center gap-2 rounded-[8px] border-[3px] border-ink bg-white px-2.5 text-[15px] font-black text-ink shadow-[3px_3px_0_#141414] transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_#141414] lg:px-4"
+            onClick={() => navigate('/scan?mode=barcode')}
+            aria-label="Scan streepjescode"
+          >
+            <ComicScanFrame className="h-6 w-6" />
+            <span className="hidden lg:inline">Scan</span>
+          </button>
+          <button
+            type="button"
+            className="flex h-12 items-center justify-center gap-2 rounded-[8px] border-[3px] border-ink bg-comic-yellow px-3 text-[15px] font-black text-ink shadow-[3px_3px_0_#141414] transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-[1px_1px_0_#141414] lg:px-4"
+            onClick={() => setEditing('new')}
+            aria-label={t('lib.addCustom')}
+          >
+            <ComicPlus className="h-5 w-5" />
+            {t('lib.custom')}
+          </button>
+        </div>
+      </header>
+
+      {isTablet ? (
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(340px,382px)] items-start gap-5">
+          {list}
+          <SidePanel label="Jouw keuze">
+            {selected ? (
+              <ChoiceForm
+                key={selected.name}
+                food={selected}
+                mealType={mealType}
+                onMealType={setMealType}
+                onDone={() => navigate('/')}
+              />
+            ) : (
+              <EmptyChoice title="Jouw keuze" text="Kies iets uit het handboek. Dan zie je hier wat het met je tank doet." />
+            )}
+          </SidePanel>
+        </div>
+      ) : (
+        <>
+          {list}
+          <ServingsSheet food={selected} onClose={() => setSelected(null)} />
+        </>
+      )}
       <CustomFoodSheet editing={editing} onClose={() => setEditing(null)} />
     </div>
+  )
+}
+
+/** Outlined when off, filled when on; the outline keeps it visible on yellow. */
+function StarMark({ on }: { on: boolean }) {
+  return on ? (
+    <ComicStar className="h-6 w-6" />
+  ) : (
+    <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+      <polygon
+        points="12,2.5 15,9 22,9.8 16.8,14.6 18.3,21.5 12,18 5.7,21.5 7.2,14.6 2,9.8 9,9"
+        fill="#FFFFFF"
+        stroke="#8A8472"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
   )
 }
 
@@ -351,7 +371,7 @@ function CustomFoodSheet({
       protein_per_serving: parse('perServing'),
       serving_description: String(data.get('serving') ?? '').trim(),
       category: String(data.get('category') ?? 'Snacks'),
-      emoji: String(data.get('emoji') ?? '').trim() || null,
+      emoji: existing?.emoji ?? null,
     }
     if (!payload.name) return
     setBusy(true)
@@ -372,31 +392,24 @@ function CustomFoodSheet({
     >
       <form key={existing?.id ?? 'new'} className="flex flex-col gap-3" onSubmit={submit}>
         <div className="flex gap-2">
-          <div className="w-20">
-            <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-emoji">
-              Emoji
-            </label>
-            <input id="cf-emoji" name="emoji" className="input-hero text-center"
-              defaultValue={existing?.emoji ?? ''} placeholder="🍪" maxLength={4} />
-          </div>
           <div className="flex-1">
-            <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-name">
+            <label className="log-label mb-1 block" htmlFor="cf-name">
               Naam
             </label>
             <input id="cf-name" name="name" className="input-hero" required
-              defaultValue={existing?.name ?? ''} placeholder="Bijv. eiwitarme muffin" />
+              defaultValue={existing?.name ?? ''} placeholder="Bijv. muffin van oma" />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-100">
+            <label className="log-label mb-1 block" htmlFor="cf-100">
               Brandstof per 100 g
             </label>
             <input id="cf-100" name="per100" className="input-hero" inputMode="decimal"
               defaultValue={existing ? String(existing.protein_per_100g) : ''} placeholder="0,5" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-serv">
+            <label className="log-label mb-1 block" htmlFor="cf-serv">
               Brandstof per portie
             </label>
             <input id="cf-serv" name="perServing" className="input-hero" inputMode="decimal"
@@ -404,14 +417,14 @@ function CustomFoodSheet({
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-desc">
+          <label className="log-label mb-1 block" htmlFor="cf-desc">
             Portie-omschrijving
           </label>
           <input id="cf-desc" name="serving" className="input-hero"
             defaultValue={existing?.serving_description ?? ''} placeholder="1 muffin (45 g)" />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="cf-cat">
+          <label className="log-label mb-1 block" htmlFor="cf-cat">
             Categorie
           </label>
           <select id="cf-cat" name="category" className="input-hero"
@@ -427,7 +440,7 @@ function CustomFoodSheet({
         {existing && (
           <button
             type="button"
-            className="btn-ghost text-hero-400"
+            className="btn-ghost text-red-text"
             onClick={() => {
               void deleteCustomFood(existing.id).then(onClose)
             }}

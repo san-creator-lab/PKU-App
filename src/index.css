@@ -91,6 +91,22 @@
     box-shadow: inset 2px 2px 0px rgba(20, 20, 20, 0.06);
   }
 
+  /* Small capital label above a control */
+  .log-label {
+    @apply text-xs font-black uppercase leading-[18px] tracking-[0.06em] text-ink;
+  }
+
+  /* Scroll area with room for hard shadows on both sides */
+  .log-scroll {
+    margin-inline: -6px;
+    padding-inline: 6px;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .log-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
   .safe-bottom {
     padding-bottom: max(env(safe-area-inset-bottom), 0.75rem);
   }

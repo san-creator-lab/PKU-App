@@ -586,9 +586,11 @@ export function challengeDef(type: string): ChallengeDef {
 // -- Daily totals -------------------------------------------------------------
 
 export function dayTotal(entries: FoodEntry[], date: string): number {
-  return entries
+  const sum = entries
     .filter((e) => e.date === date)
-    .reduce((sum, e) => sum + Number(e.protein_grams), 0)
+    .reduce((acc, e) => acc + Number(e.protein_grams), 0)
+  // 0.1 steps drift in floating point; without this 7,8 + 0,2 reads as "over 8".
+  return Math.round(sum * 100) / 100
 }
 
 /** Standard PKU dietitian approximation: 1 g natural protein ≈ 50 mg Phe. */

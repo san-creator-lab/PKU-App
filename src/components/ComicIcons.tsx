@@ -25,12 +25,15 @@ export function ComicHome({ className = DEF }: IconProps) {
   )
 }
 
-export function ComicBolt({ className = 'inline-block h-4 w-4 shrink-0' }: IconProps) {
+export function ComicBolt({
+  className = 'inline-block h-4 w-4 shrink-0',
+  fill = '#D92B2A',
+}: IconProps & { fill?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <polygon
         points="14,1 4,13 11,13 9,23 20,10 13,10"
-        fill="#D92B2A"
+        fill={fill}
         stroke={INK}
         strokeWidth="2.4"
         strokeLinejoin="round"
@@ -251,6 +254,15 @@ export function ComicSearch({ className = DEF }: IconProps) {
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" strokeWidth="2.6" />
       <line x1="15.2" y1="15.2" x2="20.5" y2="20.5" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function ComicPlate({ className = DEF }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" strokeWidth="2.4" />
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="2.4" />
     </svg>
   )
 }

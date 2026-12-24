@@ -37,12 +37,12 @@ export function FuelCells({
   const nextTotal = total + Math.max(0, previewDelta)
   const nextZone = zoneFor(nextTotal, safeLimit)
 
-  const previewStripeColor =
+  const [stripe, stripeLight] =
     nextZone === 'over' || nextZone === 'red'
-      ? '#D92B2A'
+      ? ['#D92B2A', '#F1A3A2']
       : nextZone === 'yellow'
-        ? '#FF9F1C'
-        : '#2ECC71'
+        ? ['#FF9F1C', '#FFC873']
+        : ['#2ECC71', '#A5EBC2']
 
   const prev = useRef(total)
   const [popKey, setPopKey] = useState(0)
@@ -93,11 +93,13 @@ export function FuelCells({
             {/* Preview delta (diagonal stripes in target zone color) */}
             {previewFrac > 0 && (
               <div
-                className="absolute inset-y-0"
+                className={`absolute inset-y-0 transition-[width] duration-200 ease-out ${
+                  nextFrac < 0.99 ? 'border-r-2 border-ink' : ''
+                }`}
                 style={{
                   left: `${baseFrac * 100}%`,
                   width: `${previewFrac * 100}%`,
-                  backgroundImage: `repeating-linear-gradient(135deg, ${previewStripeColor} 0 6px, rgba(255,255,255,0.55) 6px 12px)`,
+                  backgroundImage: `repeating-linear-gradient(135deg, ${stripe} 0 5px, ${stripeLight} 5px 10px)`,
                 }}
               />
             )}
@@ -119,7 +121,11 @@ export function FuelCells({
     return (
       <div
         role="img"
-        aria-label={`${fmt(total)} van ${fmt(safeLimit)} brandstof gebruikt vandaag`}
+        aria-label={
+          previewDelta > 0
+            ? `Nu ${fmt(total)} gevuld, met deze keuze ${fmt(nextTotal)} van ${fmt(safeLimit)}`
+            : `${fmt(total)} van ${fmt(safeLimit)} brandstof gebruikt vandaag`
+        }
       >
         {cellsGrid}
       </div>

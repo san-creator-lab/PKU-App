@@ -120,7 +120,7 @@ export class Fx {
   private words: Word[] = []
   private wordCache = new Map<string, CanvasTexture>()
   private rings: Array<{ mesh: Mesh; t: number; life: number; size: number }> = []
-  private ringGeometry = new RingGeometry(0.82, 1, 48)
+  private ringGeometry = new RingGeometry(0.87, 1, 48)
   private trails: Trail[] = []
 
   constructor(quality: number) {
@@ -211,7 +211,7 @@ export class Fx {
           side: DoubleSide,
           uniforms: { uTint: { value: new Color() }, uFade: { value: 1 } },
           vertexShader: 'varying float vR; void main(){ vR = length(position.xy); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-          fragmentShader: 'varying float vR; uniform vec3 uTint; uniform float uFade; void main(){ float ink = step(vR, .85) + step(.975, vR); gl_FragColor = vec4(mix(uTint, vec3(.08), ink), uFade); }',
+          fragmentShader: 'varying float vR; uniform vec3 uTint; uniform float uFade; void main(){ float ink = step(vR, .895) + step(.98, vR); gl_FragColor = vec4(mix(uTint, vec3(.08), ink), uFade); }',
         }))
         this.group.add(mesh)
         slot = { mesh, t: 0, life, size }
@@ -380,7 +380,7 @@ export class Trail {
   }
 
   setColor(hex: number): void {
-    ;(this.mesh.material as ShaderMaterial).uniforms.uTint.value.setHex(hex)
+    (this.mesh.material as ShaderMaterial).uniforms.uTint.value.setHex(hex)
   }
 
   reset(): void {

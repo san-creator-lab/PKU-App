@@ -97,6 +97,8 @@ export class FlightEngine {
   onLost: (() => void) | null = null
   onReplayEnd: (() => void) | null = null
   autoTier = true
+  /** Autopilot instead of a player (browser checks). */
+  demo: ((game: FlightGame) => FlightInput) | null = null
   calm = false
   photo: PhotoView = { angle: 0.5, height: 1.2, distance: 8, pose: 'cruise', expression: 'blij', hour: 13, filter: 0 }
 
@@ -470,7 +472,7 @@ export class FlightEngine {
       const side = portrait ? 0 : 1.75
       const angle = 0.12 + Math.sin(t * 0.13) * 0.09
       const target = { x: ROOF.x + Math.cos(angle) * side, y: ROOF.y, z: ROOF.z - Math.sin(angle) * side }
-      this.camera.orbit(target, angle, portrait ? 7.6 : 6.4, portrait ? 0.1 : -0.1, portrait ? 0.95 : 0.62, 42, dt, 2.6)
+      this.camera.orbit(target, angle, portrait ? 8.6 : 6.4, portrait ? -0.5 : -0.1, portrait ? -2.1 : 0.62, 42, dt, 2.6)
     }
     Object.assign(this.stage.post.settings, { speed: 0, focus: 0, cloud: 0, flash: 0 })
   }
@@ -507,6 +509,7 @@ export class FlightEngine {
       steps += 1
       this.prev = { ...hero.pos }
       const before = game.countdown
+      if (this.demo && (game.phase === 'fly' || game.phase === 'free')) this.input = this.demo(game)
       game.step(STEP, this.input)
       this.input = { ...this.input, trick: false, super: false }
       if (game.phase === 'countdown' && Math.ceil(before) !== Math.ceil(game.countdown) && game.countdown > 0) this.audio?.count(false)
@@ -560,12 +563,13 @@ export class FlightEngine {
     const post = this.stage.post.settings
     if (game.phase === 'ready') {
       this.introAngle += real * 0.16
-      this.camera.orbit(p, this.introAngle, 8.4, 1.1, 0.35, 48, real, 3)
+      const tall = this.stage.camera.aspect < 0.85
+      this.camera.orbit(p, this.introAngle, 8.4, tall ? 0.2 : 1.1, tall ? -2.6 : 0.35, 48, real, 3)
     } else if (game.phase === 'done') {
       this.finishT += real
       this.introAngle = hero.yaw + Math.PI * 0.86 + this.finishT * 0.3
       if (this.finishT < 0.5) this.camera.follow(dt, hero, p, this.world, null, t)
-      else this.camera.orbit(p, this.introAngle + Math.PI, this.stage.camera.aspect > 1.15 ? 7.4 : 9.5, 0.5, this.stage.camera.aspect > 1.15 ? 0.4 : -1.5, 46, real, 2.8)
+      else this.camera.orbit(p, this.introAngle + Math.PI, this.stage.camera.aspect > 1.15 ? 7.4 : 9.5, 0.5, this.stage.camera.aspect > 1.15 ? 0.4 : -2.7, 46, real, 2.8)
     } else {
       this.camera.follow(dt, hero, p, this.world, game.boss?.p ?? null, t)
     }
@@ -735,7 +739,7 @@ export class FlightEngine {
           fx.word(e.punch ? 'KNAL!' : ['ZAP!', 'BAM!', 'POW!'][Math.floor(Math.random() * 3)], v3(e.p.x, e.p.y + 5, e.p.z), 15, e.punch ? 'rood' : 'geel')
           camera.shake(e.punch ? 0.5 : 0.22)
           if (e.punch) this.slow(0.12, 0.09)
-        } else fx.spark(e.p, v3(), 0xffffff, 8, 22)
+        } else fx.spark(e.p, v3(), 0xfff3b0, 8, 22)
         break
       case 'wave':
         if (e.wave > 1) {
@@ -779,8 +783,8 @@ export class FlightEngine {
         if (e.on) {
           audio?.boost()
           camera.punch(0.9)
-          fx.shock(v3(hero.pos.x - f.x * 2, hero.pos.y - f.y * 2, hero.pos.z - f.z * 2), 8, 0.35, 0xffffff)
-          fx.puff(hero.pos, v3(-f.x * 10, 0, -f.z * 10), 0xffffff, 5, 1.6, 8)
+          fx.shock(v3(hero.pos.x - f.x * 2, hero.pos.y - f.y * 2, hero.pos.z - f.z * 2), 6, 0.28, 0xfff3b0)
+          fx.puff(hero.pos, v3(-f.x * 6, 0, -f.z * 6), 0xffffff, 4, 0.8, 7)
         }
         break
       case 'super':
@@ -889,7 +893,8 @@ export class FlightEngine {
         const inside = !q.behind && q.x > 0.08 && q.x < 0.92 && q.y > 0.12 && q.y < 0.86
         const cx = (q.behind ? -1 : 1) * (q.x - 0.5)
         const cy = (q.behind ? -1 : 1) * (q.y - 0.5)
-        h.arrow.visible = !inside || (d > 60 && g.mission?.kind !== 'stroom')
+        // rings and sparks speak for themselves once they are in view
+        h.arrow.visible = !inside || (d > 60 && g.mission?.kind !== 'stroom' && g.mission?.kind !== 'race')
         h.arrow.behind = !inside
         h.arrow.angle = Math.atan2(cy, cx)
         if (inside) {

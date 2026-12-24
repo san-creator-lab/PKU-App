@@ -1,13 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Art } from '@/components/Art'
 import { AdventureCard } from '@/components/basis/AdventureCard'
 import { FuelPanel } from '@/components/basis/FuelPanel'
 import { HeroStage } from '@/components/basis/HeroStage'
 import { NextUpCard } from '@/components/basis/NextUpCard'
 import { StreakCard } from '@/components/basis/StreakCard'
-import { ComicBolt, ComicFlame, ComicStar } from '@/components/ComicIcons'
+import { ComicArrowRight, ComicBolt, ComicBook, ComicCross, ComicFlame, ComicStar } from '@/components/ComicIcons'
 import { DailyCrystalCard } from '@/components/DailyCrystalCard'
 import { FuelTank } from '@/components/FuelTank'
 import { HeroAvatar, type AvatarState } from '@/components/HeroAvatar'
@@ -521,22 +520,8 @@ export function HeroDashboard() {
         />
       </section>
 
-      {/* Stripgame Seizoen 1 entry banner */}
-      <Link
-        to="/strip"
-        className="comic-panel flex min-h-[68px] items-center gap-3 bg-comic-yellow px-3.5 py-2.5 transition active:translate-y-0.5"
-      >
-        <Art name="flits-hero" className="h-14 w-10 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="font-display text-[10px] font-black uppercase tracking-wide text-comic-red">
-            Bliksemstad · Hoofdstuk 1
-          </div>
-          <div className="comic-heading text-lg leading-tight text-ink">
-            SPEEL LEVEL 1: DE EERSTE VONK
-          </div>
-        </div>
-        <ComicBolt className="h-6 w-6 shrink-0" />
-      </Link>
+      {/* Door to the 3D game (and the comic strip adventure) */}
+      <AdventureCard compact />
 
       {/* Extra meal chips (Middag / Tussendoor) + Dagmissies drawer toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -545,7 +530,7 @@ export function HeroDashboard() {
             <button
               type="button"
               onClick={() => navigate('/add?meal=lunch')}
-              className={`rounded-[6px] border-2 border-ink px-2.5 py-1 font-display text-xs font-black shadow-comic-sm ${
+              className={`min-h-[48px] rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
                 hasLunch ? 'bg-comic-green text-ink' : 'bg-white text-ink'
               }`}
             >
@@ -555,7 +540,7 @@ export function HeroDashboard() {
           <button
             type="button"
             onClick={() => navigate('/add?meal=snack')}
-            className={`rounded-[6px] border-2 border-ink px-2.5 py-1 font-display text-xs font-black shadow-comic-sm ${
+            className={`min-h-[48px] rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
               hasSnack ? 'bg-comic-green text-ink' : 'bg-white text-ink'
             }`}
           >
@@ -566,16 +551,19 @@ export function HeroDashboard() {
         <div className="flex items-center gap-1.5">
           <Link
             to="/schrift"
-            className="rounded-[6px] border-2 border-ink bg-[#FFFDF4] px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
+            className="flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink bg-white px-3 font-display text-sm font-black text-ink shadow-comic-sm"
           >
-            📓 Schrift
+            <ComicBook className="h-4 w-4" />
+            Schrift
           </Link>
           <button
             type="button"
             onClick={() => setShowMoreMissions((v) => !v)}
-            className="rounded-[6px] border-2 border-ink bg-white px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
+            aria-expanded={showMoreMissions}
+            className="flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink bg-white px-3 font-display text-sm font-black text-ink shadow-comic-sm"
           >
-            🎯 Missies &amp; Dagboek ({todayEntries.length}) {showMoreMissions ? '▴' : '▾'}
+            Missies ({todayEntries.length})
+            {showMoreMissions ? <ComicCross className="h-3.5 w-3.5" /> : <ComicArrowRight className="h-4 w-4 rotate-90" />}
           </button>
         </div>
       </div>

@@ -13,7 +13,7 @@ const VARIANT_CLASS: Record<NonNullable<ComicButtonProps['variant']>, string> = 
 }
 
 const SIZE_CLASS: Record<NonNullable<ComicButtonProps['size']>, string> = {
-  md: 'min-h-[48px] px-4 py-2.5 text-base',
+  md: 'min-h-[48px] px-4 py-2.5 font-display text-base',
   lg: 'min-h-[56px] px-6 py-3.5 text-2xl comic-heading',
 }
 
@@ -28,7 +28,7 @@ export function ComicButton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-[10px] border-[3px] border-ink font-display font-black transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#141414] disabled:opacity-45 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-[10px] border-[3px] border-ink font-black transition active:translate-x-[2px] active:translate-y-[2px] active:shadow-[2px_2px_0_#141414] disabled:opacity-45 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
       {...rest}
     >
       {children}

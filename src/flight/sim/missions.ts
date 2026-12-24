@@ -57,7 +57,7 @@ export const MISSIONS: MissionDef[] = [
   // ------------------------------------------------------------------ Stroomhuis
   {
     id: 's2-1', district: 'stroomhuis', index: 1, title: 'Je eerste vlucht', kind: 'race', hour: 10, weather: 'helder',
-    start: p(BASE.x + 26, 84, BASE.z + 30),
+    start: p(BASE.x + 34, 84, BASE.z - 14),
     brief: ['Hoi held! Hier is de Basis.', 'De lampen in de stad flikkeren.', 'Vlieg door de ringen naar het Stroomhuis!'],
     outro: 'Wat vlieg jij goed! Het Stroomhuis is dichtbij.',
     goal: 'Haal de laatste ring', times: [26, 17],
@@ -84,7 +84,7 @@ export const MISSIONS: MissionDef[] = [
   {
     id: 's2-4', district: 'stroomhuis', index: 4, title: 'Bots op het dak', kind: 'zwerm', hour: 18, weather: 'helder',
     start: p(-620, 96, 420),
-    brief: ['Kortsluit-bots! Ze stelen de stroom.', 'Richt en houd BLIKSEM vast.', 'Of boost er dwars doorheen!'],
+    brief: ['Kortsluit-bots! Ze stelen de stroom.', 'Richt en houd ZAP vast.', 'Of boost er dwars doorheen!'],
     outro: 'Alle bots zijn uitgezet. Netjes!',
     goal: 'Zet alle bots uit', times: [50, 50],
     swarm: { anchor: p(-800, 96, 260), waves: [4, 5, 6], spread: 74 },

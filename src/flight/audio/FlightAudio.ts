@@ -406,11 +406,11 @@ export class FlightAudio {
   }
 
   pickup(n: number): void {
-    ;[0, 4, 7].forEach((d, i) => this.tone(hz(74 + d + n), 0.16, 'triangle', 0.18, i * 0.06))
+    [0, 4, 7].forEach((d, i) => this.tone(hz(74 + d + n), 0.16, 'triangle', 0.18, i * 0.06))
   }
 
   chime(up: number): void {
-    ;[0, 4, 7, 12].forEach((d, i) => this.tone(hz(69 + up + d), 0.32, 'triangle', 0.17, i * 0.07))
+    [0, 4, 7, 12].forEach((d, i) => this.tone(hz(69 + up + d), 0.32, 'triangle', 0.17, i * 0.07))
   }
 
   shutter(): void {
@@ -420,7 +420,7 @@ export class FlightAudio {
   }
 
   alarm(): void {
-    ;[0, 0.16, 0.32].forEach((d) => this.tone(988, 0.12, 'square', 0.1, d))
+    [0, 0.16, 0.32].forEach((d) => this.tone(988, 0.12, 'square', 0.1, d))
   }
 
   count(go: boolean): void {
@@ -429,7 +429,7 @@ export class FlightAudio {
   }
 
   star(n: number): void {
-    ;[0, 7, 12].forEach((d, i) => this.tone(hz(74 + n * 4 + d), 0.5, 'triangle', 0.2, i * 0.05))
+    [0, 7, 12].forEach((d, i) => this.tone(hz(74 + n * 4 + d), 0.5, 'triangle', 0.2, i * 0.05))
     this.hiss(this.ctx.currentTime, 0.4, 0.1, 6000, 'highpass', this.sfx)
   }
 
@@ -438,7 +438,7 @@ export class FlightAudio {
   }
 
   page(): void {
-    ;[0, 4, 7, 11, 14].forEach((d, i) => this.tone(hz(74 + d), 0.5, 'sine', 0.16, i * 0.08))
+    [0, 4, 7, 11, 14].forEach((d, i) => this.tone(hz(74 + d), 0.5, 'sine', 0.16, i * 0.08))
   }
 
   dispose(): void {

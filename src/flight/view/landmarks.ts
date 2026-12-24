@@ -545,7 +545,7 @@ export function createLandmarks(): Landmarks {
 
     const colors = [0xffd60a, 0x00a8e8, 0x2ecc71, 0xff6a5a]
     colors.forEach((color, i) => {
-      const material = beam(color, 0.5)
+      const material = beam(color, 0.3)
       const g = coneBeam(900, 20)
       disposables.push(material, g)
       const mesh = new Mesh(g, material)

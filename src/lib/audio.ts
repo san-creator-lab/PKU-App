@@ -31,7 +31,10 @@ let musicDucked = false
 
 function readVol(bus: AudioBus): number {
   if (typeof window === 'undefined') return DEFAULT_VOLS[bus]
-  const raw = Number(localStorage.getItem(VOL_KEYS[bus]))
+  // Number(null) is 0: without this check a fresh device would be silent
+  const stored = localStorage.getItem(VOL_KEYS[bus])
+  if (stored === null) return DEFAULT_VOLS[bus]
+  const raw = Number(stored)
   return Number.isFinite(raw) && raw >= 0 && raw <= 1 ? raw : DEFAULT_VOLS[bus]
 }
 

@@ -41,6 +41,8 @@ const StripAlbumScreen = lazy(() =>
 const StripGameScreen = lazy(() =>
   import('@/screens/StripGameScreen').then((m) => ({ default: m.StripGameScreen })),
 )
+// 3D flight game: three.js only loads when the child opens it
+const FlightScreen = lazy(() => import('@/flight/FlightScreen'))
 const NotebookScreen = lazy(() =>
   import('@/screens/NotebookScreen').then((m) => ({ default: m.NotebookScreen })),
 )
@@ -72,6 +74,7 @@ export default function App() {
       <Suspense fallback={<Splash />}>
         <Routes>
           <Route path="/strip/:levelId" element={<StripGameScreen />} />
+          <Route path="/vlucht" element={<FlightScreen />} />
           <Route path="/game" element={<GameScreen />} />
           <Route path="/game/jump" element={<AstroJumpScreen />} />
           <Route element={<AppShell />}>

@@ -200,11 +200,11 @@ export interface PowerInfo {
 /** The diary gives today's flight extras. Without them every mission stays winnable. */
 export function flightPowers(a: HeroAbilities): PowerInfo[] {
   return [
-    { id: 'boots', name: 'Turbolaarzen', effect: 'Je boost laadt sneller', meal: 'breakfast', source: 'Ontbijt', on: a.boots },
-    { id: 'shield', name: 'Bliksemschild', effect: 'Vangt een botsing op', meal: 'lunch', source: 'Lunch', on: a.shield },
+    { id: 'boots', name: 'Laarzen', effect: 'Je boost laadt sneller', meal: 'breakfast', source: 'Ontbijt', on: a.boots },
+    { id: 'shield', name: 'Schild', effect: 'Vangt een botsing op', meal: 'lunch', source: 'Lunch', on: a.shield },
     { id: 'magnet', name: 'Magneet', effect: 'Trekt vonken naar je toe', meal: 'dinner', source: 'Avondeten', on: a.magnet },
-    { id: 'extraHeart', name: 'Extra hart', effect: 'Vier harten in plaats van drie', meal: 'snack', source: 'Tussendoortje', on: a.extraHeart },
-    { id: 'super', name: 'Superkracht', effect: 'Een enorme bliksemklap', meal: null, source: 'Superdrankje', on: true, count: a.superCharges },
+    { id: 'extraHeart', name: 'Hart erbij', effect: 'Vier harten in plaats van drie', meal: 'snack', source: 'Tussendoortje', on: a.extraHeart },
+    { id: 'super', name: 'Super', effect: 'Een enorme bliksemklap', meal: null, source: 'Superdrankje', on: true, count: a.superCharges },
   ]
 }
 

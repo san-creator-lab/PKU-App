@@ -57,7 +57,7 @@ export default defineConfig(({ command, mode }) => {
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'assets/game/ch1/**/*.{webp,png}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}', 'assets/game/ch1/**/*.{webp,png}', 'assets/flight/key-wide.webp'],
         // OCR assets are multi-MB: cached at runtime on first scan instead.
         // Non-Latin font subsets are never used by the NL/EN UI.
         globIgnores: [
@@ -78,6 +78,16 @@ export default defineConfig(({ command, mode }) => {
             options: {
               cacheName: 'ocr-assets',
               expiration: { maxEntries: 12 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
+            // comic pictures of Bliksemvlucht: cached once the child finds them
+            urlPattern: /\/assets\/flight\/.*\.webp$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'flight-art',
+              expiration: { maxEntries: 40 },
               cacheableResponse: { statuses: [0, 200] },
             },
           },
@@ -106,6 +116,7 @@ export default defineConfig(({ command, mode }) => {
           'vendor-motion': ['framer-motion'],
           'vendor-supabase': ['@supabase/supabase-js'],
           'vendor-phaser': ['phaser'],
+          'vendor-three': ['three'],
         },
       },
     },

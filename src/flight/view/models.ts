@@ -135,7 +135,7 @@ export function thiefModel(missionId: string): Sculpt {
 }
 
 /** Dr. Duister himself: wild hair, green goggles, purple scarf. */
-function duister(s: Sculpt, x: number, y: number, k: number): void {
+export function duister(s: Sculpt, x: number, y: number, k: number): void {
   s.ball(0.9 * k, C.navy, { at: [x, y, 0], scale: [1, 1.1, 0.8] }, 16)
   s.ring(0.62 * k, 0.24 * k, C.purple, { at: [x, y + 0.82 * k, 0], rot: [H, 0, 0] }, 16)
   s.ball(0.78 * k, 0xf0c39c, { at: [x, y + 1.62 * k, 0.05], scale: [0.88, 1.05, 0.92] }, 18)

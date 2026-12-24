@@ -170,7 +170,8 @@ interface AppState {
   /** Claims the 4-meal full diary stamp card bonus (+25 coins). */
   claimStampBonus(): Promise<boolean>
   buyItem(itemId: string): Promise<boolean>
-  equipItem(slot: GearSlot, itemId: string): Promise<void>
+  /** Wear an owned item; null takes off a cape, pet or aura. */
+  equipItem(slot: GearSlot, itemId: string | null): Promise<void>
   buyShield(): Promise<boolean>
   /** Spends a game token; false when the hero has none. */
   startGame(): Promise<boolean>
@@ -1043,7 +1044,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
     async equipItem(slot, itemId) {
       await applyHeroDelta({
-        gear: (g) => ({ ...g, equipped: { ...g.equipped, [slot]: itemId } }),
+        gear: (g) => {
+          const equipped = { ...g.equipped }
+          if (itemId) equipped[slot] = itemId
+          else delete equipped[slot]
+          return { ...g, equipped }
+        },
         sound: sfx.pop,
       })
     },

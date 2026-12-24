@@ -9,6 +9,7 @@ export function CardFace({
   hint,
   soon = false,
   compact = false,
+  large = false,
   className = '',
 }: {
   badge: BadgeDef
@@ -19,6 +20,8 @@ export function CardFace({
   soon?: boolean
   /** Picture only, for tiny cards with the name written beside them. */
   compact?: boolean
+  /** Card held close: bigger type. */
+  large?: boolean
   className?: string
 }) {
   const rarity = RARITY[rarityOf(badge.type)]
@@ -32,8 +35,8 @@ export function CardFace({
         }`}
       >
         {locked ? (
-          <span className="flex h-[42%] max-h-16 min-h-8 aspect-square -rotate-6 items-center justify-center rounded-[6px] border-[2.5px] border-ink bg-comic-yellow">
-            <span className="comic-heading text-2xl text-ink">?</span>
+          <span className="flex h-[42%] min-h-8 aspect-square -rotate-6 items-center justify-center rounded-[6px] border-[2.5px] border-ink bg-comic-yellow">
+            <span className={`comic-heading text-ink ${large ? 'text-5xl' : 'text-2xl'}`}>?</span>
           </span>
         ) : (
           <>
@@ -47,11 +50,11 @@ export function CardFace({
         )}
       </span>
       {!compact && <span className="flex h-[38%] flex-col items-center justify-center gap-0.5 px-1">
-        <span className="line-clamp-2 text-[13px] font-black leading-[15px] text-ink">
+        <span className={`line-clamp-2 font-black text-ink ${large ? 'text-[23px] leading-[26px]' : 'text-[13px] leading-[15px]'}`}>
           {badge.name}
         </span>
         <span
-          className={`text-[11px] font-extrabold uppercase leading-[13px] tracking-[0.02em] ${
+          className={`font-extrabold uppercase tracking-[0.02em] ${large ? 'text-[15px] leading-5' : 'text-[11px] leading-[13px]'} ${
             locked && soon ? 'text-red-text' : 'text-muted'
           }`}
         >

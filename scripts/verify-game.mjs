@@ -169,14 +169,15 @@ await dismissModals()
 
 // --- shop: buy + equip -------------------------------------------------------
 await page.getByRole('link', { name: /heldenwinkel/i }).first().click()
+await page.waitForURL(/#\/shop/, { timeout: 10000 })
 await page.waitForSelector('text=/heldenwinkel/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/64-shop.png' })
-const buyBtn = page.getByRole('button', { name: /koop · ⭐ 80/i }).first()
+const buyBtn = page.getByRole('button', { name: /koop · 80/i }).first()
 await buyBtn.click({ force: true })
 await page.getByRole('button', { name: /zeker weten/i }).first().click({ force: true })
 await page.waitForTimeout(700)
 await dismissModals()
-const equipped = await page.getByText(/uitgerust ✓|AAN/i).first().isVisible()
+const equipped = await page.getByText(/^draag je$/i).first().isVisible()
 ok('item bought and equipped', equipped)
 await page.screenshot({ path: 'test-results/65-shop-bought.png' })
 

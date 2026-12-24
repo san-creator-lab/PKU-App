@@ -271,7 +271,7 @@ export function RewardCelebration({
                   Pak je buit
                 </button>
                 {cards.length > 0 ? (
-                  <Secondary onClick={() => close(() => navigate('/badges'))}>
+                  <Secondary onClick={() => close(() => navigate(cards.length === 1 ? `/badges?kaart=${cards[0].type}` : '/badges'))}>
                     {cards.length === 1 ? 'Bekijk je kaart' : 'Naar je kaarten'}
                   </Secondary>
                 ) : (

@@ -1,89 +1,77 @@
-import { ComicBolt } from '@/components/ComicIcons'
+import { ComicBolt, ComicFlame, ComicShield } from '@/components/ComicIcons'
+import { Panel } from '@/components/ui'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import type { FoodEntry } from '@/lib/backend'
-import { addDays, todayISO } from '@/lib/dates'
+import { addDays, formatShortNL, todayISO } from '@/lib/dates'
 import { parseGear, streakMultiplier } from '@/lib/economy'
 import { isCompleteLogDay } from '@/lib/gamification'
 
-interface Props {
-  entries: FoodEntry[]
-  limit: number
-  streak: number
-}
-
-/** Last 14 days at a glance: flames for complete log days, moons for partial/missed ones. */
-export function StreakCalendar({ entries, streak }: Props) {
+/** Last 14 days: a flame for every complete log day, never about how much. */
+export function StreakCalendar({ entries, streak }: { entries: FoodEntry[]; streak: number }) {
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
   const today = todayISO()
+  const bonus = streakMultiplier(streak)
 
   const days = Array.from({ length: 14 }, (_, i) => {
-    const date = addDays(today, -(13 - i))
-    const has = entries.some((e) => e.date === date)
+    const date = addDays(today, i - 13)
     const meta = gear.dailyLog[date]
+    const isToday = date === today
     const complete = isCompleteLogDay({
       entries,
       date,
-      potionsTaken: meta?.potions ?? (gear.daily.date === date ? gear.daily.potionsTaken : 0),
+      potionsTaken: isToday ? gear.daily.potionsTaken : (meta?.potions ?? 0),
       potionTarget: gear.potionTarget,
       parentApproved: Boolean(meta?.approved),
     })
-    const isToday = date === today
-    let icon: string | 'bolt' = '·'
-    let label = 'geen data'
-    if (complete) {
-      icon = '🔥'
-      label = 'compleet gelogd'
-    } else if (has) {
-      icon = '🌙'
-      label = 'deels gelogd'
-    }
-    if (isToday) {
-      icon = has ? 'bolt' : '…'
-      label = 'vandaag'
-    }
-    return { date, icon, label, isToday }
+    return { date, isToday, complete, some: entries.some((e) => e.date === date) }
   })
 
-  const mult = streakMultiplier(streak)
-
   return (
-    <div className="comic-panel p-4" aria-label="Streak-kalender">
-      <div className="mb-2 flex items-baseline justify-between">
-        <h2 className="comic-heading text-lg text-ink">Jouw logstreak 🔥</h2>
-        {mult > 1 ? (
-          <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
-            XP ×{mult} actief!
-          </span>
-        ) : (
-          <span className="text-xs font-bold text-stone-600">7 dagen = XP ×1,5</span>
-        )}
+    <Panel aria-label="Streak-kalender" className="p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="comic-heading text-[26px]">Jouw logstreak</h2>
+        <span
+          className={`rounded-[6px] border-2 px-2 py-0.5 text-[13px] font-black ${
+            bonus > 1 ? 'border-ink bg-comic-yellow text-ink' : 'border-locked bg-white text-muted'
+          }`}
+        >
+          {bonus > 1 ? `XP ×${String(bonus).replace('.', ',')} aan` : '7 dagen: XP ×1,5'}
+        </span>
       </div>
-      <div className="grid grid-cols-7 gap-1.5">
+      <ul className="mt-3 grid grid-cols-7 gap-1.5">
         {days.map((d) => (
-          <div
+          <li
             key={d.date}
-            className={`flex h-10 items-center justify-center rounded-[5px] border-2 border-ink text-lg font-black ${
-              d.isToday ? 'bg-comic-yellow' : 'bg-paper'
+            aria-label={`${formatShortNL(d.date)}: ${
+              d.complete ? 'compleet gelogd' : d.isToday ? 'vandaag, nog bezig' : d.some ? 'deels gelogd' : 'geen log'
             }`}
-            title={`${d.date}: ${d.label}`}
-            aria-label={`${d.date}: ${d.label}`}
+            className={`flex h-12 flex-col items-center justify-center rounded-[8px] ${
+              d.complete
+                ? 'border-[2.5px] border-ink bg-comic-yellow'
+                : d.isToday
+                  ? 'border-[2.5px] border-dashed border-ink bg-white'
+                  : 'border-[2.5px] border-line-soft bg-paper'
+            }`}
           >
-            {d.icon === 'bolt' ? (
-              <ComicBolt className="h-5 w-5" />
+            {d.complete ? (
+              <ComicFlame className="h-7 w-7" />
+            ) : d.isToday ? (
+              <ComicBolt className="h-6 w-6" />
             ) : (
-              <span aria-hidden="true">{d.icon}</span>
+              <span className="text-[13px] font-black text-muted" aria-hidden="true">
+                {Number(d.date.slice(8))}
+              </span>
             )}
-          </div>
+          </li>
         ))}
-      </div>
-      <p className="mt-2 flex flex-wrap items-center gap-1 text-xs font-semibold text-stone-600">
-        <span>🔥 = compleet gelogd · 🌙 = schild vangt &apos;m op ·</span>
-        <ComicBolt className="h-3.5 w-3.5" />
-        <span>= vandaag</span>
+      </ul>
+      <p className="mt-3 flex items-center gap-2 text-[13px] font-extrabold leading-[18px] text-muted">
+        <ComicShield className="h-5 w-5 shrink-0 text-comic-blue" />
+        Dag gemist? Een schild vangt hem op.
       </p>
-    </div>
+    </Panel>
   )
 }

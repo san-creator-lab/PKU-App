@@ -89,7 +89,7 @@ export function cardProgress(type: string, s: CardStats): CardProgress | null {
   const count = (value: number, target: number, [one, many]: [string, string]): CardProgress => {
     const current = Math.max(0, Math.min(target, value))
     const left = target - current
-    return { current, target, hint: `Nog ${left} ${left === 1 ? one : many}` }
+    return { current, target, hint: left > 0 ? `Nog ${left} ${left === 1 ? one : many}` : 'Nog één keer!' }
   }
   switch (type) {
     case 'streak_3':
@@ -159,4 +159,16 @@ export const CARD_GOAL: Record<string, string> = {
   flight_bolts_45: 'Verdien 45 bliksems',
   flight_city: 'Versla Dr. Duister',
   flight_bolts_90: 'Verdien 90 bliksems',
+}
+
+/** Where a missing card can be earned. */
+export function cardRoute(type: string): string {
+  if (type.startsWith('flight_')) return '/vlucht'
+  if (type.startsWith('district_') || type === 'season1_hero') return '/strip'
+  if (type.startsWith('scanner_')) return '/scan'
+  if (type.startsWith('gamer_')) return '/game'
+  if (type.startsWith('jumper_')) return '/game/jump'
+  if (type === 'shopper') return '/shop'
+  if (/^(potion|missions|crystal|rich|challenge)_/.test(type)) return '/'
+  return '/add'
 }

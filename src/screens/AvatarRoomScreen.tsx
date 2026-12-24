@@ -1,259 +1,137 @@
-import { motion } from 'framer-motion'
-import { Link } from 'react-router-dom'
-import { Art } from '@/components/Art'
-import { ComicBolt } from '@/components/ComicIcons'
-import { HeroAvatar } from '@/components/HeroAvatar'
+import { useRef } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { BadgeArt } from '@/components/BadgeArt'
+import { ComicArrowRight } from '@/components/ComicIcons'
+import { GearArt } from '@/components/GearArt'
+import { BookProgress, CardGrid, RarityLegend } from '@/components/hero/CardBook'
+import { HeroPodium } from '@/components/hero/HeroPodium'
+import { LevelPanel } from '@/components/hero/LevelPanel'
+import { PlayCorner } from '@/components/hero/PlayCorner'
+import { ShelfFilters, ShopShelf } from '@/components/hero/ShopShelf'
+import { useWardrobe, type Wardrobe } from '@/components/hero/useWardrobe'
+import { Wallet } from '@/components/hero/Wallet'
 import { StreakCalendar } from '@/components/StreakCalendar'
-import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { parseGear, SHOP_ITEMS } from '@/lib/economy'
-import { todayISO } from '@/lib/dates'
-import {
-  AVATAR_STAGES,
-  avatarStageForLevel,
-  dayTotal,
-  levelForXp,
-  xpForLevel,
-  xpProgressInLevel,
-  zoneFor,
-} from '@/lib/gamification'
+import { Panel } from '@/components/ui'
+import { useAppStore } from '@/hooks/useAppStore'
+import { useCardBook } from '@/hooks/useCardBook'
+import { useIsTablet } from '@/hooks/useIsTablet'
 
-/** Hero hub: your comic hero up close, XP, arcade games, shop, streak and gear roadmap. */
+/**
+ * Heldenkamer (`reference/heldenkamer.html`): dress the hero, look at the
+ * cards and shop. Tablets show it all at once; phones keep separate screens
+ * for the card book and the shop.
+ */
 export function AvatarRoomScreen() {
-  const myProfile = useAppStore((s) => s.myProfile)
-  const familyProfiles = useAppStore((s) => s.familyProfiles)
+  const wardrobe = useWardrobe()
+  const isTablet = useIsTablet()
   const entries = useAppStore((s) => s.entries)
-  const hero = heroProfileOf({ familyProfiles, myProfile })
+  if (!wardrobe) return null
+  const { hero, gear } = wardrobe
 
-  if (!hero) return null
-  const gear = parseGear(hero)
-  const level = levelForXp(hero.xp)
-  const { current, needed } = xpProgressInLevel(hero.xp)
-  const stage = avatarStageForLevel(level)
-  const nextStage = AVATAR_STAGES.find((s) => s.level > level) ?? null
-  const xpToNextStage = nextStage ? Math.max(0, xpForLevel(nextStage.level) - hero.xp) : 0
-  const ownedSet = new Set(gear.owned)
-  const nextShopItem =
-    [...SHOP_ITEMS]
-      .filter((item) => !ownedSet.has(item.id))
-      .sort((a, b) => a.price - b.price)[0] ?? null
-  const coins = hero.coins ?? 0
-  const total = dayTotal(entries, todayISO())
-  const state = entries.some((e) => e.date === todayISO())
-    ? zoneFor(total, Number(hero.daily_protein_limit))
-    : 'charging'
+  const extras = (
+    <>
+      <PlayCorner gear={gear} />
+      <StreakCalendar entries={entries} streak={hero.streak_current} />
+    </>
+  )
 
   return (
-    <div className="flex flex-col gap-4 p-4 pt-5">
-      <header className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="comic-heading text-3xl text-ink">{hero.display_name}</h1>
-          <p className="text-sm font-bold text-stone-600">
-            Level {level} · {stage.label}
-          </p>
+    <div className="flex flex-col gap-4 p-4 pt-5 lg:px-7 lg:pt-6">
+      <header className="flex min-h-[52px] items-center justify-between gap-3 lg:min-h-[60px]">
+        <div className="min-w-0">
+          <h1 className="comic-heading text-[27px] lg:text-[34px]">
+            {isTablet ? 'Heldenkamer' : 'Held'}
+          </h1>
+          {isTablet && (
+            <p className="mt-1.5 text-sm font-extrabold leading-[18px] text-muted">
+              Jouw held, je kaarten en de winkel op één plek
+            </p>
+          )}
         </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-1.5">
-            <Link
-              to="/settings"
-              aria-label="Stem en instellingen"
-              className="flex h-8 w-8 items-center justify-center rounded-[6px] border-2 border-ink bg-white text-sm shadow-comic-sm"
-            >
-              🎙️
-            </Link>
-            <Link
-              to="/shop"
-              className="rounded-[6px] border-2 border-ink bg-white px-3 py-1 font-display text-sm font-black text-ink shadow-comic-sm"
-            >
-              ⭐ {hero.coins ?? 0}
-            </Link>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-[6px] border-2 border-ink bg-comic-yellow px-3 py-1 font-display text-xs font-black text-ink shadow-comic-sm">
-            <ComicBolt className="h-3.5 w-3.5" />
-            <span>{hero.game_tokens ?? 0} speelbeurten</span>
-          </span>
-        </div>
+        <Wallet hero={hero} />
       </header>
+      {isTablet ? <TabletRoom wardrobe={wardrobe} /> : <PhoneRoom wardrobe={wardrobe} />}
+      {isTablet ? <div className="mt-1 grid grid-cols-2 items-start gap-5">{extras}</div> : extras}
+    </div>
+  )
+}
 
-      <div className="relative flex justify-center py-2">
-        <HeroAvatar state={state} level={level} size={196} gear={gear.equipped} />
-      </div>
-
-      {/* XP bar */}
-      <div className="comic-panel p-4">
-        <div className="mb-1.5 flex items-baseline justify-between">
-          <span className="comic-heading text-base text-ink">Level {level}</span>
-          <span className="font-display text-xs font-black text-stone-600">
-            {current}/{needed} XP naar level {level + 1}
-          </span>
-        </div>
-        <div className="h-4 overflow-hidden rounded-[3px] border-[3px] border-ink bg-white">
-          <motion.div
-            className="h-full bg-comic-yellow"
-            initial={{ width: 0 }}
-            animate={{ width: `${(current / needed) * 100}%` }}
-            transition={{ type: 'spring', stiffness: 60, damping: 16 }}
-          />
-        </div>
-      </div>
-
-      {/* Volgende upgrade preview (next Avatar Stage + next Shop gear) */}
-      {(nextStage || nextShopItem) && (
-        <section
-          className="comic-panel flex flex-col gap-2.5 bg-white p-4"
-          aria-label="Volgende upgrade"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="comic-heading text-base text-ink">🔮 Volgende upgrade</h2>
-            <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-[10px] font-black uppercase text-ink">
-              Binnenkort
+function TabletRoom({ wardrobe }: { wardrobe: Wardrobe }) {
+  const book = useCardBook()
+  const shelf = useRef<HTMLDivElement>(null)
+  return (
+    <div className="grid grid-cols-[minmax(320px,392px)_minmax(0,1fr)] gap-x-5 gap-y-4">
+      <HeroPodium
+        wardrobe={wardrobe}
+        onSlot={(slot) => {
+          wardrobe.setFilter(wardrobe.filter === slot ? 'all' : slot)
+          shelf.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+        }}
+      />
+      <Panel aria-label="Kaartenboek" className="flex h-[392px] flex-col px-[22px] pb-0 pt-4">
+        <div className="mb-3 flex h-8 items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="comic-heading text-[26px]">Kaartenboek</h2>
+            <span className="rounded-[6px] bg-ink px-2.5 py-0.5 text-[13px] font-black text-white">
+              {book.earned} van {book.total}
             </span>
           </div>
+          <RarityLegend className="hidden min-[1140px]:flex" />
+        </div>
+        <BookProgress earned={book.earned} total={book.total} />
+        <div className="log-scroll mt-3 min-h-0 flex-1 overflow-y-auto pb-3 pt-1">
+          <CardGrid columns="grid-cols-4 min-[1140px]:grid-cols-5" />
+        </div>
+      </Panel>
 
-          {nextStage && (
-            <div className="flex items-center gap-3 rounded-[8px] border-2 border-ink bg-paper p-2.5">
-              <span
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-2 border-ink bg-white text-xl shadow-comic-sm"
-                aria-hidden="true"
-              >
-                🦸
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-display text-sm font-black text-ink">
-                  Level {nextStage.level}: {nextStage.label}
-                </div>
-                <div className="text-xs font-bold text-stone-600">
-                  Nog {xpToNextStage} XP te gaan!
-                </div>
-              </div>
-            </div>
-          )}
-
-          {nextShopItem && (
-            <Link
-              to="/shop"
-              className="flex items-center gap-3 rounded-[8px] border-2 border-ink bg-paper p-2.5 transition active:translate-y-0.5"
-            >
-              <span
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-2 border-ink bg-comic-yellow text-xl shadow-comic-sm"
-                aria-hidden="true"
-              >
-                {nextShopItem.emoji}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="font-display text-sm font-black text-ink">
-                  {nextShopItem.name}
-                </div>
-                <div className="text-xs font-bold text-stone-600">
-                  {coins >= nextShopItem.price
-                    ? 'Nu te koop in de Heldenwinkel! →'
-                    : `Nog ${nextShopItem.price - coins} ⭐ sparen (kost ⭐ ${nextShopItem.price})`}
-                </div>
-              </div>
-            </Link>
-          )}
-        </section>
-      )}
-
-      {/* Main Stripgame + Shop + Oude Arcade */}
-      <nav className="flex flex-col gap-3" aria-label="Stripgame, winkel en oude arcade">
-        <Link
-          to="/strip"
-          className="comic-panel flex min-h-[96px] items-center gap-3 bg-comic-yellow p-4"
-        >
-          <Art name="flits-hero" className="h-20 w-14 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <span className="inline-block rounded border border-ink bg-ink px-2 py-0.5 font-display text-[10px] font-black uppercase text-comic-yellow">
-              Seizoen 1 · Bliksemstad
-            </span>
-            <div className="comic-heading mt-1 text-xl text-ink">
-              SPEEL LEVEL 1!
-            </div>
-            <p className="text-xs font-bold text-stone-800">
-              Ren door 5 stripvakjes en zet de wijklamp aan!
+      <LevelPanel wardrobe={wardrobe} />
+      <div ref={shelf} className="min-w-0 scroll-m-6">
+        <Panel aria-label="Heldenwinkel" className="flex h-full flex-col gap-2 px-[22px] pb-1.5 pt-4">
+          <div className="flex min-h-8 items-center justify-between gap-4">
+            <h2 className="comic-heading shrink-0 text-[26px]">Heldenwinkel</h2>
+            <p className="hidden text-right text-[13px] font-extrabold text-muted min-[1140px]:block">
+              Tik op iets om het te passen
             </p>
           </div>
-          <ComicBolt className="h-7 w-7 shrink-0" />
-        </Link>
+          <ShelfFilters wardrobe={wardrobe} />
+          <ShopShelf wardrobe={wardrobe} row />
+        </Panel>
+      </div>
+    </div>
+  )
+}
 
+function PhoneRoom({ wardrobe }: { wardrobe: Wardrobe }) {
+  const navigate = useNavigate()
+  const book = useCardBook()
+  return (
+    <>
+      <HeroPodium wardrobe={wardrobe} onSlot={(slot) => navigate(`/shop?soort=${slot}`)} />
+      <nav aria-label="Winkel en kaarten" className="grid grid-cols-2 gap-3">
         <Link
           to="/shop"
-          className="comic-panel flex min-h-[76px] items-center justify-between bg-white p-4"
+          className="flex min-h-[96px] flex-col justify-between rounded-[12px] border-[3px] border-ink bg-comic-yellow p-3 shadow-comic active:translate-x-px active:translate-y-px"
         >
-          <div>
-            <div className="comic-heading text-xl text-ink">🛍️ Heldenwinkel</div>
-            <div className="text-xs font-bold text-stone-800">
-              Pakken, kronen, capes &amp; ruimte-vrienden!
-            </div>
-          </div>
-          <span className="shrink-0 rounded-[6px] border-2 border-ink bg-white px-3 py-1 font-display text-sm font-black text-ink shadow-comic-sm">
-            ⭐ {hero.coins ?? 0}
+          <span className="flex items-center justify-between">
+            <GearArt id="cape_sterren" className="h-11 w-11" />
+            <ComicArrowRight className="h-6 w-6" />
           </span>
+          <span className="comic-heading mt-1 text-[22px] text-ink">Heldenwinkel</span>
+        </Link>
+        <Link
+          to="/badges"
+          className="flex min-h-[96px] flex-col justify-between rounded-[12px] border-[3px] border-ink bg-[#DCCFFC] p-3 shadow-comic active:translate-x-px active:translate-y-px"
+        >
+          <span className="flex items-center justify-between">
+            <BadgeArt type="challenge_champion" className="h-11 w-11" />
+            <span className="rounded-[6px] bg-ink px-2 py-0.5 text-[13px] font-black text-white">
+              {book.earned} van {book.total}
+            </span>
+          </span>
+          <span className="comic-heading mt-1 text-[22px] text-ink">Kaartenboek</span>
         </Link>
       </nav>
-
-      <StreakCalendar
-        entries={entries}
-        limit={Number(hero.daily_protein_limit)}
-        streak={hero.streak_current}
-      />
-
-      {/* Oude arcade (Fuel Rush & Astro Sprong bewaard als bonus) */}
-      <section aria-label="Oude arcade">
-        <h2 className="comic-heading mb-2 text-lg text-ink">🕹️ Oude arcade</h2>
-        <div className="grid grid-cols-2 gap-3">
-          <Link
-            to="/game"
-            className="comic-panel relative flex min-h-[100px] flex-col justify-between overflow-hidden bg-[#BAE6FD] p-3"
-          >
-            <span className="comic-heading text-base text-ink">🕹️ Fuel Rush</span>
-            <span className="text-[11px] font-bold text-stone-800">
-              Vang bliksems &amp; ontwijk kometen!
-            </span>
-            <span className="font-display text-xs font-black text-ink">
-              Record: {gear.stats.hiscore} pt
-            </span>
-          </Link>
-
-          <Link
-            to="/game/jump"
-            className="comic-panel relative flex min-h-[100px] flex-col justify-between overflow-hidden bg-[#E9D5FF] p-3"
-          >
-            <span className="comic-heading text-base text-ink">🚀 Astro Sprong</span>
-            <span className="text-[11px] font-bold text-stone-800">
-              Spring omhoog door de ruimte!
-            </span>
-            <span className="font-display text-xs font-black text-ink">
-              Record: {gear.stats.jumpHiscore} pt
-            </span>
-          </Link>
-        </div>
-      </section>
-
-      {/* Gear roadmap */}
-      <section aria-label="Uitrusting">
-        <h2 className="comic-heading mb-2 text-xl text-ink">Level-uitrusting</h2>
-        <div className="flex flex-col gap-2">
-          {AVATAR_STAGES.map((s) => {
-            const unlocked = level >= s.level
-            return (
-              <div
-                key={s.key}
-                className={`comic-panel flex items-center gap-3 px-4 py-3 ${
-                  unlocked ? 'bg-white' : 'bg-stone-100 opacity-70'
-                }`}
-              >
-                <span className="text-2xl" aria-hidden="true">
-                  {unlocked ? '✅' : '🔒'}
-                </span>
-                <span className="flex-1 font-display font-black text-ink">{s.label}</span>
-                <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
-                  Lvl {s.level}
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-    </div>
+      <LevelPanel wardrobe={wardrobe} />
+    </>
   )
 }

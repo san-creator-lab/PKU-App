@@ -207,7 +207,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'helm_ruimte', slot: 'helmet', name: 'Ruimtehelm', description: 'Klaar voor missies buiten de dampkring.', emoji: '🚀', price: 200 },
   { id: 'helm_kroon', slot: 'helmet', name: 'Heldenkroon', description: 'Gouden kroon met edelsteen voor echte legendes.', emoji: '👑', price: 220 },
   // capes
-  { id: 'cape_geel', slot: 'cape', name: 'Gouden cape', description: 'De klassieker (vanaf level 5).', emoji: '🌟', price: 0, free: true },
+  { id: 'cape_geel', slot: 'cape', name: 'Gouden cape', description: 'Glanst als de zon.', emoji: '🌟', price: 0, free: true },
   { id: 'cape_rood', slot: 'cape', name: 'Rode cape', description: 'Wappert extra stoer in de wind.', emoji: '🎈', price: 80 },
   { id: 'cape_sterren', slot: 'cape', name: 'Sterrencape', description: 'Een stukje sterrenhemel op je rug.', emoji: '✨', price: 180 },
   { id: 'cape_plasma', slot: 'cape', name: 'Plasma-cape', description: 'Kleurrijke neon-energie die achter je aan zweeft.', emoji: '🌈', price: 200 },

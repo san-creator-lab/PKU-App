@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useLayoutEffect, useMemo } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAlerts } from '@/hooks/useAlerts'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
@@ -43,6 +43,11 @@ export function AppShell() {
       : badgeQueue.length > 0
         ? 'badge'
         : null
+
+  // A new screen starts at the top, not where the previous one was scrolled to.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location.pathname])
 
   // The celebration already shows new cards, so they leave the queue with it.
   const closeReward = useCallback(() => {
@@ -114,17 +119,15 @@ export function AppShell() {
         </AnimatePresence>
 
         <main className={`flex-1 ${hideMobileNav ? 'pb-4' : 'pb-28'} lg:pb-6`}>
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.16 }}
-            >
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
+          {/* No exit animation: it would delay every tap and mount screens twice. */}
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+          >
+            <Outlet />
+          </motion.div>
         </main>
       </div>
 

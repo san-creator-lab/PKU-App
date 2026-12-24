@@ -5,7 +5,6 @@
  */
 export const ART_MANIFEST = {
   'loek-held': { path: 'assets/hero/loek-held.svg', alt: 'Loek de stripheld', width: 225, height: 350 },
-  'flits-hero': { path: 'assets/game/ch1/flits-hero.webp', alt: 'Flits de stripheld', width: 247, height: 384 },
   'vonk-kruiper': { path: 'assets/game/ch1/vonk-kruiper.webp', alt: 'Vonk-Kruiper kortsluit-bot', width: 192, height: 192 },
   'knetter-wolk': { path: 'assets/game/ch1/knetter-wolk.webp', alt: 'Knetter-Wolk stormwolk', width: 212, height: 192 },
   'meeuw-drone': { path: 'assets/game/ch1/meeuw-drone.webp', alt: 'Meeuw-Drone', width: 222, height: 134 },

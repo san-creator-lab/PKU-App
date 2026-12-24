@@ -34,7 +34,9 @@ export interface StripGameInitConfig {
   panelBg?: string
   equippedAura?: string
   reducedMotion: boolean
-  flitsSpriteUrl: string
+  /** The child's own hero, drawn by the page; the picture file stands in for it. */
+  heroImage: HTMLImageElement | null
+  heroSpriteUrl: string
   botSpriteUrl: string
   cloudSpriteUrl: string
   bossSpriteUrl: string

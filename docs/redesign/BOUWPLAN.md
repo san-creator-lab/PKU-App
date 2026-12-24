@@ -23,7 +23,7 @@ Alle functies bestaan al. Dit is een herbouw van de schermen, met vier kleine st
 | Lettertypen | `@fontsource/barlow-condensed` erbij (800 recht, 900 cursief). Nunito blijft. Caveat via `@fontsource/caveat` in plaats van de Google Fonts-link in `index.html`, zodat het ook offline werkt. |
 | Rood | `comic.red` en `hero.*` in `tailwind.config.js` worden `#D92B2A`. |
 | Iconen | `src/components/ComicIcons.tsx` uitbreiden. Emoji verdwijnen uit de schil en van knoppen op de herbouwde schermen. |
-| Held | `public/assets/hero/loek-held.svg`, als `'loek-held'` in `src/assets/manifest.ts`. Alleen in de interface; het spel houdt `flits-hero`. |
+| Held | `public/assets/hero/loek-held.svg`, als `'loek-held'` in `src/assets/manifest.ts`. Sinds december 2026 ook de spelfiguur in het Phaser-spel; `flits-hero` is vervallen. |
 | Nieuwe mappen | Gedeelde bouwstenen in `src/components/ui/`. Pure rekenregels in `src/lib/`, elk met een Vitest-test. |
 
 ## Per fase

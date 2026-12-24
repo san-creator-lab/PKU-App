@@ -8,9 +8,10 @@ export const HERO_ASPECT = 225 / 350
 /**
  * The child's own hero as a picture a canvas can draw: suit, cape and helmet
  * from the shop included. `holder` must be somewhere in the page; it renders
- * the drawing out of sight and the hook takes a copy of it.
+ * the drawing out of sight and the hook takes a copy of it, `height` pixels
+ * high: about twice the largest size on screen, so it stays sharp.
  */
-export function useHeroSprite(level: number, equipped: Gear['equipped']) {
+export function useHeroSprite(level: number, equipped: Gear['equipped'], height = 360) {
   const box = useRef<HTMLDivElement>(null)
   const image = useRef<HTMLImageElement | null>(null)
 
@@ -19,9 +20,8 @@ export function useHeroSprite(level: number, equipped: Gear['equipped']) {
     if (!svg) return
     const copy = svg.cloneNode(true) as SVGSVGElement
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-    // twice the largest size on screen, so it stays sharp
-    copy.setAttribute('width', String(Math.round(360 * HERO_ASPECT)))
-    copy.setAttribute('height', '360')
+    copy.setAttribute('width', String(Math.round(height * HERO_ASPECT)))
+    copy.setAttribute('height', String(height))
     const url = URL.createObjectURL(
       new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }),
     )
@@ -32,7 +32,7 @@ export function useHeroSprite(level: number, equipped: Gear['equipped']) {
     }
     img.onerror = () => URL.revokeObjectURL(url)
     img.src = url
-  }, [level, equipped.suit, equipped.cape, equipped.helmet])
+  }, [level, equipped.suit, equipped.cape, equipped.helmet, height])
 
   const holder = (
     <div ref={box} className="pointer-events-none absolute h-0 w-0 overflow-hidden" aria-hidden="true">

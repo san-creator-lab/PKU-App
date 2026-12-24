@@ -98,7 +98,7 @@ Onder de breakpoint `lg` blijft de bestaande onderbalk.
 
 **Heldenpodium** — night-vlak met stralen, gele zon (cirkel met ink-rand), de held erop, tekstballon rechtsboven, gele strook onderaan.
 
-**Held** — `public/assets/hero/loek-held.svg` (225×350). Gezicht en haar staan één keer in `src/lib/heroFace.ts`: donkerblond haar met een scheiding opzij en een lange lok over het voorhoofd, grijsgroene lachogen, twee nieuwe voortanden met ruimte ertussen, blosjes. De svg, de figuur op het scherm en het 3D-hoofd komen daaruit. Vervangt in de interface de afbeelding `flits-hero`. De spelfiguur in het Phaser-spel blijft ongewijzigd.
+**Held** — `public/assets/hero/loek-held.svg` (225×350). Gezicht en haar staan één keer in `src/lib/heroFace.ts`: donkerblond haar met een scheiding opzij en een lange lok over het voorhoofd, grijsgroene lachogen, twee nieuwe voortanden met ruimte ertussen, blosjes. De svg, de figuur op het scherm en het 3D-hoofd komen daaruit. Vervangt overal de afbeelding `flits-hero`, ook als spelfiguur in het Phaser-spel.
 
 **Verzamelkaart** — 106×150 px, bovenvlak in de kleur van de zeldzaamheid met icoon, daaronder naam en zeldzaamheid. Vergrendeld: grijs-beige vlak met een geel vraagtekenvakje en de voorwaarde in plaats van de zeldzaamheid. Nieuw: rood label "NIEUW", licht gekanteld.
 

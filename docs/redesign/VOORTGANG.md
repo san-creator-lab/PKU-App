@@ -171,7 +171,8 @@ Tijdens het testen kwamen fouten boven die in het dagelijks gebruik logs hadden 
 - Nieuw gezicht en haar, één keer getekend in `src/lib/heroFace.ts`. De figuur, `loek-held.svg` en de 3D-held gebruiken dezelfde vormen, een test bewaakt dat.
 - Het vizier is doorzichtig, dus de ogen lachen mee. Wenkbrauwen horen er nu bij, ook in 3D: omhoog bij schrik, omlaag bij concentratie.
 - De strippagina's en de grote plaat van Bliksemvlucht zijn opnieuw gemaakt met de nieuwe held.
-- De spelfiguur in het Phaser-spel (`flits-hero.webp`) is niet aangeraakt. Daar is eerst akkoord voor nodig.
+- Met akkoord van Sander loopt de nieuwe held nu ook door het Phaser-spel, met het pak, de cape en de helm uit de winkel. Grootte en botsvlak zijn gelijk gebleven. `flits-hero.webp` is weg.
+- In dat spel vielen op een computer stukken van elke scheve figuur weg (een afrondingsfout in Phaser). Hersteld met `maxTextures: 1`; op telefoon en iPad deed Phaser dat al.
 
 ### Dagboek exporteren
 

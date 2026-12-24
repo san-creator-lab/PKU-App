@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { artUrl } from '@/assets/manifest'
-import { Art } from '@/components/Art'
+import { useHeroSprite } from '@/components/arcade/useHeroSprite'
 import { ComicArrowLeft, ComicBolt, ComicCheck, ComicSpeaker, ComicStar } from '@/components/ComicIcons'
+import { HeroFigure } from '@/components/HeroFigure'
 import type {
   StripGameHandle,
   StripHudSnapshot,
@@ -65,6 +66,14 @@ export function StripGameScreen() {
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
+  const figure = {
+    level: hero?.avatar_level ?? 1,
+    suit: gear.equipped.suit,
+    cape: gear.equipped.cape,
+    helmet: gear.equipped.helmet,
+  }
+  // 84 px high in the game (`PanelRunScene`)
+  const { image: heroImage, holder: heroHolder } = useHeroSprite(figure.level, gear.equipped, 168)
   const today = todayISO()
 
   const loadout = useMemo(
@@ -155,7 +164,8 @@ export function StripGameScreen() {
       panelBg: chapter.panelBg,
       equippedAura: gear.equipped.aura,
       reducedMotion,
-      flitsSpriteUrl: artUrl('flits-hero'),
+      heroImage: heroImage.current,
+      heroSpriteUrl: artUrl('loek-held'),
       botSpriteUrl: artUrl('vonk-kruiper'),
       cloudSpriteUrl: artUrl('knetter-wolk'),
       bossSpriteUrl: artUrl(bossAsset),
@@ -222,6 +232,7 @@ export function StripGameScreen() {
     chapter.panelBg,
     loadout,
     gear.equipped.aura,
+    heroImage,
     existingProgress,
     saveStoryProgress,
     rewardStripLevel,
@@ -259,7 +270,8 @@ export function StripGameScreen() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col bg-paper p-4 pb-6">
+    <main className="relative mx-auto flex min-h-dvh max-w-lg flex-col bg-paper p-4 pb-6">
+      {heroHolder}
       {/* Top bar */}
       <header className="mb-3 flex items-center justify-between gap-2">
         <Link
@@ -303,7 +315,7 @@ export function StripGameScreen() {
       {phase === 'briefing' && (
         <div className="flex flex-1 flex-col gap-3">
           <section className="comic-panel flex items-center gap-3 bg-white p-3.5">
-            <Art name="flits-hero" className="h-28 w-20 shrink-0" />
+            <HeroFigure {...figure} className="h-28 w-[72px] shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="inline-block rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-[11px] font-black uppercase text-ink">
                 Seizoen 1 · Bliksemstad
@@ -568,7 +580,7 @@ export function StripGameScreen() {
               </button>
             </div>
             <div className="flex items-start gap-3">
-              <Art name="flits-hero" className="h-24 w-16 shrink-0" />
+              <HeroFigure {...figure} className="h-24 w-[62px] shrink-0" />
               <div className="flex flex-1 flex-col gap-1.5">
                 {level.storyCard.lines.map((line, i) => (
                   <p

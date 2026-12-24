@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Art } from '@/components/Art'
 import { ComicArrowLeft, ComicLockClosed, ComicSpeaker } from '@/components/ComicIcons'
+import { HeroFigure } from '@/components/HeroFigure'
 import season1Raw from '@/game/content/season-1.json'
 import type { SeasonDef } from '@/game/content/types'
-import { useAppStore } from '@/hooks/useAppStore'
+import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { unlockAudio } from '@/lib/audio'
+import { parseGear } from '@/lib/economy'
 import { speakLines } from '@/lib/voice'
 
 const season1 = season1Raw as SeasonDef
@@ -15,6 +16,10 @@ const season1 = season1Raw as SeasonDef
  * Lets the child re-read and listen to all unlocked comic panels from Season 1.
  */
 export function StripAlbumScreen() {
+  const myProfile = useAppStore((s) => s.myProfile)
+  const familyProfiles = useAppStore((s) => s.familyProfiles)
+  const hero = heroProfileOf({ familyProfiles, myProfile })
+  const { suit, cape, helmet } = parseGear(hero).equipped
   const storyProgress = useAppStore((s) => s.storyProgress)
   const completedIds = useMemo(
     () => new Set(storyProgress.filter((p) => Boolean(p.completed_at)).map((p) => p.level_id)),
@@ -86,7 +91,13 @@ export function StripAlbumScreen() {
                   </button>
                 </div>
                 <div className="flex items-start gap-3">
-                  <Art name="flits-hero" className="h-20 w-14 shrink-0" />
+                  <HeroFigure
+                    level={hero?.avatar_level ?? 1}
+                    suit={suit}
+                    cape={cape}
+                    helmet={helmet}
+                    className="h-20 w-[52px] shrink-0"
+                  />
                   <div className="flex flex-1 flex-col gap-1.5">
                     {level.storyCard.lines.map((line, idx) => (
                       <p

@@ -127,6 +127,43 @@ Tijdens het testen kwamen fouten boven die in het dagelijks gebruik logs hadden 
 - Bij snel achter elkaar tikken kon een oude serverreactie een nieuwere actie terugdraaien.
 - Een tablet die open blijft staan, springt om middernacht naar de nieuwe dag.
 
+## Loggen, tweede ronde (afgerond)
+
+### Kind: het Krachtbord
+
+- Alles gaat eerst op een bord. Eén keer "Loggen!" en het hele eetmoment staat erin, met één viering.
+- **Eén zin is genoeg:** "2 boterhammen met jam en 60 g komkommer". Werkt zonder internet, met spelfouten en met de microfoon van het toetsenbord.
+- Bovenaan staat wat het kind op dit moment van de dag meestal eet, met de hoeveelheid van de vorige keer.
+- Een weegschaal met grote toetsen, en in het schrift "½ op" als er iets overblijft.
+- **"Foutje?"** haalt het bord én de beloning terug. Zo levert fout loggen en opnieuw doen niets extra op.
+
+### Ouders: `/hq/log`
+
+- Elke dag en elk eetmoment, met exacte grammen en mg Phe. Alles is terug te draaien.
+- **Klaarzetten:** een maaltijd voor straks of de rest van de dag. Die staat meteen bij het kind klaar en is dan één tik.
+- **Eén pan voor iedereen:** vul de ingrediënten in, weeg de pan en de portie. De app rekent de rest uit.
+- **Eigen maaltijden** met een naam, ook zichtbaar voor het kind.
+- **Even nakijken:** dubbele logs, vreemde hoeveelheden en gewoon brood waar het altijd eiwitarm brood is.
+
+### Keuzes die ik heb gemaakt
+
+- **Nooit stil gokken.** "Kaas" werd eerst zonder vraag plantaardige kaas met 0 gram. Nu vraagt de app welke kaas, behalve als het kind altijd dezelfde eet. De gewone soort uit de landelijke voedingslijst staat ernaast.
+- **Eén rustige vraag, nooit een verbod.** Kiest het kind een product met veel meer eiwit dan het gebruikelijke, dan staat het gebruikelijke eronder om te wisselen. "Klopt, loggen!" mag altijd.
+- **Extra producten op één bord** geven een kleine bonus tot en met twee stuks. Een bord blijft één log, dus opsplitsen loont niet.
+- Klaargezette en eigen maaltijden staan in het profiel van de ouder. Er is geen databasewijziging nodig.
+- `ServingsSheet.tsx` is weg; het Krachtbord doet dat werk nu.
+
+### Fouten hersteld
+
+- "Boterham" werd als boter herkend, dus de controle op gewoon brood sloeg hem over.
+- Heel snel op "Foutje?" tikken gooide het bord alsnog leeg.
+- De knop "Pak je buit" viel op een telefoon deels buiten beeld bij een volle beloning.
+- Meldingen lagen over knoppen in een open blad.
+
+### Controles
+
+`verify-log.mjs` is nieuw en loopt beide kanten helemaal door op telefoon en tablet, met axe, raakvlakken en kindertaal in elk open blad.
+
 ### Samenvatting voor Sander
 
 **Gebouwd:** alle fasen 4 tot en met 10, het 3D-spel en de reparaties aan het loggen.

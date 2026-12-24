@@ -84,7 +84,7 @@ Klaar als: de kaart op elk moment van de dag het juiste eetmoment toont; loggen 
 
 Referentie: `reference/loggen.html`. Bestanden: `src/screens/AddFoodScreen.tsx`, `src/components/ServingsSheet.tsx`, `src/screens/LibraryScreen.tsx`.
 
-1. Tablet: lijst links, vast paneel "Jouw keuze" rechts. De inhoud van `ServingsSheet` wordt één component die op telefoon in het uitschuifblad staat en op tablet in het paneel.
+1. Tablet: lijst links, vast paneel "Jouw keuze" rechts. De inhoud van `ServingsSheet` wordt één component die op telefoon in het uitschuifblad staat en op tablet in het paneel. *(Later vervangen door het Krachtbord in `src/components/plate/`, zie `VOORTGANG.md`.)*
 2. Nieuw: `src/lib/preview.ts` — nieuw totaal, zone en tekst van de vooruitblik, met tests (past ruim, komt in let op-zone, gaat erover, dagbudget anders dan 8).
 3. Label "Past" of "Samen kijken" op tegels en rijen, ook in het Heldenhandboek.
 

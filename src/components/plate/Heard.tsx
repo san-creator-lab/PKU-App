@@ -65,7 +65,7 @@ export function Heard({
                   {open === 'choose' ? `Welke ${item.query}?` : open === 'unknown' ? `“${item.query}” ken ik niet` : food?.name}
                 </p>
                 <p className="truncate text-xs font-bold leading-4 text-muted">
-                  {open === 'choose' ? 'Kies hieronder' : food ? amountDetail({ amount, serving: food.serving }) : 'Vul zelf in wat erin zit'}
+                  {open === 'choose' ? 'Kies hieronder' : open === 'amount' && amount.kind === 'weight' ? `Ongeveer ${amountText(amount)}?` : food ? amountDetail({ amount, serving: food.serving }) : 'Vul zelf in wat erin zit'}
                 </p>
               </div>
               {open === 'unknown' ? (

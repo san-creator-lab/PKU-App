@@ -8,8 +8,9 @@ and 390×844 (phone).
 
 The child-facing UI never says "eiwit/protein": it says **brandstof (fuel)**.
 
-Built for a 9 year old who has to *want* to open it. Logging a meal takes three
-taps and is what powers the games:
+Built for a 9 year old who has to *want* to open it. A meal the family
+has more often is one tap and "Loggen!"; a new one is one sentence:
+`2 boterhammen met jam en 60 g komkommer`. Logging is what powers the games:
 
 - **Bliksemvlucht** (`/vlucht`), a 3D flight game over the city of Bliksemstad:
   30 missions in 6 districts with 90 bliksems to win, free flight with 24 comic
@@ -24,6 +25,26 @@ taps and is what powers the games:
 
 Parents get **Ouders HQ**: grams, mg Phe, trend, what needs attention, a
 printable report for the dietitian and alerts per device.
+
+### Logging
+
+Everything goes on a **plate** first, and the whole plate is logged at once
+(every product stays its own row for the dietitian).
+
+- **One sentence** (`src/lib/mealText.ts`): reads products, amounts, spoons and
+  slices, also through the microphone of the keyboard, offline and without any
+  service. It forgives a nine-year-old's spelling and never guesses in silence:
+  "kaas" can be a vegan slice or real cheese, so it asks, unless this child
+  always has the same one.
+- **Habits** (`src/lib/habits.ts`): what this child usually has at this moment
+  comes first, with last time's amount.
+- **Slips** (`src/lib/logCheck.ts`): a forgotten comma, the same thing twice, or
+  ordinary bread where it is always low-protein bread gives one calm question,
+  never a refusal. "Foutje?" takes a log and its reward back.
+- **Parents** (`/hq/log`): any day and moment, exact figures, undo. Lay a meal
+  out for later and it waits for the child on the Basis; fill the rest of a day
+  in one tap; weigh one pan and get the value of a portion; save meals under a
+  name; and "Even nakijken" lists the logs that deserve a second look.
 
 ## Quick start (zero setup)
 
@@ -54,6 +75,7 @@ Verification scripts (Playwright, expects `npm run dev` on :5173 unless noted):
 
 ```bash
 node scripts/verify-flow.mjs       # onboarding, logging, join, realtime (2 sessions)
+node scripts/verify-log.mjs        # both sides of logging, start to finish, phone + tablet
 node scripts/verify-scanner.mjs    # barcode, label OCR, low-confidence fallback
 node scripts/verify-hq.mjs         # HQ, trend, history, streak repair, report, alerts
 node scripts/verify-game.mjs       # missions, chest, stars, arcade, shop buy/equip
@@ -200,7 +222,7 @@ a friendly manual-entry fallback ("Mijn scanner heeft hulp nodig! 🛠️").
 
 ```
 src/
-  components/   reusable UI: basis/, log/, hero/, hq/, settings/, arcade/, ui/
+  components/   reusable UI: basis/, log/, plate/, hero/, hq/, settings/, arcade/, ui/
   screens/      one file per screen (dashboard, add, scanner, library, HQ, …)
   flight/       Bliksemvlucht: sim/ (rules, no DOM), view/ (three.js), ui/, audio/
   game/         the 2D comic adventure (Phaser)

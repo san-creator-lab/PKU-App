@@ -6,7 +6,7 @@ Het ontwerp is gemaakt op 1194×834 px (iPad 11 inch, liggend). De referentiebes
 |---|---|---|---|
 | Start | onboarding (geen route) | `reference/start.html` | `OnboardingScreen.tsx` |
 | Basis | `/` | `reference/basis.html` | `HeroDashboard.tsx` |
-| Loggen | `/add` | `reference/loggen.html` | `AddFoodScreen.tsx`, `ServingsSheet.tsx` |
+| Loggen | `/add` | `reference/loggen.html` | `AddFoodScreen.tsx`, `components/plate/` |
 | Heldenscanner | `/scan` | `reference/scanner.html` | `ScannerScreen.tsx` |
 | Beloning | viering (geen route) | `reference/beloning.html` | `RewardCelebration.tsx` |
 | Heldenkamer | `/avatar` | `reference/heldenkamer.html` | `AvatarRoomScreen.tsx`, `BadgeHallScreen.tsx`, `ShopScreen.tsx` |

@@ -63,8 +63,7 @@ async function dismissCelebrations(p) {
 async function openDiaryDrawer(p) {
   const toggle = p.getByRole('button', { name: /missies & dagboek/i })
   await toggle.waitFor({ timeout: 10000 })
-  const text = (await toggle.textContent()) ?? ''
-  if (text.includes('▾')) {
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') {
     await toggle.click()
     await p.waitForTimeout(300)
   }

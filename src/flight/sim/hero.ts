@@ -116,7 +116,7 @@ export class HeroSim {
     this.steer = this.climb = 0
     const k = Math.exp(-2.4 * dt)
     // rise above the tree tops, so the finish shot has a clear view
-    const lift = clamp(34 - this.altitude, 0, 12) * 4
+    const lift = clamp(34 - this.altitude, 0, 10) * 1.8
     this.velocity = v3(this.velocity.x * k, this.velocity.y * k + (lift + (this.speed > 6 ? 5 : 0)) * dt, this.velocity.z * k)
     this.pos = v3(this.pos.x + this.velocity.x * dt, this.pos.y + this.velocity.y * dt, this.pos.z + this.velocity.z * dt)
     const c = nearestSolid(world, this.pos.x, this.pos.y, this.pos.z, 6)

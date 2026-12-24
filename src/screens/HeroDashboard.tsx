@@ -562,7 +562,7 @@ export function HeroDashboard() {
             aria-expanded={showMoreMissions}
             className="flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink bg-white px-3 font-display text-sm font-black text-ink shadow-comic-sm"
           >
-            Missies ({todayEntries.length})
+            Missies &amp; Dagboek ({todayEntries.length})
             {showMoreMissions ? <ComicCross className="h-3.5 w-3.5" /> : <ComicArrowRight className="h-4 w-4 rotate-90" />}
           </button>
         </div>

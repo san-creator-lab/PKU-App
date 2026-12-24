@@ -2,9 +2,11 @@
 
 Hero Fuel is een PWA waarmee een kind met PKU zelf bijhoudt wat het eet. Het dagbudget is streng (standaard 8,0 g eiwit). Het kind heet in de app de held, de ouders zijn sidekicks. De app is een superheldenspel, geen medisch hulpmiddel.
 
-Stack: React 18, Vite 5, TypeScript, Tailwind 3, Framer Motion, React Router 6 (HashRouter), Zustand, Recharts, Phaser. Backend via een adapter in `src/lib/backend/` (Supabase, of lokaal IndexedDB zonder sleutels).
+Stack: React 18, Vite 5, TypeScript, Tailwind 3, Framer Motion, React Router 6 (HashRouter), Zustand, Phaser (stripavontuur) en three.js (Bliksemvlucht). Backend via een adapter in `src/lib/backend/` (Supabase, of lokaal IndexedDB zonder sleutels).
 
-## Lopende opdracht: het tablet-redesign
+## Het tablet-redesign (fase 0 t/m 10 gebouwd)
+
+De stand per fase, de afwijkingen en de open punten staan in `docs/redesign/VOORTGANG.md`. Voor nieuw UI-werk gelden de regels hieronder nog steeds.
 
 Lees vóór elk UI-werk, in deze volgorde:
 
@@ -48,17 +50,19 @@ Bouwregels:
 - `prefers-reduced-motion` blijft gerespecteerd.
 - Zware schermen blijven lazy geladen (scanner, HQ, spel).
 
-## Let op: verouderde documentatie
+## Bij twijfel
 
-`CLAUDE.md` en `README.md` beschrijven op onderdelen een oudere versie (donker thema met navy en elektrisch blauw, andere leeftijd). De waarheid is: de code op `main`, `tailwind.config.js` en `docs/redesign/ONTWERP.md`. Werk `CLAUDE.md` en `README.md` bij in de laatste fase.
+De waarheid is de code, `tailwind.config.js` en `docs/redesign/ONTWERP.md`. Houd `CLAUDE.md` en `README.md` bij als je iets wezenlijks verandert.
 
 ## Commando's
 
 - `npm run dev` — ontwikkelserver op http://localhost:5173 (zonder Supabase-sleutels draait alles lokaal)
 - `npm run build` — typecheck en productiebuild
 - `npm run lint` — ESLint, nul waarschuwingen toegestaan
-- `npm test` — Vitest (logstreak, spelinhoud, loadout)
-- `node scripts/verify-flow.mjs`, `verify-game.mjs`, `verify-hq.mjs`, `verify-scanner.mjs` — Playwright-controles tegen de draaiende dev-server
+- `npm test` — Vitest (logstreak, outbox, sync, meldingen, spelregels)
+- `node scripts/verify-flow.mjs`, `verify-game.mjs`, `verify-hq.mjs`, `verify-scanner.mjs`, `verify-flight.mjs`, `verify-screens.mjs` — Playwright-controles tegen de draaiende dev-server
+- `node scripts/verify-cloud.mjs` — loggen met Supabase op slecht internet (nagebootst, start een eigen server)
+- `node scripts/verify-pwa.mjs http://localhost:4173` — offline, tegen `npm run preview`
 - `node scripts/shoot-all.mjs` — schermafbeeldingen van elk scherm
 
 ## Niet doen zonder uitdrukkelijk akkoord

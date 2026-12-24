@@ -1,22 +1,29 @@
 # Hero Fuel ⚡
 
-A mobile-first PWA that tracks daily protein ("fuel") intake for a child with
-PKU — strict 8.0 g/day budget by default — shared in real time between the
-child (**Hero**) and parents (**Sidekicks**) on multiple phones. The whole UX
-is a superhero game: an evolving avatar, an animated power meter, streaks
-with shields, badges, weekly challenges and a comic-style label scanner.
-Dutch UI (informal), dark "hero lair" theme, designed at 390 px.
+A PWA with which a child with PKU keeps its own daily protein ("fuel") diary:
+strict 8.0 g/day budget by default, shared in real time between the child
+(**Hero**) and parents (**Sidekicks**) on tablets and phones. The whole UX is
+a comic-book superhero game. Dutch UI (informal), designed on 1194×834 (tablet)
+and 390×844 (phone).
 
-The child-facing UI never says "eiwit/protein" — it says **brandstof (fuel)**.
+The child-facing UI never says "eiwit/protein": it says **brandstof (fuel)**.
 
-Built for a 9–12 year old who has to *want* to open it: on top of the base
-game loop (XP, levels, evolving avatar, streaks + shields, badges, weekly
-challenge) sits a full reward economy — **daily missions** with tap-to-claim
-coins and a bonus chest, a **coin shop** with suits/helmets/capes/pets/auras
-rendered live on the avatar, the **Fuel Rush** arcade mini-game (plays cost
-tokens that you earn by logging fuel), a **streak calendar with XP
-multipliers** (×1.5 at 7 days, ×2 at 30), buyable extra streak shields, and
-chiptune sound effects.
+Built for a 9 year old who has to *want* to open it. Logging a meal takes three
+taps and is what powers the games:
+
+- **Bliksemvlucht** (`/vlucht`), a 3D flight game over the city of Bliksemstad:
+  30 missions in 6 districts with 90 bliksems to win, free flight with 24 comic
+  pages to find, a daily flight, a boss per district, a duel for two on one screen, a photo
+  mode and a replay film. Today's logs switch on extra powers.
+- **Flits en de Stroom van Bliksemstad** (`/strip`), the 2D comic adventure.
+- **Fuel Rush** and **Astro Sprong**, two short arcade games. A run costs a
+  token, a log earns one.
+- A reward economy around the diary: daily missions, a crystal and a bonus
+  chest, a shop whose suits, capes, masks and pets show on the hero in every
+  game, collectable cards, and a Logstreak with shields.
+
+Parents get **Ouders HQ**: grams, mg Phe, trend, what needs attention, a
+printable report for the dietitian and alerts per device.
 
 ## Quick start (zero setup)
 
@@ -46,12 +53,16 @@ npm run gen:foods    # regenerate the local seed-food module from the SQL seed
 Verification scripts (Playwright, expects `npm run dev` on :5173 unless noted):
 
 ```bash
-node scripts/verify-flow.mjs      # onboarding, logging, join, realtime (2 sessions)
-node scripts/verify-scanner.mjs   # OCR happy path + low-confidence fallback
-node scripts/verify-hq.mjs        # HQ, charts, history, settings, CSV, streak engine
-node scripts/verify-game.mjs      # missions, chest, coins, arcade, shop buy/equip
+node scripts/verify-flow.mjs       # onboarding, logging, join, realtime (2 sessions)
+node scripts/verify-scanner.mjs    # barcode, label OCR, low-confidence fallback
+node scripts/verify-hq.mjs         # HQ, trend, history, streak repair, report, alerts
+node scripts/verify-game.mjs       # missions, chest, stars, arcade, shop buy/equip
+node scripts/verify-flight.mjs     # a whole Bliksemvlucht mission, duel, landscape
+node scripts/verify-screens.mjs    # every screen: axe, targets, keyboard, child language
+node scripts/verify-cloud.mjs      # hosted mode on bad networks (mocked Supabase, own server)
 node scripts/verify-pwa.mjs http://localhost:4173   # PWA/offline (run preview first)
-node scripts/shoot-all.mjs        # screenshot every screen at 390px
+node scripts/shoot-all.mjs         # screenshot every screen on phone and tablet
+node scripts/render-flight-art.mjs # redraw the comic pages from the 3D models
 ```
 
 ## Going live (Supabase + Vercel)
@@ -174,21 +185,35 @@ a friendly manual-entry fallback ("Mijn scanner heeft hulp nodig! 🛠️").
   flush FIFO on reconnect; entries carry a client-generated `client_id` and
   the backends upsert on it, so retries are idempotent and conflicts resolve
   last-write-wins on `updated_at`.
-- OCR assets (multi-MB) are cached at runtime on first scan, keeping the
-  install small.
+- A log is never thrown away on a temporary failure: no network, a slow or
+  failing server and an expired session all keep it queued and on screen. The
+  queue retries every 15 seconds, on reconnect and when the app wakes up.
+- Hosted mode keeps a copy of the last family data in IndexedDB
+  (`src/lib/snapshot.ts`), so the app opens without internet. Signing out
+  deletes that copy.
+- Realtime echoes of an older profile write never undo a newer one
+  (`src/lib/profileSync.ts`).
+- OCR assets (multi-MB) and the comic pages are cached on first use, keeping
+  the install small.
 
 ## Architecture
 
 ```
 src/
-  components/   reusable UI (PowerMeter, HeroAvatar, BadgeModal, Sheet, …)
+  components/   reusable UI: basis/, log/, hero/, hq/, settings/, arcade/, ui/
   screens/      one file per screen (dashboard, add, scanner, library, HQ, …)
+  flight/       Bliksemvlucht: sim/ (rules, no DOM), view/ (three.js), ui/, audio/
+  game/         the 2D comic adventure (Phaser)
   hooks/        useAppStore (zustand: auth/data/realtime/gamification), alerts
   lib/
     backend/    Backend interface + SupabaseBackend + LocalBackend
     ocr/        OcrProvider + Tesseract/Anthropic providers + label parser
     gamification.ts  XP, levels, zones, streaks, badges, weekly challenges
-    outbox.ts   offline queue     csv.ts  dietitian export     i18n.ts  NL/EN
+    outbox.ts   offline queue     snapshot.ts  open without internet
+    profileSync.ts  order of profile writes and echoes
+    barcodeReader.ts  EAN reader for browsers without BarcodeDetector (Safari)
+    parentInsights.ts, alerts.ts  what HQ shows and warns about
+    csv.ts  dietitian export     i18n.ts  NL/EN
 supabase/
   migrations/   schema + RLS + functions + realtime/storage + food seed
   functions/    ocr-label edge function (Anthropic; deploy-ready)
@@ -223,10 +248,11 @@ scripts/        db harness + RLS proof, OCR assets, icons, verify-* suites
 - **Gamification is hero-centric:** XP, streaks, shields and badges land on
   the family's hero profile (falling back to the viewer before a hero has
   joined), so a parent logging for the child still powers the child's hero.
-- **Streak rules:** only completed days count (today is always provisional);
-  a day counts when it has ≥1 entry and stays within the limit; a missed or
-  over-limit day consumes a shield if available, else resets; one shield
-  refills each Monday; a gap of more than 30 days restarts evaluation.
+- **Logstreak rules:** a day counts with at least 3 logged moments and the
+  drinks of that day, or when a parent signs it off. Going over the budget
+  never costs the streak. A missed day uses a shield if there is one, else the
+  streak restarts; one shield refills each Monday. Filling in or signing off a
+  past day repairs the streak afterwards; a repair never lowers it.
 - **Zones scale with the configured limit** (green < 75%, yellow < 87.5%,
   red ≤ 100%, over) — matching the brief's 6/7/8 for the default 8.0 g.
 - **Favoriting a seeded food clones it into `custom_foods`** — favorites sync
@@ -237,9 +263,11 @@ scripts/        db harness + RLS proof, OCR assets, icons, verify-* suites
 - **i18n:** Dutch is complete; the English option in Settings covers the core
   flows and falls back to Dutch for long-tail strings (badges/challenges are
   NL-only in V1).
-- **Notifications are device-local in V1** (no push server): with permission,
-  the open app warns when the budget is nearly full and when nothing was
-  logged by 18:00 — labeled honestly in Settings.
+- **Notifications are device-local** (no push server): with permission, the
+  open app reminds per meal, saves the streak, warns parents about the budget
+  and sums up the week, inside quiet hours and a daily maximum. Settings says
+  honestly that the app has to be open. Alerts for the child never mention
+  grams.
 - **Conflict resolution is last-write-wins** on `updated_at` with
   `client_id`-idempotent inserts. Concurrent offline XP updates from two
   devices can briefly under/over-count — acceptable at family scale.
@@ -247,13 +275,18 @@ scripts/        db harness + RLS proof, OCR assets, icons, verify-* suites
   (private bucket, family-scoped paths, signed URLs) or inline data URLs in
   local mode.
 - **HashRouter** so the PWA works on any static host without rewrite rules.
-- **Performance for older phones:** vendor chunk splitting; Recharts loads
-  only for the HQ route and Tesseract only in the scanner; damped springs;
-  `prefers-reduced-motion` respected globally.
-- **Verification is scripted** (Playwright against the preinstalled
-  Chromium): five suites cover onboarding→realtime, OCR both paths, HQ/CSV/
-  streak engine, missions/economy/arcade/shop, and PWA/offline — 51 checks
-  total, all green at ship time.
+- **Performance:** three.js loads only for `/vlucht`, Phaser only for a comic
+  level, Tesseract only for a label scan; HQ, scanner and notebook are separate
+  chunks. Bliksemvlucht measures the frame rate and picks one of its quality
+  tiers. `prefers-reduced-motion` is respected everywhere.
+- **Own trend chart instead of a chart library:** the bars are plain HTML
+  buttons, so every day can be tapped and read by a screen reader.
+- **Own barcode reader:** Safari on the iPad has no `BarcodeDetector`; the
+  EAN-13/EAN-8 decoder in `src/lib/barcodeReader.ts` fills that gap offline.
+- **All art is drawn in code** (SVG, canvas, three.js geometry); the comic
+  pages are renders of the game's own models. No outside assets or licences.
+- **Verification is scripted**: Vitest for the rules and Playwright suites for
+  every flow, see the list above.
 
 ### Decisions — reward economy (gamification 2.0)
 
@@ -297,8 +330,12 @@ scripts/        db harness + RLS proof, OCR assets, icons, verify-* suites
 - Local demo mode is per-browser: two *tabs* sync in realtime; two different
   browsers/devices need a Supabase project.
 
-Out of scope per the brief (V2): barcode scanning, NEVO/RIVM import, PDF
-dietitian report, multiple hero profiles, light theme, haptics, widgets.
+- Alerts need the app to be open; real push needs a server.
+- Product data for an unknown barcode comes from Open Food Facts and needs
+  internet.
+
+Out of scope: multiple hero profiles, widgets, a layout of its own for a tablet
+held upright (it uses the phone layout below 1024 px).
 
 ---
 

@@ -56,3 +56,92 @@
 - **Schermafbeeldingen:** 28 schermen op 390×844 en 1194×834 in `test-results/fase3/`; tablet Basis visueel vergeleken met `basis.html`.
 - **Open beslissing (met standaard ingevuld):** Tijdvakken eetmomenten staan op Ontbijt `06:00`, Middag `11:30`, Tussendoor `15:00`, Avond `17:00`.
 - **Afwijkingen van het ontwerp:** Geen.
+
+## Bliksemvlucht — het 3D-spel (afgerond)
+
+Dit stond niet in het bouwplan. Sander vroeg om een spel dat een kind van 9 echt graag speelt, op het niveau van zijn eigen 3D-spel. Het staat op de route `/vlucht` en als grote kaart op de Basis.
+
+- **De wereld:** Bliksemstad in 3D, getekend als strip: inktlijnen, rasterpunten, een eigen kleur per wijk. Alles komt uit code; er zijn geen gekochte of geleende beelden.
+- **Het spel:** 30 missies in 6 wijken (races, reddingen, een achtervolging, foto’s, lampen aansteken en per wijk een eindbaas), 90 bliksems, vrij vliegen met 24 stripplaatjes, elke dag een dagvlucht, een duel voor twee op één scherm, een fotostand en een herhaling als film.
+- **Koppeling met loggen:** wat vandaag gelogd is, zet krachten aan. Zonder logs kan het kind gewoon spelen. Vliegen kost geen speelbeurt.
+- **Speeltijd:** de daglimiet uit de instellingen telt voor dit spel en het stripavontuur samen.
+- **Beloning:** sterren en XP alleen voor nieuwe bliksems of een nieuw record, dus herhalen is leuk maar levert geen berg sterren op.
+- **Opslag:** voortgang loopt via `finishFlight` in de bestaande tabel `story_progress` (seizoen `s2`). Geen schemawijziging. Werkt ook zonder internet.
+- **Nieuw pakket:** `three` (MIT). Het laadt pas als het kind het spel opent (145 kB gecomprimeerd).
+- **Check:** `verify-flight.mjs` (12/12) vliegt een hele missie en een heel duel uit. Daarnaast vliegen unittests alle missies na.
+
+## Fase 4 — Loggen (afgerond)
+
+- Tabs Zoeken, Favorieten, Zelf en Combi met één gedeeld keuzepaneel: vast op de tablet, een schuifblad op de telefoon. De tank laat vooraf zien wat er na deze keuze over is.
+- Labels "Past" en "Samen kijken" op elke tegel. Loggen wordt nooit geblokkeerd.
+- Getekende producten in plaats van emoji. `src/lib/preview.ts` rekent de vooruitblik en de echte beloning uit, met tests.
+- Op de telefoon staat "Loggen!" vast boven de menubalk. Eerst viel de knop daar half achter.
+- **Fout hersteld:** 7,8 + 0,2 werd door afronding gelezen als boven de 8.
+
+## Fase 5 — Beloning (afgerond)
+
+- Schermvullende viering die alleen toont wat echt verdiend is, met de nieuwe kaart en de kracht die in het spel aanging. Sluit op een tik of na 8 seconden.
+- Kristal, bonuskist, level omhoog en ochtendrapport zijn getekend en lopen door één wachtrij: nooit twee vensters tegelijk.
+
+## Fase 6 — Heldenkamer (afgerond)
+
+- Paspodium: tik op een winkelstuk en de held heeft het aan, vóór het kopen. Pak, cape, masker en maatje zijn echt getekend op de figuur.
+- De tablet toont held, kaartenboek en winkel samen. De telefoon houdt aparte schermen; de routes `/badges` en `/shop` bestaan nog.
+
+## Fase 7 — Scanner, Eetschrift, Bliksemstad, Start (afgerond)
+
+- **Fout hersteld:** Safari heeft geen streepjescodelezer, dus op een iPad kon de scanner nooit een code lezen. Er zit nu een eigen EAN-lezer in, live en vanaf een foto.
+- Eetschrift met lijntjespapier, stempels en terugbladeren. Stadskaart met vijf haltes per wijk. Start met zes vakjes voor de teamcode.
+
+## Fase 8 — Ouders HQ (afgerond)
+
+- Dagtabel met tijd, moment, wie logde, gram eiwit en mg Phe. Elke regel is aan te passen.
+- Trend over 7, 14 of 30 dagen. Tik op een dag om die te openen, aan te vullen of af te tekenen.
+- "Vraagt aandacht": wat nog openstaat, met één knop om het te regelen.
+- Diëtistenrapport om te printen of als PDF te bewaren.
+- `recharts` is verwijderd; de staafjes zijn eigen knoppen, zodat ze ook met een schermlezer werken.
+- **Fout hersteld:** een dag later aftekenen of aanvullen telde niet mee voor de streak, terwijl het scherm dat wel beloofde. `isCompleteLogDay` is niet veranderd.
+
+## Fase 9 — Meldingen en instellingen (afgerond)
+
+- Per apparaat: herinnering per eetmoment, streak-redder, budget bijna vol, budget vol, weekoverzicht, stille uren en een maximum per dag. Meldingen voor het kind bevatten nooit grammen of "eiwit".
+- Het scherm zegt eerlijk dat de app open moet staan. Echte pushmeldingen vragen een server en blijven op de lijst "later".
+- De regels staan in `src/lib/alerts.ts`, met tests.
+
+## Fase 10 — Afronding (afgerond)
+
+- **Toetsenbord en schermlezer:** elk scherm is met Tab te doorlopen, met zichtbare rand en een naam bij elke knop.
+- **Contrast en raakvlakken:** met axe gemeten op telefoon en tablet, nul meldingen. Raakvlakken minstens 48 px, tekst minstens 11 px.
+- **Vastgelegd:** `verify-screens.mjs` herhaalt dit alles op elk scherm (335 controles) en let ook op de taal voor het kind.
+- **Fuel Rush en Astro Sprong** zijn opnieuw getekend; je eigen held doet nu mee, met wat je kocht. **Fout hersteld:** Astro Sprong liep op een 120 Hz-tablet twee keer zo snel.
+- **Bundel:** 3D-spel, stripspel, scanner, HQ en eetschrift laden apart. Het startscherm haalt geen spelcode op.
+- `CLAUDE.md`, `README.md` en `AGENTS.md` zijn bijgewerkt.
+
+### Loggen op slecht internet
+
+Tijdens het testen kwamen fouten boven die in het dagelijks gebruik logs hadden kunnen kosten. Allemaal hersteld en getest met een nagebootste Supabase (`verify-cloud.mjs`, 14/14):
+
+- Een log kon verdwijnen als de verbinding wegviel terwijl het apparaat dacht online te zijn, of als de sessie verlopen was. Nu blijft hij staan en gaat hij later alsnog weg.
+- Wat wacht, wordt elke 15 seconden opnieuw geprobeerd. Eerst gebeurde dat alleen bij opnieuw openen.
+- Zonder internet opende de app met het inlogscherm. Nu opent hij met de laatst bekende stand. Daarvoor bewaart het apparaat een kopie van de gezinsgegevens; uitloggen wist die kopie.
+- Bij snel achter elkaar tikken kon een oude serverreactie een nieuwere actie terugdraaien.
+- Een tablet die open blijft staan, springt om middernacht naar de nieuwe dag.
+
+### Samenvatting voor Sander
+
+**Gebouwd:** alle fasen 4 tot en met 10, het 3D-spel en de reparaties aan het loggen.
+
+**Wijkt af van het plan:**
+
+- Er is een spel bijgekomen met een nieuw pakket (`three`). `recharts` is eruit. `axe-core` is erbij, alleen voor de tests.
+- Productnamen als "Eiwitarm brood" staan wel in het handboek van het kind, omdat het zo op de verpakking staat.
+- Oude onderdelen die nergens meer gebruikt worden, staan er nog: `PotionTracker`, `StreakFlame`, `DiaryStampCard`, `PowerMeter`, `ChallengeCard`.
+
+**Nog niet getest, want dat kan alleen bij jou thuis:**
+
+- De snelheid van het 3D-spel op de echte iPad. Het spel meet zelf en kiest een lichtere stand als dat nodig is.
+- De camera en de lamp van de iPad bij het scannen, het geluid en systeemmeldingen.
+- Een echt Supabase-project met twee apparaten. De eerste keer: log op het ene apparaat, kijk op het andere.
+- Zoeken op streepjescode bij Open Food Facts; die site was tijdens het bouwen niet bereikbaar.
+
+**Open keuzes (nu met de standaard uit het plan):** de begintijden van de eetmomenten, het label "Samen kijken", de viering die na 8 seconden sluit, en emoji die bij producten mogen blijven.

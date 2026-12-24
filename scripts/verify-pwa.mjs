@@ -42,7 +42,7 @@ ok(
   'manifest complete (name/icons/display/theme)',
   manifest.name === 'Hero Fuel' &&
     manifest.display === 'standalone' &&
-    manifest.theme_color === '#0F1B2D' &&
+    manifest.theme_color === '#FFF8DC' &&
     manifest.icons?.length >= 3 &&
     manifest.icons.some((i) => i.purpose === 'maskable'),
   `${manifest.icons?.length} icons`,

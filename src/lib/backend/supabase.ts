@@ -19,6 +19,9 @@ import type {
   WeeklyChallenge,
 } from './types'
 
+/** `max_rows` in supabase/config.toml, also the default of the hosted project. */
+const ROWS_PER_CALL = 1000
+
 export class SupabaseBackend implements Backend {
   readonly kind = 'supabase' as const
 
@@ -133,14 +136,22 @@ export class SupabaseBackend implements Backend {
   // -- food entries ---------------------------------------------------------
 
   async listEntries(fromDate: string, toDate: string): Promise<FoodEntry[]> {
-    const { data, error } = await this.client
-      .from('food_entries')
-      .select()
-      .gte('date', fromDate)
-      .lte('date', toDate)
-      .order('created_at', { ascending: true })
-    if (error) throw error
-    return data
+    // The server never gives more than 1000 rows at a time and does not say
+    // that there is more: a busy year would silently miss its last months.
+    const rows: FoodEntry[] = []
+    for (;;) {
+      const { data, error } = await this.client
+        .from('food_entries')
+        .select()
+        .gte('date', fromDate)
+        .lte('date', toDate)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(rows.length, rows.length + ROWS_PER_CALL - 1)
+      if (error) throw error
+      rows.push(...data)
+      if (data.length < ROWS_PER_CALL) return rows
+    }
   }
 
   async addEntries(input: readonly NewFoodEntry[]): Promise<FoodEntry[]> {

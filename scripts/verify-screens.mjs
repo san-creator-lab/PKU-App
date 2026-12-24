@@ -15,7 +15,9 @@ const CHILD = [
   '/', '/add', '/add?tab=manual', '/library', '/badges', '/avatar', '/shop', '/schrift', '/scan',
   '/strip', '/strip/ch1-l1', '/strip/album', '/game', '/game/jump',
 ]
-const PARENT = ['/', '/hq', '/hq/log', '/hq/scan', '/hq/history', '/settings', '/settings?section=meldingen']
+const PARENT = ['/', '/hq', '/hq/log', '/hq/scan', '/hq/history', '/hq/history > Dagboek exporteren', '/settings', '/settings?section=meldingen']
+/** 'route > name' also presses a button there: the sheet it opens is a screen too. */
+const PRESS = ' > '
 /** Games fill the screen; the menu is for the diary. */
 const FULLSCREEN = /^\/(game|strip\/ch|vlucht)/
 /** The phone needs the whole height here; these have their own way back. */
@@ -45,14 +47,20 @@ async function walk(role, viewport, routes) {
   await page.evaluate((r) => window.__appStore.getState().startDemoMode(r), role)
   await page.waitForTimeout(700)
 
-  for (const route of routes) {
-    const where = `${role} ${viewport.width}px ${route}`
+  for (const step of routes) {
+    const [route, press] = step.split(PRESS)
+    const where = `${role} ${viewport.width}px ${step}`
     await page.goto(`${base}/#${route}`)
     await page.waitForTimeout(600)
     const hash = await page.evaluate(() => location.hash)
     const joined = viewport.width >= 1024 && JOINED[route]?.test(hash)
     check(where, 'route exists', hash === `#${route}` || joined ? [] : [`sent to ${hash}`])
 
+    if (press) {
+      await page.getByRole('button', { name: press }).click()
+      await page.getByRole('dialog').waitFor()
+      await page.waitForTimeout(500)
+    }
     await page.evaluate(axe)
     const seen = await page.evaluate(async () => {
       const run = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'best-practice'] })

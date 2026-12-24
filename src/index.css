@@ -307,13 +307,14 @@
   background-image: repeating-linear-gradient(135deg, transparent 0 4px, #fff 4px 8px);
 }
 
-/* Dietitian report: only the paper version is printed. */
+/* Diary export: the pages of the report are printed, and nothing else. */
 .print-paper {
   display: none;
 }
 @media print {
   @page {
-    margin: 14mm;
+    size: A4;
+    margin: 0;
   }
   body:has(> .print-paper) {
     background: #fff;
@@ -324,10 +325,12 @@
   .print-paper {
     display: block;
   }
-  .print-paper tr {
-    break-inside: avoid;
+  .print-page {
+    width: 210mm;
+    height: 296.5mm; /* a hair short, or some printers add an empty page */
+    break-after: page;
   }
-  .print-paper thead {
-    display: table-header-group;
+  .print-page:last-child {
+    break-after: auto;
   }
 }

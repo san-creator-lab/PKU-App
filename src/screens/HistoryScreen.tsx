@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ComicArrowLeft, ComicPencil, ComicSearch } from '@/components/ComicIcons'
+import { ComicArrowLeft, ComicDocument, ComicPencil, ComicSearch } from '@/components/ComicIcons'
 import { EntryTable } from '@/components/hq/EntryTable'
+import { ExportSheet } from '@/components/hq/ExportSheet'
 import { hqButton } from '@/components/hq/hqButton'
-import { Segments } from '@/components/hq/kit'
+import { HqButton, Segments } from '@/components/hq/kit'
 import { ParentSheet, type SheetView } from '@/components/hq/ParentSheet'
 import { Panel } from '@/components/ui'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { backend, type FoodEntry } from '@/lib/backend'
-import { addDays, formatDateNL, todayISO } from '@/lib/dates'
+import type { FoodEntry } from '@/lib/backend'
+import { formatDateNL, lastDays, todayISO } from '@/lib/dates'
 import { nl1 } from '@/lib/format'
 import { gramsToPhe } from '@/lib/gamification'
 import { t } from '@/lib/i18n'
@@ -25,37 +26,32 @@ export function HistoryScreen() {
   const familyProfiles = useAppStore((s) => s.familyProfiles)
   const myProfile = useAppStore((s) => s.myProfile)
   const storeEntries = useAppStore((s) => s.entries)
+  const loadEntries = useAppStore((s) => s.loadEntries)
   const limit = Number(heroProfileOf({ familyProfiles, myProfile })?.daily_protein_limit ?? 8)
 
   const today = todayISO()
-  const [from, setFrom] = useState(addDays(today, -14))
+  const [from, setFrom] = useState(lastDays(14, today).from)
   const [to, setTo] = useState(today)
   const [search, setSearch] = useState('')
   const [fetched, setFetched] = useState<FoodEntry[] | null>(null)
   const [loading, setLoading] = useState(false)
   const [version, setVersion] = useState(0)
   const [sheet, setSheet] = useState<SheetView | null>(null)
+  const [exporting, setExporting] = useState(false)
 
-  // Fetch the requested range directly from the backend so parents can go
-  // beyond the store's rolling 60-day window.
+  // Straight from the backend, so parents can go beyond the 60 days in memory.
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    backend
-      .listEntries(from, to)
-      .then((rows) => {
-        if (!cancelled) setFetched(rows)
-      })
-      .catch(() => {
-        if (!cancelled) setFetched(null) // fall back to store window
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+    void loadEntries(from, to).then((r) => {
+      if (cancelled) return
+      setFetched(r.entries)
+      setLoading(false)
+    })
     return () => {
       cancelled = true
     }
-  }, [from, to, storeEntries.length, version])
+  }, [loadEntries, from, to, storeEntries.length, version])
 
   const entries = fetched ?? storeEntries.filter((e) => e.date >= from && e.date <= to)
 
@@ -76,7 +72,7 @@ export function HistoryScreen() {
   }, [entries, search])
 
   const nameOf = (id: string) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
-  const preset = to === today ? (PRESETS.find((p) => from === addDays(today, -p.value))?.value ?? 0) : 0
+  const preset = to === today ? (PRESETS.find((p) => from === lastDays(p.value, today).from)?.value ?? 0) : 0
   const field = 'mt-1.5 h-12 w-full rounded-[8px] border-2 border-ink bg-white px-3 text-base font-extrabold text-ink'
 
   return (
@@ -85,12 +81,17 @@ export function HistoryScreen() {
         <Link to="/hq" className={`${hqButton()} w-12 shrink-0 !px-0 lg:hidden`} aria-label={t('common.back')}>
           <ComicArrowLeft className="h-6 w-6" />
         </Link>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="comic-heading text-[30px] lg:text-[34px]">Geschiedenis</h1>
           <p className="mt-1.5 text-sm font-extrabold leading-[18px] text-muted">
             {grouped.length} {grouped.length === 1 ? 'dag' : 'dagen'} met logs
           </p>
         </div>
+        <HqButton onClick={() => setExporting(true)} aria-label="Dagboek exporteren" className="shrink-0 !px-3 lg:!px-4">
+          <ComicDocument className="h-5 w-5 shrink-0" />
+          <span className="min-[430px]:hidden">Export</span>
+          <span className="hidden min-[430px]:inline">Exporteren</span>
+        </HqButton>
       </header>
 
       <Panel mode="parent" className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)] lg:items-end">
@@ -99,7 +100,7 @@ export function HistoryScreen() {
           options={PRESETS}
           value={preset as 14 | 30 | 90}
           onChange={(n) => {
-            setFrom(addDays(todayISO(), -n))
+            setFrom(lastDays(n).from)
             setTo(todayISO())
           }}
           className="col-span-2 lg:col-span-1"
@@ -165,6 +166,7 @@ export function HistoryScreen() {
         </p>
       )}
 
+      <ExportSheet open={exporting} onClose={() => setExporting(false)} initial={{ from, to }} />
       <ParentSheet view={sheet} onView={setSheet} onChanged={() => setVersion((v) => v + 1)} />
     </div>
   )

@@ -80,7 +80,12 @@ async function api(route) {
     })
   const single = (req.headers().accept ?? '').includes('vnd.pgrst.object')
   const reply = (list) => json(single ? (list[0] ?? null) : list, list.length || !single ? 200 : 406)
-  if (req.method() === 'GET') return reply(rows.filter(match))
+  if (req.method() === 'GET') {
+    // like the real server: never more than 1000 rows, and no word about the rest
+    const start = Number(url.searchParams.get('offset') ?? 0)
+    const most = Math.min(1000, Number(url.searchParams.get('limit') ?? 1000))
+    return reply(rows.filter(match).slice(start, start + most))
+  }
   if (req.method() === 'PATCH') {
     const hit = rows.filter(match)
     for (const row of hit) Object.assign(row, req.postDataJSON(), { updated_at: iso() })
@@ -187,7 +192,23 @@ up = true
 await reload()
 ok('and picks up again once the network is back', await settle(async () => (await log('Druiven', 0.2)) === null && stored().includes('Druiven')), stored())
 
-// 5. Signing out removes the copy on the device.
+// 5. A whole year of logs: more than the server gives in one go.
+const today = new Date()
+const dayOf = (back) => new Date(today.getTime() - back * 864e5).toLocaleDateString('sv')
+const before = tables.food_entries.length
+for (let i = 0; i < 2300; i++) {
+  tables.food_entries.push({ ...tables.food_entries[0], id: `old-${i}`, client_id: `old-${i}`, food_name: `Oud ${i}`, date: dayOf(61 + (i % 300)) })
+}
+const year = () => page.evaluate(([from, to]) =>
+  window.__appStore.getState().loadEntries(from, to).then((r) => ({ live: r.live, n: r.entries.length })), [dayOf(364), dayOf(0)])
+const full = await year()
+ok('a busy year is exported to the last row', full.live && full.n === before + 2300, JSON.stringify(full))
+up = false
+const local = await year()
+ok('without a network the export says so and uses what is here', !local.live && local.n === before, JSON.stringify(local))
+up = true
+
+// 6. Signing out removes the copy on the device.
 await page.evaluate(() => window.__appStore.getState().signOut())
 await page.waitForSelector('text=/start missie/i')
 await page.evaluate(() => localStorage.setItem('test-offline', '1'))

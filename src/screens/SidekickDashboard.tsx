@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ComicArrowRight, ComicBook, ComicClock, ComicDocument, ComicPencil, ComicPlus, ComicSliders } from '@/components/ComicIcons'
-import { DietitianReport } from '@/components/hq/DietitianReport'
+import { ExportSheet } from '@/components/hq/ExportSheet'
 import { hqButton } from '@/components/hq/hqButton'
 import { HqButton } from '@/components/hq/kit'
 import {
@@ -16,7 +16,7 @@ import { DayPlanPanel, ReviewPanel } from '@/components/hq/planPanels'
 import { ParentSheet, type SheetView } from '@/components/hq/ParentSheet'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { useNow } from '@/hooks/useNow'
-import { formatDateNL, toISODate } from '@/lib/dates'
+import { formatDateNL, lastDays, toISODate } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { nl1 } from '@/lib/format'
 import { reviewLogs } from '@/lib/logCheck'
@@ -33,7 +33,7 @@ export function SidekickDashboard() {
 
   const [range, setRange] = useState<TrendRange>(14)
   const [sheet, setSheet] = useState<SheetView | null>(null)
-  const [reportOpen, setReportOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
 
   const now = useNow()
   const today = toISODate(now)
@@ -62,9 +62,9 @@ export function SidekickDashboard() {
           </p>
         </div>
         <div className="flex w-full gap-2.5 min-[600px]:w-auto lg:gap-3">
-          <HqButton onClick={() => setReportOpen(true)} className="flex-1 !px-3 min-[600px]:flex-none lg:!px-4">
+          <HqButton onClick={() => setExportOpen(true)} aria-label="Dagboek exporteren" className="flex-1 !px-3 min-[600px]:flex-none lg:!px-4">
             <ComicDocument className="h-5 w-5 shrink-0" />
-            Diëtistenrapport
+            Exporteren
           </HqButton>
           <Link to="/hq/log" className={`${hqButton('yellow')} flex-1 !px-3 min-[600px]:flex-none lg:!px-[18px]`}>
             <ComicPlus className="h-5 w-5 shrink-0" />
@@ -116,16 +116,7 @@ export function SidekickDashboard() {
       </nav>
 
       <ParentSheet view={sheet} onView={setSheet} />
-      <DietitianReport
-        open={reportOpen}
-        onClose={() => setReportOpen(false)}
-        heroName={hero?.display_name ?? 'held'}
-        limit={limit}
-        entries={entries}
-        gear={gear}
-        today={today}
-        initialRange={range}
-      />
+      <ExportSheet open={exportOpen} onClose={() => setExportOpen(false)} initial={lastDays(range, today)} />
     </div>
   )
 }

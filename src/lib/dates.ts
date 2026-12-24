@@ -17,6 +17,14 @@ export function addDays(iso: string, days: number): string {
   return toISODate(d)
 }
 
+export interface Period {
+  from: string
+  to: string
+}
+
+/** The last `days` days, today included. */
+export const lastDays = (days: number, today = todayISO()): Period => ({ from: addDays(today, 1 - days), to: today })
+
 /** Monday of the week containing the given date (ISO week start). */
 export function weekStartISO(iso: string = todayISO()): string {
   const d = new Date(`${iso}T12:00:00`)

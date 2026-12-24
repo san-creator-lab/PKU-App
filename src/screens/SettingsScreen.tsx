@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ComicArrowLeft, ComicArrowRight, ComicBell, ComicBolt, ComicDocument, ComicMinus, ComicPlus, ComicTeam } from '@/components/ComicIcons'
+import { ExportSheet } from '@/components/hq/ExportSheet'
 import { hqButton } from '@/components/hq/hqButton'
 import { Figure, HqButton, Segments } from '@/components/hq/kit'
 import { AlertSettings } from '@/components/settings/AlertSettings'
@@ -8,8 +9,7 @@ import { Section, SwitchRow } from '@/components/settings/rows'
 import { VoicePanel } from '@/components/settings/VoicePanel'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { backend } from '@/lib/backend'
-import { downloadCsv, entriesToCsv } from '@/lib/csv'
-import { addDays, todayISO } from '@/lib/dates'
+import { lastDays } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { nl1 } from '@/lib/format'
 import { gramsToPhe } from '@/lib/gamification'
@@ -56,7 +56,6 @@ function General({ parent }: { parent: boolean }) {
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
   const family = useAppStore((s) => s.family)
-  const entries = useAppStore((s) => s.entries)
   const updateProfile = useAppStore((s) => s.updateProfile)
   const setPotionTarget = useAppStore((s) => s.setPotionTarget)
   const setPlayLimit = useAppStore((s) => s.setDailyPlayLimitMinutes)
@@ -77,16 +76,6 @@ function General({ parent }: { parent: boolean }) {
     if (!hero || !parent) return
     const next = Math.min(30, Math.max(1, Math.round((limit + delta) * 2) / 2))
     await updateProfile(hero.id, { daily_protein_limit: next })
-  }
-
-  async function exportCsv() {
-    setExporting(true)
-    try {
-      const rows = await backend.listEntries(addDays(todayISO(), -365), todayISO()).catch(() => entries)
-      downloadCsv(`hero-fuel-export-${todayISO()}.csv`, entriesToCsv(rows, familyProfiles))
-    } finally {
-      setExporting(false)
-    }
   }
 
   return (
@@ -151,10 +140,11 @@ function General({ parent }: { parent: boolean }) {
           </Section>
 
           <Section title="Voor de diëtist" sub={t('settings.disclaimer')}>
-            <HqButton disabled={exporting} onClick={() => void exportCsv()}>
+            <HqButton onClick={() => setExporting(true)}>
               <ComicDocument className="h-5 w-5" />
-              {exporting ? t('common.loading') : t('settings.export')}
+              {t('settings.export')}
             </HqButton>
+            <ExportSheet open={exporting} onClose={() => setExporting(false)} initial={lastDays(30)} />
           </Section>
         </div>
 

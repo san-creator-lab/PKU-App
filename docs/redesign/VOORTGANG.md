@@ -164,6 +164,28 @@ Tijdens het testen kwamen fouten boven die in het dagelijks gebruik logs hadden 
 
 `verify-log.mjs` is nieuw en loopt beide kanten helemaal door op telefoon en tablet, met axe, raakvlakken en kindertaal in elk open blad.
 
+## De held en de export
+
+### De held
+
+- Nieuw gezicht en haar, één keer getekend in `src/lib/heroFace.ts`. De figuur, `loek-held.svg` en de 3D-held gebruiken dezelfde vormen, een test bewaakt dat.
+- Het vizier is doorzichtig, dus de ogen lachen mee. Wenkbrauwen horen er nu bij, ook in 3D: omhoog bij schrik, omlaag bij concentratie.
+- De strippagina's en de grote plaat van Bliksemvlucht zijn opnieuw gemaakt met de nieuwe held.
+- De spelfiguur in het Phaser-spel (`flits-hero.webp`) is niet aangeraakt. Daar is eerst akkoord voor nodig.
+
+### Dagboek exporteren
+
+- Eén blad, te openen vanuit HQ, Geschiedenis en Instellingen: 7, 14, 30 of 90 dagen of zelf een periode kiezen.
+- **PDF:** een bladzijde met cijfers, grafiek per dag, gemiddelde per eetmoment en de producten met het meeste eiwit. Daarna elke dag met tijd, hoeveelheid, eiwit en Phe, of alleen dagtotalen. Met ruimte voor een opmerking.
+- **Excel:** drie tabbladen met echte datums en getallen. **CSV:** een kale lijst voor andere programma's.
+- Delen via het deelmenu, bewaren of printen. Het werkt zonder internet en het bestand gaat nergens heen tot de ouder het deelt.
+- Vervangt het diëtistenrapport en de oude CSV-knop.
+
+### Fout hersteld
+
+- De server geeft hooguit 1000 regels per keer. Een export over een jaar miste daardoor stil de laatste maanden. `listEntries` haalt nu alles op en `verify-cloud` controleert dat met 2300 regels.
+- "14 dagen" in Geschiedenis liet 15 dagen zien.
+
 ### Samenvatting voor Sander
 
 **Gebouwd:** alle fasen 4 tot en met 10, het 3D-spel en de reparaties aan het loggen.

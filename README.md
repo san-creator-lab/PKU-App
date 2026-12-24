@@ -24,7 +24,7 @@ has more often is one tap and "Loggen!"; a new one is one sentence:
   game, collectable cards, and a Logstreak with shields.
 
 Parents get **Ouders HQ**: grams, mg Phe, trend, what needs attention, a
-printable report for the dietitian and alerts per device.
+diary export (PDF, Excel, CSV) and alerts per device.
 
 ### Logging
 
@@ -77,7 +77,7 @@ Verification scripts (Playwright, expects `npm run dev` on :5173 unless noted):
 node scripts/verify-flow.mjs       # onboarding, logging, join, realtime (2 sessions)
 node scripts/verify-log.mjs        # both sides of logging, start to finish, phone + tablet
 node scripts/verify-scanner.mjs    # barcode, label OCR, low-confidence fallback
-node scripts/verify-hq.mjs         # HQ, trend, history, streak repair, report, alerts
+node scripts/verify-hq.mjs         # HQ, trend, history, streak repair, export, alerts
 node scripts/verify-game.mjs       # missions, chest, stars, arcade, shop buy/equip
 node scripts/verify-flight.mjs     # a whole Bliksemvlucht mission, duel, landscape
 node scripts/verify-screens.mjs    # every screen: axe, targets, keyboard, child language
@@ -85,6 +85,7 @@ node scripts/verify-cloud.mjs      # hosted mode on bad networks (mocked Supabas
 node scripts/verify-pwa.mjs http://localhost:4173   # PWA/offline (run preview first)
 node scripts/shoot-all.mjs         # screenshot every screen on phone and tablet
 node scripts/render-flight-art.mjs # redraw the comic pages from the 3D models
+node scripts/render-hero-svg.mjs   # rewrite loek-held.svg after changing the hero's face
 ```
 
 ## Going live (Supabase + Vercel)
@@ -235,7 +236,9 @@ src/
     profileSync.ts  order of profile writes and echoes
     barcodeReader.ts  EAN reader for browsers without BarcodeDetector (Safari)
     parentInsights.ts, alerts.ts  what HQ shows and warns about
-    csv.ts  dietitian export     i18n.ts  NL/EN
+    export/  diary to PDF, Excel and CSV, share sheet
+    heroFace.ts  face and hair of the hero (2D, svg, 3D)
+    i18n.ts  NL/EN
 supabase/
   migrations/   schema + RLS + functions + realtime/storage + food seed
   functions/    ocr-label edge function (Anthropic; deploy-ready)

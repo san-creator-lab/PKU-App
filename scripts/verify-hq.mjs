@@ -1,5 +1,5 @@
 // Verifies Sidekick HQ: overview, chart with multi-day data, history,
-// settings (limit stepper + CSV export), and the gamification day-close
+// settings (limit stepper), the diary export, and the gamification day-close
 // (streak evaluation over seeded historical days).
 // Usage: node scripts/verify-hq.mjs [baseUrl]
 import fs from 'node:fs'
@@ -157,9 +157,31 @@ ok('a past day can be signed off', await page.getByRole('dialog').getByRole('but
 await page.keyboard.press('Escape')
 await page.getByRole('dialog').waitFor({ state: 'hidden' })
 
-// dietitian report: preview, and a clean page for print
-await page.getByRole('button', { name: /diëtistenrapport/i }).click()
-ok('dietitian report opens', await page.getByText(/gemiddeld per gelogde dag/i).first().isVisible())
+// export: preview, three kinds of files with the same figures, and a clean print
+await page.getByRole('button', { name: 'Dagboek exporteren' }).click()
+const dialog = page.getByRole('dialog', { name: 'Dagboek exporteren' })
+await dialog.getByText(/bladzijde 1 van/i).last().waitFor()
+ok('export opens with a preview of the report', await dialog.getByText(/^Voedingsdagboek /).isVisible())
+const saved = async (kind) => {
+  await dialog.getByRole('radio', { name: kind }).click()
+  const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: 'Bewaren' }).locator('visible=true').click()])
+  return { name: file.suggestedFilename(), body: fs.readFileSync(await file.path()) }
+}
+const inApp = await page.evaluate(() => {
+  const day = (back) => new Date(Date.now() - back * 864e5).toLocaleDateString('sv')
+  const rows = window.__appStore.getState().entries.filter((e) => e.date >= day(13) && e.date <= day(0))
+  return { count: rows.length, sum: Math.round(rows.reduce((n, e) => n + Number(e.protein_grams), 0) * 100) / 100 }
+})
+const [csv, xlsx, pdf] = [await saved('CSV'), await saved('Excel'), await saved('PDF')]
+const lines = csv.body.toString('utf8').replace('\uFEFF', '').split('\r\n').slice(1)
+const total = Math.round(lines.reduce((n, l) => n + Number(l.split(';').at(-3).replace(',', '.')), 0) * 100) / 100
+ok('the file holds every log of the period', inApp.count > 5 && lines.length === inApp.count && total === inApp.sum, `${lines.length} rows, ${total} g`)
+ok('PDF and Excel come out as such',
+  pdf.body.subarray(0, 5).toString() === '%PDF-' && xlsx.body.subarray(0, 2).toString() === 'PK' && /^voedingsdagboek-.+-tm-.+\.pdf$/.test(pdf.name) && xlsx.name.endsWith('.xlsx'),
+  `${pdf.name} ${Math.round(pdf.body.length / 1024)} KB, Excel ${Math.round(xlsx.body.length / 1024)} KB`)
+await dialog.getByLabel(/^opmerking/i).fill('Deze week verkouden')
+await page.waitForTimeout(200)
+ok('a remark goes along on the first page', await dialog.locator('svg text', { hasText: 'Deze week verkouden' }).count() === 1)
 await page.emulateMedia({ media: 'print' })
 ok('print shows only the report',
   (await page.locator('.print-paper').isVisible()) && !(await page.locator('#root').isVisible()))
@@ -199,11 +221,11 @@ const limitAfter = await page.locator('output').first().textContent()
 ok('sidekick can adjust limit', limitBefore !== limitAfter,
   `${limitBefore} → ${limitAfter}`)
 
-const download = page.waitForEvent('download', { timeout: 10000 })
-await page.getByRole('button', { name: /exporteer csv/i }).click()
-const dl = await download
-const path = await dl.path()
-ok('CSV export downloads', Boolean(path), dl.suggestedFilename())
+await page.getByRole('button', { name: 'Dagboek exporteren' }).click()
+await page.getByRole('dialog').getByText(/bladzijde 1 van/i).last().waitFor()
+ok('settings lead to the same export', await page.getByRole('dialog').getByRole('radio', { name: '30d' }).getAttribute('aria-checked') === 'true')
+await page.keyboard.press('Escape')
+await page.getByRole('dialog').waitFor({ state: 'hidden' })
 await page.screenshot({ path: 'test-results/32-settings.png' })
 
 // --- alerts -----------------------------------------------------------------------

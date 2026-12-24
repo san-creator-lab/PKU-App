@@ -11,6 +11,8 @@ interface Props {
   label?: string
   /** Content manages its own scroll area and fixed footer. */
   fill?: boolean
+  /** Room for two columns on a tablet. */
+  wide?: boolean
   children: ReactNode
 }
 
@@ -18,7 +20,7 @@ interface Props {
  * Comic bottom sheet on phones, centred dialog on tablets. Closes on
  * backdrop, Escape or by pulling the handle down.
  */
-export function Sheet({ open, onClose, title, label, fill = false, children }: Props) {
+export function Sheet({ open, onClose, title, label, fill = false, wide = false, children }: Props) {
   const drag = useDragControls()
   const panel = useRef<HTMLDivElement>(null)
   useDialogFocus(open, panel, onClose)
@@ -41,7 +43,7 @@ export function Sheet({ open, onClose, title, label, fill = false, children }: P
             tabIndex={-1}
             className={`safe-bottom relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[18px] border-x-[3px] border-t-[4px] border-ink bg-white px-5 pt-2 text-ink outline-none lg:max-h-[calc(100dvh-48px)] lg:rounded-[14px] lg:border-[3px] lg:pb-5 lg:shadow-[8px_8px_0_#141414] ${
               fill ? 'overflow-hidden' : 'overflow-y-auto'
-            }`}
+            } ${wide ? 'lg:max-w-[980px]' : ''}`}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}

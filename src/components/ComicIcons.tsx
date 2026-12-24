@@ -376,6 +376,41 @@ export function ComicDocument({ className = DEF }: IconProps) {
   )
 }
 
+/** Hand it to somebody: the arrow out of the box. */
+export function ComicShare({ className = DEF }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 9.5 H5.5 V20.5 H18.5 V9.5 H16" />
+        <path d="M12 14.5 V3.5 M8 7 L12 3 L16 7" />
+      </g>
+    </svg>
+  )
+}
+
+/** Keep it on this device. */
+export function ComicSave({ className = DEF }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 3.5 V14.5 M7.5 10.5 L12 15 L16.5 10.5" />
+        <path d="M4 16.5 V20.5 H20 V16.5" />
+      </g>
+    </svg>
+  )
+}
+
+export function ComicPrinter({ className = DEF }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <g fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 8 V3.5 H17 V8 M7 17 H3.5 V8.5 H20.5 V17 H17" />
+        <path d="M7 13.5 H17 V20.5 H7 Z" />
+      </g>
+    </svg>
+  )
+}
+
 export function ComicArrowLeft({ className = DEF }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">

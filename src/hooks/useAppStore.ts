@@ -172,6 +172,11 @@ interface AppState {
     photo_url?: string | null
     date?: string
   }): Promise<void>
+  /**
+   * Logs of any period, also older than the window in memory. `live: false`
+   * means the server could not be reached and this is what the device has.
+   */
+  loadEntries(from: string, to: string): Promise<{ entries: FoodEntry[]; live: boolean }>
   /** Logs everything on a plate in one go, with one celebration. */
   /** Answers with the key of the plate, to take it back as a whole. */
   logPlate(input: { items: readonly PlateItem[]; meal: MealType; date?: string }): Promise<string | null>
@@ -288,6 +293,8 @@ let fromSnapshot = false
 const RETRY_MS = 15_000
 /** Slow network: open with the copy after this long, the real rows follow. */
 const PATIENCE_MS = 4_000
+/** A long period on a slow network: after this long, show what the device has. */
+const LOAD_PATIENCE_MS = 12_000
 /** What the last removed log had earned, for when it is put back. */
 let lastTaken: { key: string; grant: Grant } | null = null
 let greeted = false
@@ -1046,6 +1053,28 @@ export const useAppStore = create<AppState>((set, get) => {
       if (profile) {
         set({ myProfile: profile })
         await loadFamilyData(profile)
+      }
+    },
+
+    async loadEntries(from, to) {
+      const here = () => get().entries.filter((e) => e.date >= from && e.date <= to)
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        const rows = await Promise.race([
+          backend.listEntries(from, to),
+          new Promise<never>((_, no) => {
+            timer = setTimeout(() => no(new Error('timeout')), LOAD_PATIENCE_MS)
+          }),
+        ])
+        // logs that are still on their way to the server belong in it too
+        const waiting = here().filter(
+          (e) => e.client_id !== null && unsavedEntries.has(e.client_id) && !rows.some((r) => r.client_id === e.client_id),
+        )
+        return { entries: [...rows, ...waiting].sort(byTime), live: true }
+      } catch {
+        return { entries: here(), live: false }
+      } finally {
+        clearTimeout(timer)
       }
     },
 

@@ -275,6 +275,9 @@ function isAside(name: string, query: string): boolean {
   return wordsOf(query).map(stemOf).every((w) => !own.includes(w) && inside.includes(w))
 }
 
+const onEverySlice = (topping: PlateFood, host: PlateFood | null): boolean =>
+  /voor \d+ (boterham|snee)/i.test(topping.serving) || (topping.category === 'Broodbeleg' && host !== null && isBread(host))
+
 /** Found by another word or by part of a word, and not just by a slip of the finger. */
 function isLoose(query: string, food: PlateFood): boolean {
   const score = foodScore(query, food) ?? 9
@@ -333,7 +336,7 @@ export function readMeal(text: string, { library, usual }: ReadContext): ReadIte
     const food = options[0]
     // Jam goes on every slice: "2 boterhammen met jam" is twice the jam.
     const counted: Count =
-      joinedTo && read.qty === null && read.grams === null && joinedTo.amount.kind === 'portion' && /voor \d+ (boterham|snee)/i.test(food.serving)
+      joinedTo && read.qty === null && read.grams === null && joinedTo.amount.kind === 'portion' && onEverySlice(food, joinedTo.food)
         ? { ...read, qty: joinedTo.amount.qty }
         : read
     const { amount, sure } = toAmount(food, counted)

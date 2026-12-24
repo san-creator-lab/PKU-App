@@ -81,6 +81,17 @@ describe('a stand-in is never taken for the ordinary food', () => {
   })
 })
 
+describe('what goes on bread', () => {
+  const always = (f: PlateFood) => (/^(Eiwitarm brood|Violife plakjes)/.test(f.name) ? 1 : 0)
+  it('goes on every slice, unless it says how many', () => {
+    expect(read('2 boterhammen met kaas', always).map((i) => i.amount)).toEqual([
+      { kind: 'portion', qty: 2 },
+      { kind: 'portion', qty: 2 },
+    ])
+    expect(read('2 boterhammen met 1 plakje kaas', always)[1].amount).toEqual({ kind: 'portion', qty: 1 })
+  })
+})
+
 describe('kitchen measures', () => {
   it('takes a spoon of almost nothing without a question', () => {
     expect(read('1 el margarine')[0]).toMatchObject({ status: 'ok', amount: { kind: 'weight', grams: 15 } })

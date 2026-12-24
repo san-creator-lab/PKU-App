@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useDragControls } from 'framer-motion'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useDialogFocus } from '@/hooks/useDialogFocus'
 
 interface Props {
   open: boolean
@@ -19,38 +20,7 @@ interface Props {
 export function Sheet({ open, onClose, title, label, fill = false, children }: Props) {
   const drag = useDragControls()
   const panel = useRef<HTMLDivElement>(null)
-  const close = useRef(onClose)
-  close.current = onClose
-
-  useEffect(() => {
-    if (!open) return
-    const before = document.activeElement as HTMLElement | null
-    panel.current?.focus({ preventScroll: true })
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') close.current()
-      if (e.key !== 'Tab' || !panel.current) return
-      // Keep Tab inside the dialog while it is open.
-      const items = panel.current.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input, select, textarea, a[href]',
-      )
-      if (items.length === 0) return
-      const first = items[0]
-      const last = items[items.length - 1]
-      const at = document.activeElement
-      if (e.shiftKey && (at === first || at === panel.current)) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && at === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      before?.focus?.({ preventScroll: true })
-    }
-  }, [open])
+  useDialogFocus(open, panel, onClose)
 
   return (
     <AnimatePresence>

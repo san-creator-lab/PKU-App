@@ -32,16 +32,17 @@ async function dismissCelebrations(p) {
   let sawBadge = false
   await p.waitForTimeout(450)
   for (let i = 0; i < 12; i++) {
-    if (await p.locator('[role="dialog"][aria-label*="Nieuwe kaart"]').isVisible().catch(() => false)) {
+    // New cards are part of the celebration screen, or come in their own dialog.
+    if (await p.locator('[role="dialog"]').getByText(/nieuwe kaart/i).first().isVisible().catch(() => false)) {
       sawBadge = true
     }
-    const rewardBtn = p.getByRole('button', { name: /ka-boem/i })
+    const rewardBtn = p.getByRole('button', { name: /ka-boem|pak je buit/i })
     if (await rewardBtn.isVisible().catch(() => false)) {
       await rewardBtn.click({ force: true })
       await p.waitForTimeout(450)
       continue
     }
-    const badgeBtn = p.getByRole('button', { name: /te gek/i })
+    const badgeBtn = p.getByRole('button', { name: /in mijn boek/i })
     if (await badgeBtn.isVisible().catch(() => false)) {
       sawBadge = true
       await badgeBtn.click({ force: true })

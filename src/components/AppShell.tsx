@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAlerts } from '@/hooks/useAlerts'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
@@ -24,7 +24,7 @@ export function AppShell() {
   const online = useAppStore((s) => s.online)
   const outboxPending = useAppStore((s) => s.outboxPending)
   const badgeQueue = useAppStore((s) => s.badgeQueue)
-  const popBadge = useAppStore((s) => s.popBadge)
+  const clearBadges = useAppStore((s) => s.clearBadges)
   const celebration = useAppStore((s) => s.celebration)
   const clearCelebration = useAppStore((s) => s.clearCelebration)
   const levelUpPending = useAppStore((s) => s.levelUpPending)
@@ -35,7 +35,7 @@ export function AppShell() {
   useAlerts()
 
   // Central modal queue: never show more than 1 modal at a time.
-  // Order: 1) reward burst, 2) level-up, 3) new badge card.
+  // Order: 1) reward (new cards included), 2) level-up, 3) cards earned elsewhere.
   const activeModal: 'reward' | 'levelup' | 'badge' | null = rewardBurst
     ? 'reward'
     : levelUpPending
@@ -43,6 +43,12 @@ export function AppShell() {
       : badgeQueue.length > 0
         ? 'badge'
         : null
+
+  // The celebration already shows new cards, so they leave the queue with it.
+  const closeReward = useCallback(() => {
+    clearBadges()
+    dismissRewardBurst()
+  }, [clearBadges, dismissRewardBurst])
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
 
@@ -252,15 +258,20 @@ export function AppShell() {
 
       {/* celebration overlays (strictly max 1 modal at a time) */}
       {celebration && <Confetti onDone={clearCelebration} />}
-      <RewardCelebration
-        burst={activeModal === 'reward' ? rewardBurst : null}
-        onDone={dismissRewardBurst}
-      />
-      {activeModal === 'levelup' && <LevelUpOverlay onDone={dismissLevelUp} />}
-      <BadgeModal
-        badge={activeModal === 'badge' ? (badgeQueue[0] ?? null) : null}
-        onClose={popBadge}
-      />
+      <AnimatePresence mode="wait">
+        {activeModal === 'reward' && rewardBurst && (
+          <RewardCelebration
+            key="reward"
+            burst={rewardBurst}
+            cards={badgeQueue}
+            onDone={closeReward}
+          />
+        )}
+        {activeModal === 'levelup' && <LevelUpOverlay key="levelup" onDone={dismissLevelUp} />}
+        {activeModal === 'badge' && (
+          <BadgeModal key="badge" badges={badgeQueue} onClose={clearBadges} />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

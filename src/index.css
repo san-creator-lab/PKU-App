@@ -138,3 +138,110 @@
 .text-slate-500 {
   color: #57534e !important;
 }
+
+/* Drawn hero: calm idle life. All of it stops with reduced motion (see base layer). */
+.hero-figure .hf-body {
+  animation: hf-breathe 2.8s ease-in-out infinite;
+}
+.hero-figure .hf-cape {
+  transform-origin: 124px 156px;
+  animation: hf-cape 3.4s ease-in-out infinite;
+}
+.hero-figure .hf-eyes {
+  transform-origin: 124px 99px;
+  animation: hf-blink 4.6s infinite;
+}
+.hero-figure .hf-knot {
+  transform-origin: 172px 78px;
+  animation: hf-cape 1.6s ease-in-out infinite;
+}
+.hero-figure .hf-forearm {
+  transform-origin: 48px 152px;
+}
+.hero-figure.hf-waving .hf-forearm {
+  animation: hf-wave 0.62s ease-in-out 5 alternate;
+}
+.hf-pet {
+  animation: hf-float 2.1s ease-in-out infinite;
+}
+.hf-spin-slow {
+  animation: hf-spin 26s linear infinite;
+}
+.hf-flicker {
+  animation: hf-flicker 1.3s steps(1) infinite;
+}
+@keyframes hf-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes hf-cape {
+  0%,
+  100% {
+    transform: skewX(-1.6deg);
+  }
+  50% {
+    transform: skewX(2deg) scaleY(1.01);
+  }
+}
+@keyframes hf-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes hf-wave {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+@keyframes hf-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+@keyframes hf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hf-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.15;
+  }
+  55% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.35;
+  }
+}
+
+/* Ring on the close button that shows how long the celebration stays. */
+.reward-countdown {
+  animation: reward-countdown linear forwards;
+}
+@keyframes reward-countdown {
+  to {
+    stroke-dashoffset: 100;
+  }
+}

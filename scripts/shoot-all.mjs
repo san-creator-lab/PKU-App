@@ -22,7 +22,7 @@ const ROUNDS = [
 async function dismissModals(page) {
   for (let i = 0; i < 6; i++) {
     const closeBtn = page
-      .getByRole('button', { name: /start vandaag's missie|ka-boem|te gek/i })
+      .getByRole('button', { name: /start vandaag's missie|pak je buit|in mijn boek/i })
       .first()
     if (await closeBtn.isVisible().catch(() => false)) {
       await closeBtn.click({ force: true })

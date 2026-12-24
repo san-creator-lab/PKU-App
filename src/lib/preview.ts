@@ -57,10 +57,10 @@ export type MealPowerId = 'boots' | 'shield' | 'magnet' | 'extraHeart'
 
 /** Which game power each eating moment switches on (see `src/game/loadout.ts`). */
 export const MEAL_POWER: Record<MealType, { id: MealPowerId; name: string }> = {
-  breakfast: { id: 'boots', name: 'Turbolaarzen' },
-  lunch: { id: 'shield', name: 'Bliksemschild' },
+  breakfast: { id: 'boots', name: 'Laarzen' },
+  lunch: { id: 'shield', name: 'Schild' },
   dinner: { id: 'magnet', name: 'Magneet' },
-  snack: { id: 'extraHeart', name: 'Extra hartje' },
+  snack: { id: 'extraHeart', name: 'Extra hart' },
 }
 
 export interface LogRewardPreview {

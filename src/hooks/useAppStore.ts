@@ -52,11 +52,13 @@ const MAX_CATCHUP_DAYS = 30
 export type BootStatus = 'booting' | 'signedOut' | 'needsFamily' | 'ready'
 export type Celebration = 'confetti' | 'levelup' | null
 
+/** What was really granted, as data; the celebration screen writes the words. */
 export interface RewardBurst {
   id: string
-  emoji: string
-  headline: string
-  subline: string
+  kind: 'meal' | 'potion' | 'diary'
+  meal: MealType | null
+  /** Superdrankjes today, for the potion celebration. */
+  potions?: { taken: number; target: number }
   xp: number
   coins: number
   tokens: number
@@ -152,7 +154,8 @@ interface AppState {
   setLanguage(lang: Lang): Promise<void>
   setLargeText(on: boolean): void
 
-  popBadge(): void
+  /** Every card in the queue has been shown. */
+  clearBadges(): void
   clearCelebration(): void
   refreshOutbox(): Promise<void>
   /** Re-fetch all family data (pull-to-refresh). */
@@ -745,6 +748,8 @@ export const useAppStore = create<AppState>((set, get) => {
       const missionXp = autoClaimIds.length * 10
       const finalCoins = logCoins + missionCoins
       const finalXp = logXp + missionXp
+      // The wallet is capped, so only celebrate a turn that really fits.
+      const grantedTokens = (heroProfileOf(get())?.game_tokens ?? 0) < MAX_TOKENS ? 1 : 0
 
       await applyHeroDelta({
         xp: finalXp,
@@ -765,21 +770,15 @@ export const useAppStore = create<AppState>((set, get) => {
 
       const hero = heroProfileOf(get())
       if (date === today) {
-        const labelName = input.food_name?.trim() || 'Jouw missie'
         set({
           celebration: 'confetti',
           rewardBurst: {
             id: clientId,
-            emoji: isCrit ? '💥' : input.source === 'scan' ? '📸' : '⚡',
-            headline: isCrit
-              ? 'GOUDEN VOLTREFFER!'
-              : todayCount >= 3
-                ? `SUPER COMBO ×${todayCount}!`
-                : 'BAM! IN JE DAGBOEK!',
-            subline: `${labelName} staat genoteerd — lekker bezig, held!`,
+            kind: 'meal',
+            meal: input.meal_type,
             xp: finalXp,
             coins: finalCoins,
-            tokens: 1,
+            tokens: grantedTokens,
             combo: todayCount,
             isCrit,
             isSoloHero,
@@ -869,8 +868,8 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ largeText: on })
     },
 
-    popBadge() {
-      set((s) => ({ badgeQueue: s.badgeQueue.slice(1) }))
+    clearBadges() {
+      set({ badgeQueue: [] })
     },
 
     clearCelebration() {
@@ -1007,12 +1006,11 @@ export const useAppStore = create<AppState>((set, get) => {
         celebration: 'confetti',
         rewardBurst: {
           id: crypto.randomUUID(),
-          emoji: '📓',
-          headline: 'HELE DAGBOEK VOL!',
-          subline: 'Alle 4 missie-momenten afgestempeld vandaag — wát een held!',
+          kind: 'diary',
+          meal: null,
           xp: 30,
           coins: COINS.STAMP_CARD_BONUS,
-          tokens: 1,
+          tokens: (hero.game_tokens ?? 0) < MAX_TOKENS ? 1 : 0,
           combo: 4,
           isCrit: true,
           isSoloHero: true,
@@ -1241,13 +1239,9 @@ export const useAppStore = create<AppState>((set, get) => {
         celebration: 'confetti',
         rewardBurst: {
           id: crypto.randomUUID(),
-          emoji: completedAll ? '🌟' : '🧪',
-          headline: completedAll
-            ? 'ALLE SUPERDRANKJES OP!'
-            : `SUPERDRANKJE ${nextTaken}/${gear.potionTarget}!`,
-          subline: completedAll
-            ? 'Maximale kracht bereikt vandaag — bonusbuit verdiend!'
-            : 'Extra heldenkracht opgeladen (0 g brandstof)!',
+          kind: 'potion',
+          meal: null,
+          potions: { taken: nextTaken, target: gear.potionTarget },
           xp: 10,
           coins,
           tokens: 0,

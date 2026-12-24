@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
@@ -70,32 +71,34 @@ export default function App() {
   if (bootStatus !== 'ready' || freshFamilyCode) return <OnboardingScreen />
 
   return (
-    <HashRouter>
-      <Suspense fallback={<Splash />}>
-        <Routes>
-          <Route path="/strip/:levelId" element={<StripGameScreen />} />
-          <Route path="/vlucht" element={<FlightScreen />} />
-          <Route path="/game" element={<GameScreen />} />
-          <Route path="/game/jump" element={<AstroJumpScreen />} />
-          <Route element={<AppShell />}>
-            <Route index element={<HeroDashboard />} />
-            <Route path="/add" element={<AddFoodScreen />} />
-            <Route path="/scan" element={<ScannerScreen />} />
-            <Route path="/strip" element={<StripMapScreen />} />
-            <Route path="/strip/album" element={<StripAlbumScreen />} />
-            <Route path="/library" element={<LibraryScreen />} />
-            <Route path="/badges" element={<BadgeHallScreen />} />
-            <Route path="/avatar" element={<AvatarRoomScreen />} />
-            <Route path="/shop" element={<ShopScreen />} />
-            <Route path="/hq" element={<SidekickDashboard />} />
-            <Route path="/hq/history" element={<HistoryScreen />} />
-            <Route path="/schrift" element={<NotebookScreen />} />
-            <Route path="/schrift/:date" element={<NotebookScreen />} />
-            <Route path="/settings" element={<SettingsScreen />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </Suspense>
-    </HashRouter>
+    <MotionConfig reducedMotion="user">
+      <HashRouter>
+        <Suspense fallback={<Splash />}>
+          <Routes>
+            <Route path="/strip/:levelId" element={<StripGameScreen />} />
+            <Route path="/vlucht" element={<FlightScreen />} />
+            <Route path="/game" element={<GameScreen />} />
+            <Route path="/game/jump" element={<AstroJumpScreen />} />
+            <Route element={<AppShell />}>
+              <Route index element={<HeroDashboard />} />
+              <Route path="/add" element={<AddFoodScreen />} />
+              <Route path="/scan" element={<ScannerScreen />} />
+              <Route path="/strip" element={<StripMapScreen />} />
+              <Route path="/strip/album" element={<StripAlbumScreen />} />
+              <Route path="/library" element={<LibraryScreen />} />
+              <Route path="/badges" element={<BadgeHallScreen />} />
+              <Route path="/avatar" element={<AvatarRoomScreen />} />
+              <Route path="/shop" element={<ShopScreen />} />
+              <Route path="/hq" element={<SidekickDashboard />} />
+              <Route path="/hq/history" element={<HistoryScreen />} />
+              <Route path="/schrift" element={<NotebookScreen />} />
+              <Route path="/schrift/:date" element={<NotebookScreen />} />
+              <Route path="/settings" element={<SettingsScreen />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </Suspense>
+      </HashRouter>
+    </MotionConfig>
   )
 }

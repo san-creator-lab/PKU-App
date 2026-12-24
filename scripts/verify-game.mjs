@@ -27,13 +27,13 @@ fs.mkdirSync('test-results', { recursive: true })
 
 async function dismissModals() {
   for (let i = 0; i < 16; i++) {
-    const rewardBtn = page.getByRole('button', { name: /ka-boem/i })
+    const rewardBtn = page.getByRole('button', { name: /ka-boem|pak je buit/i })
     if (await rewardBtn.isVisible().catch(() => false)) {
       await rewardBtn.click({ force: true })
       await page.waitForTimeout(400)
       continue
     }
-    const badgeBtn = page.getByRole('button', { name: /te gek/i })
+    const badgeBtn = page.getByRole('button', { name: /in mijn boek/i })
     if (await badgeBtn.isVisible().catch(() => false)) {
       await badgeBtn.click({ force: true })
       await page.waitForTimeout(400)

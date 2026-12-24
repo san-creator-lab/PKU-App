@@ -29,7 +29,7 @@ export function xpProgressInLevel(xp: number): { current: number; needed: number
 /** Avatar gear unlocked at each level tier (visual evolution). */
 export const AVATAR_STAGES = [
   { level: 1, key: 'basis', label: 'Basis-held' },
-  { level: 5, key: 'cape', label: 'Cape' },
+  { level: 5, key: 'cape', label: 'Lange cape' },
   { level: 10, key: 'masker', label: 'Masker-upgrade' },
   { level: 15, key: 'schild', label: 'Schild' },
   { level: 20, key: 'pantser', label: 'Power-pantser' },
@@ -297,7 +297,7 @@ export const BADGES: BadgeDef[] = [
     type: 'level_5',
     emoji: '🦸‍♂️',
     name: 'Cape verdiend',
-    description: 'Bereik level 5 en ontgrendel je cape',
+    description: 'Bereik level 5: je cape wordt lang',
   },
   {
     type: 'level_10',
@@ -428,7 +428,7 @@ export const BADGES: BadgeDef[] = [
   {
     type: 'flight_first',
     emoji: '🦸',
-    name: 'Eerste vlucht',
+    name: 'Boven de stad',
     description: 'Vlieg je eerste missie boven Bliksemstad',
   },
   {

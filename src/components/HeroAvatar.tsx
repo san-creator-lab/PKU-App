@@ -1,220 +1,108 @@
-import { motion } from 'framer-motion'
-import { Art } from '@/components/Art'
+import { HeroFigure } from '@/components/HeroFigure'
+import { PetShapes } from '@/components/PetArt'
 import type { Gear } from '@/lib/economy'
 import type { PowerZone } from '@/lib/gamification'
 
 export type AvatarState = 'charging' | PowerZone
 
 interface Props {
+  /** Fuel state; the hero stays cheerful in every zone. */
   state: AvatarState
   level: number
   size?: number
-  /** Equipped shop cosmetics (suit color, helmet, cape, pet, aura). */
+  /** Equipped shop cosmetics (suit, helmet, cape, pet, aura). */
   gear?: Gear['equipped']
+  /** Waves with the raised arm (high-five, celebration). */
+  wave?: boolean
 }
 
-const PET_EMOJI: Record<string, string> = {
-  pet_robo: '🤖',
-  pet_draak: '🐉',
-  pet_uil: '🦉',
-  pet_kat: '🐱',
-}
-
-const SUIT_FILTERS: Record<string, string> = {
-  suit_classic: '',
-  suit_blauw: 'hue-rotate(155deg) saturate(1.1)',
-  suit_rood: 'hue-rotate(-22deg) saturate(1.15)',
-  suit_groen: 'hue-rotate(78deg) saturate(1.05)',
-  suit_zwart: 'saturate(0.35) contrast(1.15)',
-  suit_paars: 'hue-rotate(230deg) saturate(1.1)',
-  suit_goud: 'brightness(1.06) saturate(1.25)',
-}
-
-const INK = '#141414'
-
-/**
- * Interface hero avatar using `public/assets/hero/loek-held.svg` (225×350).
- * All cosmetic layers (helmets, auras, pet) share the exact `10 28 225 350`
- * coordinate space so every shop item aligns cleanly at any size.
- * (The Phaser game keeps `flits-hero` untouched.)
- */
-export function HeroAvatar({ state, level, size = 180, gear }: Props) {
-  const tired = state === 'over'
-  const helmet = gear?.helmet ?? 'helm_klassiek'
-  const aura = gear?.aura ?? null
-  const pet = gear?.pet ?? null
-  const suitFilter = SUIT_FILTERS[gear?.suit ?? 'suit_classic'] ?? ''
-  const cosmic = level >= 30
-
+/** Hero with everything he bought: aura behind, figure, pet floating beside him. */
+export function HeroAvatar({ level, size = 180, gear, wave = false }: Props) {
   const height = Math.round(size * 1.15)
   const width = Math.round(height * (225 / 350))
+  const aura = gear?.aura && gear.aura !== 'aura_geen' ? gear.aura : level >= 30 ? 'cosmic' : null
 
   return (
-    <motion.div
+    <div
       style={{ width: Math.max(width, Math.round(size * 0.85)), height }}
-      className="relative flex items-center justify-center select-none"
-      animate={tired ? { y: [0, 2, 0] } : { y: [0, -5, 0] }}
-      transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+      className="relative flex select-none items-end justify-center"
     >
-      {/* Back Layer: Equipped Shop Aura */}
-      {(aura === 'aura_bliksem' || aura === 'aura_vuur' || aura === 'aura_kristal' || cosmic) && (
-        <svg
-          viewBox="10 28 225 350"
-          className="pointer-events-none absolute inset-0 h-full w-full"
-          aria-hidden="true"
-        >
-          {aura === 'aura_vuur' && (
-            <motion.circle
-              cx="124"
-              cy="202"
-              r="102"
-              fill="none"
-              stroke="#FF9F1C"
-              strokeWidth="6"
-              strokeDasharray="18 12"
-              animate={{ rotate: 360 }}
-              style={{ transformOrigin: '124px 202px' }}
-              transition={{ duration: 10, repeat: Infinity, ease: 'linear' }}
-            />
-          )}
-          {aura === 'aura_bliksem' && (
-            <g>
-              {[
-                [30, 128, -18],
-                [214, 118, 20],
-                [34, 272, 14],
-              ].map(([x, y, rot], idx) => (
-                <motion.path
-                  key={idx}
-                  d="M0 -16 L-9 2 L-1 2 L-6 17 L10 -2 L1 -2 Z"
-                  fill="#FFD60A"
-                  stroke={INK}
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                  transform={`translate(${x}, ${y}) rotate(${rot})`}
-                  animate={{ scale: [0.9, 1.15, 0.9] }}
-                  transition={{ duration: 1.2, repeat: Infinity, delay: idx * 0.25 }}
-                />
-              ))}
-            </g>
-          )}
-          {(aura === 'aura_kristal' || cosmic) && (
-            <motion.circle
-              cx="124"
-              cy="202"
-              r="106"
-              fill="none"
-              stroke={cosmic ? '#FFD60A' : '#00A8E8'}
-              strokeWidth="5"
-              strokeDasharray="12 10"
-              animate={{ rotate: -360 }}
-              style={{ transformOrigin: '124px 202px' }}
-              transition={{ duration: 12, repeat: Infinity, ease: 'linear' }}
-            />
-          )}
-        </svg>
-      )}
-
-      {/* Middle Layer: Loek-Held SVG (225×350) */}
-      <div
-        className="relative z-10 flex h-full w-full items-center justify-center"
-        style={suitFilter ? { filter: suitFilter } : undefined}
-      >
-        <Art
-          name="loek-held"
-          className="h-full w-auto max-w-full drop-shadow-[0_4px_0_rgba(20,20,20,0.22)]"
+      {aura && <AuraArt id={aura} />}
+      <div className="relative z-10 h-full" style={{ width }}>
+        <HeroFigure
+          level={level}
+          suit={gear?.suit}
+          helmet={gear?.helmet}
+          cape={gear?.cape}
+          wave={wave}
+          className="h-full w-full"
         />
+        {gear?.pet && (
+          <svg
+            viewBox="0 0 72 72"
+            className="hf-pet absolute overflow-visible"
+            style={{ width: '36%', right: '-16%', bottom: '4%' }}
+            aria-hidden="true"
+          >
+            <PetShapes id={gear.pet} />
+          </svg>
+        )}
       </div>
+    </div>
+  )
+}
 
-      {/* Top Cosmetic Layer: Aligned to loek-held.svg (viewBox 10 28 225 350) */}
-      {helmet !== 'helm_klassiek' && (
-        <svg
-          viewBox="10 28 225 350"
-          className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-          aria-hidden="true"
-        >
-          {helmet === 'helm_vizier' && (
-            <g transform="translate(86, 87)">
-              <rect
-                x="0"
-                y="0"
-                width="76"
-                height="24"
-                rx="10"
-                fill="#00A8E8"
-                fillOpacity="0.82"
-                stroke={INK}
-                strokeWidth="3.5"
-              />
-              <line
-                x1="10"
-                y1="8"
-                x2="32"
-                y2="8"
-                stroke="#FFFFFF"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-            </g>
-          )}
-          {helmet === 'helm_kroon' && (
-            <g transform="translate(92, 16) rotate(-4)">
-              <polygon
-                points="4,28 9,5 22,19 32,2 42,19 55,5 60,28"
-                fill="#FFD60A"
-                stroke={INK}
-                strokeWidth="3.5"
-                strokeLinejoin="round"
-              />
-              <circle cx="32" cy="20" r="4" fill="#D92B2A" stroke={INK} strokeWidth="2" />
-            </g>
-          )}
-          {helmet === 'helm_ruimte' && (
-            <circle
-              cx="124"
-              cy="96"
-              r="52"
-              fill="#BFE8F9"
-              fillOpacity="0.3"
-              stroke={INK}
-              strokeWidth="4"
+function AuraArt({ id }: { id: string }) {
+  return (
+    <svg
+      viewBox="-120 -120 240 240"
+      className="pointer-events-none absolute left-1/2 top-1/2 z-0 aspect-square h-[104%] -translate-x-1/2 -translate-y-1/2 overflow-visible"
+      aria-hidden="true"
+    >
+      {id === 'aura_vuur' && (
+        <g className="hf-spin-slow" stroke="#141414" strokeWidth="3" strokeLinejoin="round">
+          {Array.from({ length: 12 }, (_, i) => (
+            <path
+              key={i}
+              transform={`rotate(${i * 30}) translate(0 -84)`}
+              d="M-27 14 C-27 -6 -9 -10 0 -34 C9 -10 27 -6 27 14 Z"
+              fill={i % 2 ? '#FF9F1C' : '#D92B2A'}
             />
-          )}
-          {helmet === 'helm_ninja' && (
-            <g transform="translate(82, 68)">
-              <rect
-                x="0"
-                y="0"
-                width="84"
-                height="13"
-                rx="5"
-                fill="#D92B2A"
-                stroke={INK}
-                strokeWidth="3.2"
-              />
+          ))}
+          <circle r="82" fill="#FFD60A" />
+        </g>
+      )}
+      {id === 'aura_bliksem' && (
+        <g stroke="#141414" strokeWidth="3" strokeLinejoin="round">
+          {[18, 72, 126, 198, 252, 306].map((deg, i) => (
+            <g key={deg} transform={`rotate(${deg}) translate(0 -100)`}>
               <path
-                d="M82 6 L108 0 L102 14 Z"
-                fill="#D92B2A"
-                stroke={INK}
-                strokeWidth="2.8"
-                strokeLinejoin="round"
+                className="hf-flicker"
+                style={{ animationDelay: `${(i * 0.37) % 1.3}s` }}
+                d="M4 -20 L-10 4 L-1 4 L-5 22 L12 -5 L2 -5 Z"
+                fill={i % 2 ? '#5CE7FF' : '#FFD60A'}
               />
             </g>
-          )}
-        </svg>
+          ))}
+        </g>
       )}
-
-      {/* Floating Pet Sidekick */}
-      {pet && PET_EMOJI[pet] && (
-        <motion.div
-          className="pointer-events-none absolute -right-2 bottom-8 z-20 flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-ink bg-white text-2xl shadow-comic-sm"
-          animate={{ y: [0, -6, 0] }}
-          transition={{ duration: 1.9, repeat: Infinity, ease: 'easeInOut' }}
-          aria-hidden="true"
-        >
-          {PET_EMOJI[pet]}
-        </motion.div>
+      {(id === 'aura_kristal' || id === 'cosmic') && (
+        <g className="hf-spin-slow" stroke="#141414" strokeWidth="3" strokeLinejoin="round">
+          <circle r="98" fill="none" stroke={id === 'cosmic' ? '#FFD60A' : '#7FE9FF'} strokeWidth="4" strokeDasharray="4 14" />
+          {[0, 60, 120, 180, 240, 300].map((deg, i) => (
+            <g key={deg} transform={`rotate(${deg}) translate(0 -98)`}>
+              {id === 'cosmic' ? (
+                <path d="M0 -14 L4 -4 L14 0 L4 4 L0 14 L-4 4 L-14 0 L-4 -4 Z" fill={i % 2 ? '#FFD60A' : '#C9A6FF'} />
+              ) : (
+                <>
+                  <path d="M0 -18 L10 -4 L0 18 L-10 -4 Z" fill={i % 2 ? '#7FE9FF' : '#C9A6FF'} />
+                  <path d="M-10 -4 H10 M0 -18 V18" strokeWidth="1.6" strokeOpacity=".5" />
+                </>
+              )}
+            </g>
+          ))}
+        </g>
       )}
-    </motion.div>
+    </svg>
   )
 }

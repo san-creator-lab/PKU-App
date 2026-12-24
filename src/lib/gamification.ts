@@ -425,6 +425,48 @@ export const BADGES: BadgeDef[] = [
     name: 'Redder van Bliksemstad',
     description: 'Versla Dr. Duister en voltooi heel Seizoen 1!',
   },
+  {
+    type: 'flight_first',
+    emoji: '🦸',
+    name: 'Eerste vlucht',
+    description: 'Vlieg je eerste missie boven Bliksemstad',
+  },
+  {
+    type: 'flight_boss',
+    emoji: '🤖',
+    name: 'Robottemmer',
+    description: 'Versla een reuzenrobot in de lucht',
+  },
+  {
+    type: 'flight_stunt',
+    emoji: '🌀',
+    name: 'Stuntvlieger',
+    description: 'Doe vijf trucs in één missie',
+  },
+  {
+    type: 'flight_pages',
+    emoji: '📖',
+    name: 'Stripspeurder',
+    description: 'Vind alle 24 verstopte stripplaatjes',
+  },
+  {
+    type: 'flight_bolts_45',
+    emoji: '⚡',
+    name: 'Halve bliksem',
+    description: 'Verdien 45 bliksems in Bliksemvlucht',
+  },
+  {
+    type: 'flight_city',
+    emoji: '🌃',
+    name: 'Het licht is terug',
+    description: 'Versla Dr. Duister hoog boven de zee',
+  },
+  {
+    type: 'flight_bolts_90',
+    emoji: '👑',
+    name: 'Legende van Bliksemstad',
+    description: 'Verdien alle 90 bliksems',
+  },
 ]
 
 export function badgeDef(type: string): BadgeDef {

@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { Backend, FoodEntry, NewFoodEntry, Profile } from './backend/types'
+import type { Backend, FoodEntry, NewFoodEntry, Profile, StoryProgressUpsert } from './backend/types'
 
 /**
  * Offline outbox: writes queued in IndexedDB while offline, flushed FIFO on
@@ -13,6 +13,7 @@ export type OutboxOp =
   | { kind: 'updateEntry'; id: string; patch: Partial<FoodEntry> }
   | { kind: 'deleteEntry'; id: string }
   | { kind: 'updateProfile'; id: string; patch: Partial<Profile> }
+  | { kind: 'storyProgress'; payload: StoryProgressUpsert }
 
 interface OutboxDB extends DBSchema {
   ops: { key: number; value: OutboxOp & { queuedAt: string } }
@@ -67,6 +68,7 @@ export async function flush(backend: Backend): Promise<number> {
       if (op.kind === 'addEntry') await backend.addEntry(op.payload)
       else if (op.kind === 'updateEntry') await backend.updateEntry(op.id, op.patch)
       else if (op.kind === 'updateProfile') await backend.updateProfile(op.id, op.patch)
+      else if (op.kind === 'storyProgress') await backend.upsertStoryProgress(op.payload)
       else await backend.deleteEntry(op.id)
       await database.delete('ops', keys[i])
       flushed++

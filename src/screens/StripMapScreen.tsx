@@ -56,10 +56,10 @@ export function StripMapScreen() {
     return map
   }, [storyProgress])
 
-  const totalBolts = storyProgress.reduce(
-    (sum, p) => sum + (p.bolts_found?.length ?? 0),
-    0,
-  )
+  // the flight campaign ('s2') keeps its own score in the same table
+  const totalBolts = storyProgress
+    .filter((p) => p.season_id !== 's2')
+    .reduce((sum, p) => sum + (p.bolts_found?.length ?? 0), 0)
   const litDistricts = season1.chapters.filter(
     (ch) =>
       ch.levels.length > 0 &&

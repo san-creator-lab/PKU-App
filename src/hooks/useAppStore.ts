@@ -85,6 +85,16 @@ export interface CrystalReward {
   item: ShopItem | null
 }
 
+export interface FlightClose {
+  rows: Array<Omit<StoryProgressUpsert, 'profile_id'>>
+  coins: number
+  xp: number
+  badges: string[]
+  playSeconds: number
+  /** Marks a once-a-day bonus as taken. */
+  claim?: string
+}
+
 interface AppState {
   bootStatus: BootStatus
   session: SessionInfo | null
@@ -170,6 +180,8 @@ interface AppState {
   saveStoryProgress(input: Omit<StoryProgressUpsert, 'profile_id'>): Promise<StoryProgress | null>
   rewardStripLevel(stars: number, xp: number, chapterBadgeId?: string): Promise<void>
   recordStripPlaySeconds(seconds: number): Promise<void>
+  /** Closes one flight: progress rows, rewards and play time in a single step. Works offline. */
+  finishFlight(input: FlightClose): Promise<void>
   setDailyPlayLimitMinutes(minutes: number): Promise<void>
 
   // -- PKU amino acid mixture ("Superdrankje") & parent day sign-off ------
@@ -183,6 +195,13 @@ interface AppState {
   startDemoMode(role?: 'hero' | 'sidekick'): Promise<void>
   switchDemoRole(): Promise<void>
 }
+
+const sameStoryRow = (a: StoryProgressUpsert | StoryProgress, b: StoryProgressUpsert | StoryProgress): boolean =>
+  a.profile_id === b.profile_id && a.season_id === b.season_id && a.chapter_id === b.chapter_id && a.level_id === b.level_id
+
+/** Replace by level, not by id: an offline row gets its real id after syncing. */
+const mergeStoryRow = (rows: StoryProgress[], row: StoryProgress): StoryProgress[] =>
+  rows.some((r) => sameStoryRow(r, row)) ? rows.map((r) => (sameStoryRow(r, row) ? row : r)) : [...rows, row]
 
 let unsubscribeRealtime: (() => void) | null = null
 
@@ -272,12 +291,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     } else if (event.table === 'story_progress') {
       const row = event.row
-      const exists = state.storyProgress.some((r) => r.id === row.id)
-      set({
-        storyProgress: exists
-          ? state.storyProgress.map((r) => (r.id === row.id ? row : r))
-          : [...state.storyProgress, row],
-      })
+      set({ storyProgress: mergeStoryRow(state.storyProgress, row) })
     }
   }
 
@@ -1113,12 +1127,54 @@ export const useAppStore = create<AppState>((set, get) => {
         ...input,
         profile_id: hero.id,
       })
-      set((s) => ({
-        storyProgress: s.storyProgress.some((r) => r.id === saved.id)
-          ? s.storyProgress.map((r) => (r.id === saved.id ? saved : r))
-          : [...s.storyProgress, saved],
-      }))
+      set((s) => ({ storyProgress: mergeStoryRow(s.storyProgress, saved) }))
       return saved
+    },
+
+    async finishFlight({ rows, coins, xp, badges, playSeconds, claim }) {
+      const hero = heroProfileOf(get())
+      if (!hero) return
+      const now = new Date().toISOString()
+      for (const input of rows) {
+        const payload: StoryProgressUpsert = { ...input, profile_id: hero.id }
+        // show the result at once; the network may be slow or gone
+        const old = get().storyProgress.find((r) => sameStoryRow(r, payload))
+        const local: StoryProgress = {
+          id: old?.id ?? crypto.randomUUID(),
+          family_id: hero.family_id ?? '',
+          created_at: old?.created_at ?? now,
+          updated_at: now,
+          ...payload,
+          completed_at: payload.completed_at ?? null,
+          best_time_ms: payload.best_time_ms ?? null,
+        }
+        set((s) => ({ storyProgress: mergeStoryRow(s.storyProgress, local) }))
+        try {
+          const saved = await backend.upsertStoryProgress(payload)
+          set((s) => ({ storyProgress: mergeStoryRow(s.storyProgress, saved) }))
+        } catch (err) {
+          if (isNetworkError(err)) {
+            await enqueue({ kind: 'storyProgress', payload })
+            await get().refreshOutbox()
+          }
+        }
+      }
+      const seconds = Math.max(0, Math.round(playSeconds))
+      if (coins || xp || seconds || claim) {
+        await applyHeroDelta({
+          coins: Math.max(0, Math.round(coins)),
+          xp: Math.max(0, Math.round(xp)),
+          gear: (g) => ({
+            ...g,
+            daily: {
+              ...g.daily,
+              playSecondsToday: g.daily.playSecondsToday + seconds,
+              claimed: claim && !g.daily.claimed.includes(claim) ? [...g.daily.claimed, claim] : g.daily.claimed,
+            },
+          }),
+        })
+      }
+      for (const badge of badges) await grantBadge(hero.id, badge)
     },
 
     async rewardStripLevel(stars, xp, chapterBadgeId) {

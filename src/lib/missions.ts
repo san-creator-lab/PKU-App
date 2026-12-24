@@ -1,5 +1,7 @@
 import type { FoodEntry } from './backend/types'
 import type { Gear } from './economy'
+import { isFruit, isVegetable } from './foodKind'
+import { perPlate } from './plate'
 
 /**
  * Daily missions: three per day, deterministic per date so every family
@@ -24,12 +26,6 @@ export interface MissionDef {
   target: number
 }
 
-const FRUIT_VEG = [
-  'appel', 'banaan', 'aardbei', 'druif', 'sinaasappel', 'meloen', 'peer',
-  'kiwi', 'mango', 'bes', 'fruit', 'komkommer', 'tomaat', 'wortel', 'paprika',
-  'sla', 'broccoli', 'bloemkool', 'boon', 'courgette', 'champignon', 'groente',
-]
-
 export const MISSION_POOL: MissionDef[] = [
   {
     id: 'log3',
@@ -37,7 +33,7 @@ export const MISSION_POOL: MissionDef[] = [
     title: 'Drievoudige missie',
     description: 'Log vandaag 3 keer brandstof',
     target: 3,
-    progress: ({ entries }) => entries.length,
+    progress: ({ entries }) => perPlate(entries).length,
   },
   {
     id: 'morning',
@@ -55,7 +51,7 @@ export const MISSION_POOL: MissionDef[] = [
     description: 'Log vandaag fruit of groente',
     target: 1,
     progress: ({ entries }) =>
-      entries.some((e) => FRUIT_VEG.some((w) => e.food_name.toLowerCase().includes(w)))
+      entries.some((e) => isFruit(e.food_name) || isVegetable(e.food_name))
         ? 1
         : 0,
   },
@@ -83,7 +79,7 @@ export const MISSION_POOL: MissionDef[] = [
     description: 'Log 2 keer helemaal zelf',
     target: 2,
     progress: ({ entries, heroId }) =>
-      heroId ? entries.filter((e) => e.logged_by === heroId).length : 0,
+      heroId ? perPlate(entries.filter((e) => e.logged_by === heroId)).length : 0,
   },
   {
     id: 'game1',

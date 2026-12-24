@@ -9,13 +9,14 @@ import { nl1 } from '@/lib/format'
 import { gramsToPhe } from '@/lib/gamification'
 import { MEAL_ORDER } from '@/lib/i18n'
 import { trendDays, trendStats } from '@/lib/parentInsights'
+import { byTime } from '@/lib/plate'
 import { HqButton, Segments } from './kit'
 import type { TrendRange } from './panels'
 
 const dayCount = (n: number) => `${n} ${n === 1 ? 'dag' : 'dagen'}`
 
 const byMeal = (a: FoodEntry, b: FoodEntry) =>
-  MEAL_ORDER.indexOf(a.meal_type) - MEAL_ORDER.indexOf(b.meal_type) || a.created_at.localeCompare(b.created_at)
+  MEAL_ORDER.indexOf(a.meal_type) - MEAL_ORDER.indexOf(b.meal_type) || byTime(a, b)
 
 /** Overview for the dietitian: preview in a sheet, print or PDF as a clean page. */
 export function DietitianReport({

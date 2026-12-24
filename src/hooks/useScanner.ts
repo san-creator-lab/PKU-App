@@ -3,7 +3,9 @@ import { createBarcodeReader, type BarcodeReader } from '@/lib/barcodeReader'
 import { buzz, HAPTIC } from '@/lib/haptics'
 import { fileToCanvas, toCanvas, toJpeg } from '@/lib/labelPhoto'
 import { CONFIDENCE_THRESHOLD, ocrProvider } from '@/lib/ocr'
-import { lookupBarcode, type OffProduct } from '@/lib/openfoodfacts'
+import { lookupBarcode } from '@/lib/openfoodfacts'
+import type { PlateFood } from '@/lib/plate'
+import { recallScan } from '@/lib/scanMemory'
 import { sfx } from '@/lib/sfx'
 
 export type ScanMode = 'barcode' | 'ocr'
@@ -13,10 +15,14 @@ export type ScanPhase = 'camera' | 'processing' | 'confirm' | 'fallback'
 export interface ScanFind {
   /** Changes with every scan, so the form starts fresh. */
   id: number
-  product: OffProduct | null
-  perServing: number | null
-  per100: number | null
-  servingText: string | null
+  /** Digits under the bars, to remember the product by. */
+  code: string | null
+  /** null: unknown product, or a label that could not be read. */
+  food: PlateFood | null
+  /** Scanned on this device before, with the value that was approved then. */
+  remembered: boolean
+  /** The barcode could not be looked up: no internet. */
+  offline: boolean
   photo: Blob | null
 }
 
@@ -48,6 +54,8 @@ export function useScanner(initialMode: ScanMode): Scanner {
   const streamRef = useRef<MediaStream | null>(null)
   const readerRef = useRef<BarcodeReader | null>(null)
   const scanId = useRef(0)
+  /** An unknown barcode, until its label has been read. */
+  const codeRef = useRef<string | null>(null)
 
   const [mode, setMode] = useState(initialMode)
   const [phase, setPhase] = useState<ScanPhase>('camera')
@@ -105,22 +113,27 @@ export function useScanner(initialMode: ScanMode): Scanner {
     if (clean.length < 8) return
     const id = ++scanId.current
     setBusyCode(clean)
-    setPhase('processing')
-    const product = await lookupBarcode(clean)
+    const known = recallScan(clean)
+    if (!known) setPhase('processing')
+    const { product, reached } = known ? { product: null, reached: true } : await lookupBarcode(clean)
     if (id !== scanId.current) return
-    setFind({
-      id,
-      product,
-      perServing: product?.protein_per_serving ?? null,
-      per100: product?.protein_per_100g ?? null,
-      servingText: product?.serving_description || null,
-      photo: null,
-    })
-    if (product) {
+    const food: PlateFood | null = known
+      ? { ...known, source: 'scan' }
+      : product && {
+          name: product.name,
+          per100: product.protein_per_100g,
+          perServing: product.protein_per_serving,
+          serving: product.serving_description,
+          emoji: product.emoji,
+          source: 'scan',
+        }
+    setFind({ id, code: clean, food, remembered: known !== null, offline: !reached, photo: null })
+    if (food) {
       sfx.claim()
       buzz(HAPTIC.success)
     }
-    setPhase(product ? 'confirm' : 'fallback')
+    codeRef.current = food ? null : clean
+    setPhase(food ? 'confirm' : 'fallback')
   }, [])
 
   // Live barcode loop: one frame at a time, never two reads at once.
@@ -163,17 +176,19 @@ export function useScanner(initialMode: ScanMode): Scanner {
     }
     const ocr = await ocrProvider.extract(photo)
     if (id !== scanId.current) return
-    const found =
-      ocr.confidence >= CONFIDENCE_THRESHOLD &&
-      (ocr.protein_per_serving ?? ocr.protein_per_100g) !== null
-    setFind({
-      id,
-      product: null,
-      perServing: ocr.protein_per_serving,
-      per100: ocr.protein_per_100g,
-      servingText: ocr.serving_size ?? null,
-      photo,
-    })
+    const { protein_per_100g: per100, protein_per_serving: perServing, serving_size: size } = ocr
+    const found = ocr.confidence >= CONFIDENCE_THRESHOLD && (perServing ?? per100) !== null
+    const food: PlateFood | null = found
+      ? {
+          name: '',
+          per100: per100 ?? 0,
+          perServing: perServing ?? per100 ?? 0,
+          serving: perServing === null ? 'per 100 g' : size ? `portie (${size})` : '1 portie',
+          source: 'scan',
+        }
+      : null
+    // The label belongs to the barcode that was not known a moment ago.
+    setFind({ id, code: codeRef.current, food, remembered: false, offline: false, photo })
     if (found) {
       sfx.claim()
       buzz(HAPTIC.success)
@@ -207,6 +222,8 @@ export function useScanner(initialMode: ScanMode): Scanner {
 
   const reset = useCallback((next?: ScanMode) => {
     scanId.current++
+    // Only "scan the label" keeps the unknown barcode in mind.
+    if (next !== 'ocr') codeRef.current = null
     if (next) setMode(next)
     setPhase('camera')
     setSnapshot(null)

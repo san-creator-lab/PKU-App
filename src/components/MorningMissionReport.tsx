@@ -8,7 +8,7 @@ import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { useIsTablet } from '@/hooks/useIsTablet'
 import { addDays, formatShortNL, todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
-import { isCompleteLogDay, levelForXp } from '@/lib/gamification'
+import { isDayComplete, levelForXp } from '@/lib/gamification'
 import { buzz, HAPTIC } from '@/lib/haptics'
 import { sfx } from '@/lib/sfx'
 
@@ -46,7 +46,7 @@ export function MorningMissionReport() {
     const potionsCount = dayLog?.potions ?? 0
     const parentApproved = Boolean(dayLog?.approved)
     const hasActivity = mealsCount > 0 || potionsCount > 0 || parentApproved
-    const complete = isCompleteLogDay({
+    const complete = isDayComplete({
       entries,
       date: yesterday,
       potionsTaken: potionsCount,

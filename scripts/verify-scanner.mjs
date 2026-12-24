@@ -1,7 +1,8 @@
 // Verifies the Hero Scanner end-to-end with the keyless Tesseract provider:
-// happy path (synthetic Dutch nutrition label → detected values → log) and
-// the low-confidence fallback (noise image → manual entry panel), plus our own
-// barcode reader: from a photo and live from a (fake) camera.
+// happy path (synthetic Dutch nutrition label → detected value → plate → log)
+// and the low-confidence fallback (noise image → fill it in), our own barcode
+// reader from a photo and live from a (fake) camera, and the memory of packs
+// that were scanned before (corrections included, also without internet).
 // Usage: node scripts/verify-scanner.mjs [baseUrl]
 import fs from 'node:fs'
 import { chromium } from 'playwright'
@@ -108,67 +109,89 @@ await page.waitForSelector('text=/teamcode/i', { timeout: 15000 })
 await page.getByRole('button', { name: /naar jullie basis/i }).click()
 await page.waitForSelector('text=/brandstof vandaag/i')
 
+const openScanner = async () => {
+  await page.goto(`${base}/#/add`)
+  await page.getByRole('button', { name: 'Scan', exact: true }).click()
+  await page.waitForSelector('text=/heldenscanner/i', { timeout: 10000 })
+}
+const plate = () => page.evaluate(() => JSON.parse(localStorage.getItem('hero-fuel-plate') ?? '{"items":[]}').items)
+const today = () =>
+  page.evaluate(() => {
+    const d = new Date()
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    return window.__appStore.getState().entries.filter((e) => e.date === iso)
+  })
+
 // --- happy path ---------------------------------------------------------------
-
-await page.getByRole('button', { name: /^loggen$/i }).click()
-await page.getByRole('tab', { name: /scan/i }).click()
-await page.waitForSelector('text=/heldenscanner/i', { timeout: 10000 })
+await openScanner()
 await page.screenshot({ path: 'test-results/20-scanner-hud.png' })
-
-await page.setInputFiles('input[type=file]', {
-  name: 'label.png',
-  mimeType: 'image/png',
-  buffer: labelPng,
-})
-await page.waitForSelector('text=/gevonden!/i', { timeout: 90000 })
+await page.setInputFiles('input[type=file]', { name: 'label.png', mimeType: 'image/png', buffer: labelPng })
+await page.waitForSelector('text=/gelezen!/i', { timeout: 90000 })
 ok('OCR detected the label', true)
-const gramsValue = await page.locator('#sc-grams').inputValue()
-ok('per-serving value extracted (2,1)', gramsValue === '2,1', `got "${gramsValue}"`)
-const servingShown = await page.getByText(/30 g/).first().isVisible().catch(() => false)
-ok('serving size shown (30 g)', servingShown)
-await page.screenshot({ path: 'test-results/21-scanner-confirm.png' })
+const value = await page.locator('#sc-grams').inputValue()
+ok('value per 100 g is shown to check (7,0)', value === '7', `got "${value}"`)
+ok('serving size shown (30 g)', await page.getByText(/30 g/).first().isVisible().catch(() => false))
+await page.getByLabel('Wat is het?').fill('Crackers')
+await page.screenshot({ path: 'test-results/21-scanner-confirm.png', fullPage: true })
+await page.getByRole('button', { name: 'Op mijn bord' }).click()
+await page.waitForURL(/#\/add$/, { timeout: 15000 })
+await page.waitForFunction(() => JSON.parse(localStorage.getItem('hero-fuel-plate') ?? '{"items":[]}').items[0]?.photo, null, { timeout: 5000 }).catch(() => null)
+const [crackers] = await plate()
+ok('scan is on the plate, not logged yet', crackers?.name === 'Crackers' && crackers.perServing === 2.1 && (await today()).length === 0, JSON.stringify(crackers?.perServing))
+ok('picture of the label follows on its own', Boolean(crackers?.photo))
 
-await page.getByRole('button', { name: /loggen!/i }).click()
-await page.waitForURL(/#\/$/, { timeout: 15000 })
-await dismissModals(page)
-const diary = page.getByRole('button', { name: /dagboek/i }).first()
-if (await diary.isVisible().catch(() => false)) await diary.click()
-await page.waitForTimeout(400)
-const scanned = await page.getByText(/gescand/i).first().isVisible().catch(() => false)
-ok('scanned entry on dashboard', scanned)
-await page.screenshot({ path: 'test-results/22-scan-logged.png' })
-
-// --- low-confidence fallback ---------------------------------------------------
-
-await page.getByRole('button', { name: /^loggen$/i }).click()
-await page.getByRole('tab', { name: /scan/i }).click()
-await page.waitForSelector('text=/heldenscanner/i')
-await page.setInputFiles('input[type=file]', {
-  name: 'noise.png',
-  mimeType: 'image/png',
-  buffer: noisePng,
-})
+// --- low-confidence fallback, on the same plate ---------------------------------
+await openScanner()
+await page.setInputFiles('input[type=file]', { name: 'noise.png', mimeType: 'image/png', buffer: noisePng })
 await page.waitForSelector('text=/scanner heeft hulp nodig/i', { timeout: 90000 })
-ok('low-confidence → manual fallback shown', true)
-await page.screenshot({ path: 'test-results/23-scanner-fallback.png' })
-await page.locator('#sc-grams').fill('1,5')
-await page.getByRole('button', { name: /loggen!/i }).click()
+ok('low-confidence → fill it in yourself', true)
+await page.screenshot({ path: 'test-results/23-scanner-fallback.png', fullPage: true })
+await page.locator('#m-name').fill('Snoepje')
+await page.locator('#m-per100').fill('1,5')
+await page.locator('#m-weight').fill('20')
+await page.getByRole('button', { name: 'Op mijn bord' }).click()
+await page.waitForURL(/#\/add$/, { timeout: 15000 })
+ok('both products on one plate', (await plate()).length === 2)
+await page.getByRole('button', { name: 'Loggen!', exact: true }).click()
 await page.waitForURL(/#\/$/, { timeout: 15000 })
 await dismissModals(page)
-ok('fallback manual entry logged', true)
+const rows = await today()
+ok(
+  'plate with both scans is in the diary',
+  rows.length === 2 && rows.some((e) => e.food_name === 'Crackers' && e.source === 'scan') && rows.some((e) => e.food_name === 'Snoepje (20 g)' && Number(e.protein_grams) === 0.3),
+  rows.map((e) => `${e.food_name} ${e.protein_grams}`).join(', '),
+)
 
 // --- barcode from a photo, with our own reader (no BarcodeDetector here) ------
-await page.goto(`${base}/#/scan`)
-await page.waitForSelector('text=/heldenscanner/i')
+await openScanner()
 ok(
   'browser has no BarcodeDetector, like Safari',
   await page.evaluate(() => typeof window.BarcodeDetector === 'undefined'),
 )
 await page.setInputFiles('input[type=file]', { name: 'barcode.png', mimeType: 'image/png', buffer: barcodePng })
-await page.waitForSelector('text=/gevonden!/i', { timeout: 20000 })
-const photoName = await page.getByLabel(/wat heb je gescand/i).inputValue()
-ok('barcode photo is read', /ketchup/i.test(photoName), photoName)
+const heading = await page.waitForSelector('h2:has-text("ketchup")', { timeout: 20000 }).catch(() => null)
+ok('barcode photo is read', Boolean(heading), (await heading?.innerText()) ?? 'nothing found')
 await page.screenshot({ path: 'test-results/24-barcode-photo.png', fullPage: true })
+
+// --- a corrected value is known the next time ---------------------------------
+await page.getByRole('button', { name: /klopt niet/i }).click()
+await page.locator('#sc-grams').fill('2')
+await page.getByRole('button', { name: 'Op mijn bord' }).click()
+await page.waitForURL(/#\/add$/, { timeout: 15000 })
+ok('corrected value moves the portion along', (await plate())[0]?.perServing === 0.3, JSON.stringify((await plate())[0]?.perServing))
+await openScanner()
+ok('last scans are one tap away', await page.getByText('Laatst gescand').isVisible())
+await ctx.setOffline(true)
+await page.getByLabel('Streepjescode invoeren').fill(EAN)
+await page.getByRole('button', { name: 'Zoek' }).click()
+await page.waitForSelector('text=/die ken ik nog/i', { timeout: 3000 }).catch(() => null)
+ok('known pack without internet, with the corrected value', await page.getByRole('button', { name: /2,0 brandstof per 100 g/i }).isVisible())
+await page.getByRole('button', { name: 'Opnieuw scannen' }).click()
+await page.getByLabel('Streepjescode invoeren').fill('8710400000006')
+await page.getByRole('button', { name: 'Zoek' }).click()
+await page.waitForSelector('text=/ik kan nu niet zoeken/i', { timeout: 9000 }).catch(() => null)
+ok('unknown pack without internet says so', await page.getByText('Ik kan nu niet zoeken').isVisible())
+await ctx.setOffline(false)
 
 // --- barcode live from the camera ---------------------------------------------
 const video = 'test-results/barcode.y4m'
@@ -184,7 +207,7 @@ await cam.waitForFunction(() => window.__appStore)
 await cam.evaluate(() => window.__appStore.getState().startDemoMode('hero'))
 await cam.waitForTimeout(500)
 await cam.goto(`${base}/#/scan`)
-const liveFound = await cam.waitForSelector('text=/gevonden!/i', { timeout: 15000 }).catch(() => null)
+const liveFound = await cam.waitForSelector('h2:has-text("ketchup")', { timeout: 15000 }).catch(() => null)
 ok('barcode is read live from the camera', Boolean(liveFound))
 await cam.screenshot({ path: 'test-results/25-barcode-live.png' })
 await camBrowser.close()

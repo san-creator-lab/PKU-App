@@ -1,11 +1,12 @@
 import type { FoodEntry, Profile } from './backend/types'
+import { byTime } from './plate'
 
 /** CSV export for the dietitian: one row per logged entry. */
 export function entriesToCsv(entries: FoodEntry[], profiles: Profile[]): string {
   const nameOf = (id: string) => profiles.find((p) => p.id === id)?.display_name ?? id
   const header = 'datum;tijd;eten;eiwit_gram;maaltijd;bron;gelogd_door'
   const rows = [...entries]
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .sort(byTime)
     .map((e) =>
       [
         e.date,

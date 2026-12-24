@@ -9,11 +9,13 @@ import { PowerIcon } from '@/components/PowerIcon'
 import { heroProfileOf, useAppStore, type RewardBurst } from '@/hooks/useAppStore'
 import { useDialogFocus } from '@/hooks/useDialogFocus'
 import { useIsTablet } from '@/hooks/useIsTablet'
+import { usePlate } from '@/hooks/usePlate'
 import { todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import type { BadgeDef } from '@/lib/gamification'
 import { buzz, HAPTIC } from '@/lib/haptics'
 import { MEAL_ORDER, MEAL_SHORT } from '@/lib/i18n'
+import { perPlate, plateKey } from '@/lib/plate'
 import { MEAL_POWER } from '@/lib/preview'
 import { rewardCopy, streakStep, xpGain } from '@/lib/reward'
 import { speak } from '@/lib/voice'
@@ -50,7 +52,7 @@ export function RewardCelebration({
   const [hold, setHold] = useState(false)
 
   const today = todayISO()
-  const meals = useMemo(() => entries.filter((e) => e.date === today), [entries, today])
+  const meals = useMemo(() => perPlate(entries.filter((e) => e.date === today)), [entries, today])
   const stamped = new Set(meals.map((e) => e.meal_type))
   const gear = parseGear(hero)
   const copy = rewardCopy(burst, stamped.size)
@@ -76,6 +78,18 @@ export function RewardCelebration({
     then?.()
   }
   useDialogFocus(true, panel, () => close())
+
+  /** Logged too fast: everything back on the plate, as if it never happened. */
+  function undo() {
+    const { logged, clear, addAll, setMeal } = usePlate.getState()
+    const rows = entries.filter((e) => plateKey(e) === burst.plate?.key)
+    done.current()
+    clear()
+    addAll(logged?.items ?? [])
+    setMeal(burst.meal)
+    navigate('/add')
+    void useAppStore.getState().removeEntries(rows.map((r) => r.id)).catch(() => undefined)
+  }
 
   useEffect(() => {
     opened.current = Date.now()
@@ -118,6 +132,15 @@ export function RewardCelebration({
       <div key={burst.id} className="relative flex min-h-full flex-col">
         <ComicRays cx={tablet ? 24 : 50} cy={tablet ? 52 : 30} spin />
 
+        {childPlays && burst.plate && (
+          <button
+            type="button"
+            onClick={undo}
+            className="absolute left-4 top-4 z-30 flex h-12 items-center rounded-[10px] border-[3px] border-white bg-night px-3 text-[15px] font-black text-white active:translate-y-[1px] lg:left-6 lg:top-6 lg:px-4"
+          >
+            Foutje?
+          </button>
+        )}
         <button
           type="button"
           onClick={() => close()}
@@ -168,7 +191,9 @@ export function RewardCelebration({
                 {copy.label}
               </motion.p>
               <motion.h2
-                className="comic-heading mt-2 whitespace-nowrap text-[clamp(62px,20vw,84px)] leading-[0.92] text-comic-yellow [paint-order:stroke_fill] [text-shadow:5px_5px_0_#0C1020] [-webkit-text-stroke:7px_#141414] lg:mt-3 lg:text-[clamp(96px,10.6vw,132px)]"
+                className={`comic-heading mt-2 whitespace-nowrap leading-[0.92] ${
+                  copy.title.length > 10 ? 'text-[clamp(52px,17vw,74px)]' : 'text-[clamp(62px,20vw,84px)]'
+                } text-comic-yellow [paint-order:stroke_fill] [text-shadow:5px_5px_0_#0C1020] [-webkit-text-stroke:7px_#141414] lg:mt-3 lg:text-[clamp(96px,10.6vw,132px)]`}
                 initial={{ scale: 0.3, rotate: -9 }}
                 animate={{ scale: 1, rotate: -2 }}
                 transition={{ type: 'spring', stiffness: 380, damping: 14, delay: 0.08 }}

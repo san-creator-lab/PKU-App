@@ -90,6 +90,7 @@ export default function App() {
               <Route path="/avatar" element={<AvatarRoomScreen />} />
               <Route path="/shop" element={<ShopScreen />} />
               <Route path="/hq" element={<SidekickDashboard />} />
+              <Route path="/hq/scan" element={<ScannerScreen parent />} />
               <Route path="/hq/history" element={<HistoryScreen />} />
               <Route path="/schrift" element={<NotebookScreen />} />
               <Route path="/schrift/:date" element={<NotebookScreen />} />

@@ -10,6 +10,7 @@ import { nl1 } from '@/lib/format'
 import { dayTotal, gramsToPhe, zoneFor, type PowerZone } from '@/lib/gamification'
 import { momentStart } from '@/lib/nextUp'
 import { selfLogged, trendDays, trendStats, type AttentionItem } from '@/lib/parentInsights'
+import { byTime } from '@/lib/plate'
 import { BudgetBar } from './BudgetBar'
 import { EntryTable } from './EntryTable'
 import { hqButton } from './hqButton'
@@ -53,7 +54,7 @@ export function TodayPanel({
   nameOf: (id: string) => string
 }) {
   const rows = useMemo(
-    () => entries.filter((e) => e.date === today).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    () => entries.filter((e) => e.date === today).sort(byTime),
     [entries, today],
   )
   const total = dayTotal(entries, today)

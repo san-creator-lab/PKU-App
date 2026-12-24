@@ -115,6 +115,7 @@ export function AppShell() {
 
   const hideMobileNav =
     location.pathname === '/scan' ||
+    location.pathname === '/hq/scan' ||
     location.pathname === '/strip' ||
     location.pathname === '/strip/album'
 

@@ -57,16 +57,23 @@ describe('logRewardPreview', () => {
     expect(logRewardPreview({ source: 'library', meal: 'dinner', stamped, tokens: 2 })).toEqual({
       xp: 10,
       stamp: 3,
-      token: true,
+      tokens: 1,
       power: { id: 'magnet', name: 'Magneet' },
     })
+  })
+
+  it('pays for a whole plate, but not for an endless list', () => {
+    const plate = (count: number) => logRewardPreview({ source: 'library', meal: 'dinner', stamped, tokens: 1, count })
+    expect([plate(1).tokens, plate(3).tokens, plate(9).tokens]).toEqual([1, 3, 3])
+    expect(plate(9).xp).toBe(plate(3).xp)
+    expect(logRewardPreview({ source: 'library', meal: 'dinner', stamped, tokens: 4, count: 3 }).tokens).toBe(1)
   })
 
   it('promises no stamp, power or token that will not be granted', () => {
     expect(logRewardPreview({ source: 'scan', meal: 'snack', stamped, tokens: 5 })).toEqual({
       xp: 25,
       stamp: null,
-      token: false,
+      tokens: 0,
       power: null,
     })
   })

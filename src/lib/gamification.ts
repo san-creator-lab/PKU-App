@@ -1,12 +1,16 @@
 import type { FoodEntry, Profile } from './backend/types'
 import { addDays, weekStartISO } from './dates'
 import { COINS, streakMultiplier, type Gear } from './economy'
+import { isFruit } from './foodKind'
+import { parseEntryName, perPlate } from './plate'
 
 // -- XP -----------------------------------------------------------------
 
 export const XP = {
   LOG_MEAL: 10,
   SCAN_LABEL: 15,
+  /** For every extra product on a plate, up to `PLATE_EXTRAS`. */
+  PLATE_ITEM: 4,
   COMPLETE_LOG_DAY: 50,
   /** @deprecated Use COMPLETE_LOG_DAY — streaks reward complete logging, never eating less. */
   UNDER_LIMIT_DAY: 50,
@@ -91,6 +95,14 @@ export function isCompleteLogDay(params: {
   return mealsOk && potionsOk
 }
 
+/**
+ * The same rule for the diary as it is stored: products that were logged
+ * together on one plate are one log. Use this one in the app.
+ */
+export function isDayComplete(params: Parameters<typeof isCompleteLogDay>[0]): boolean {
+  return isCompleteLogDay({ ...params, entries: perPlate(params.entries.filter((e) => e.date === params.date)) })
+}
+
 export interface StreakEvaluationResult {
   streak: number
   best: number
@@ -156,7 +168,7 @@ export function computeStreakEvaluation(params: {
     const meta = gear.dailyLog[cursor]
     const potionsTaken =
       meta?.potions ?? (gear.daily.date === cursor ? gear.daily.potionsTaken : 0)
-    const complete = isCompleteLogDay({
+    const complete = isDayComplete({
       entries,
       date: cursor,
       potionsTaken,
@@ -228,7 +240,7 @@ export function repairedStreak(params: {
   let count = 0
   for (let back = 1; back <= maxDays; back++) {
     const date = addDays(today, -back)
-    const complete = isCompleteLogDay({
+    const complete = isDayComplete({
       entries,
       date,
       potionsTaken: gear.dailyLog[date]?.potions ?? 0,
@@ -541,21 +553,6 @@ export interface ChallengeDef {
   progress: (entries: FoodEntry[], heroId: string | null) => number
 }
 
-const FRUIT_WORDS = [
-  'appel',
-  'banaan',
-  'aardbei',
-  'druif',
-  'sinaasappel',
-  'watermeloen',
-  'peer',
-  'kiwi',
-  'mango',
-  'bes',
-  'fruit',
-  'meloen',
-]
-
 export const CHALLENGES: ChallengeDef[] = [
   {
     type: 'self_logger',
@@ -564,18 +561,17 @@ export const CHALLENGES: ChallengeDef[] = [
     description: 'Log deze week 10 maaltijden helemaal zelf (zonder sidekick-hulp)',
     target: 10,
     progress: (entries, heroId) =>
-      entries.filter((e) => heroId !== null && e.logged_by === heroId).length,
+      perPlate(entries.filter((e) => heroId !== null && e.logged_by === heroId)).length,
   },
   {
     type: 'new_foods',
     emoji: '🥗',
     name: 'Nieuwe smaken',
-    description: 'Probeer deze week 3 verschillende nieuwe dingen',
-    target: 3,
+    description: 'Log deze week 10 verschillende soorten eten',
+    // A plate can hold several products, so three would be done in one go.
+    target: 10,
     progress: (entries) =>
-      new Set(entries.map((e) => e.food_name.toLowerCase()).filter(Boolean)).size >= 3
-        ? 3
-        : new Set(entries.map((e) => e.food_name.toLowerCase()).filter(Boolean)).size,
+      new Set(entries.map((e) => parseEntryName(e.food_name).name.toLowerCase()).filter(Boolean)).size,
   },
   {
     type: 'fruit_week',
@@ -586,9 +582,7 @@ export const CHALLENGES: ChallengeDef[] = [
     progress: (entries) =>
       new Set(
         entries
-          .filter((e) =>
-            FRUIT_WORDS.some((w) => e.food_name.toLowerCase().includes(w)),
-          )
+          .filter((e) => isFruit(e.food_name))
           .map((e) => e.date),
       ).size,
   },

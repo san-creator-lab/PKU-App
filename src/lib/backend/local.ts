@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { seedFoods } from '../data/seedFoods'
+import { byTime } from '../plate'
 import type {
   Backend,
   Badge,
@@ -285,32 +286,42 @@ export class LocalBackend implements Backend {
     const all = await db.getAllFromIndex('entries', 'by-family', familyId)
     return all
       .filter((e) => e.date >= fromDate && e.date <= toDate)
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .sort(byTime)
   }
 
-  async addEntry(input: NewFoodEntry): Promise<FoodEntry> {
+  async addEntries(input: readonly NewFoodEntry[]): Promise<FoodEntry[]> {
     const db = await this.db()
     const familyId = await this.requireFamilyId()
-    // idempotent on client_id (offline outbox retries)
-    const existing = await db.getFromIndex('entries', 'by-client', input.client_id)
-    if (existing) return existing
-    const entry: FoodEntry = {
-      id: crypto.randomUUID(),
-      family_id: familyId,
-      logged_by: this.currentUserId(),
-      food_name: input.food_name,
-      protein_grams: input.protein_grams,
-      meal_type: input.meal_type,
-      source: input.source,
-      photo_url: input.photo_url ?? null,
-      date: input.date,
-      client_id: input.client_id,
-      created_at: now(),
-      updated_at: now(),
+    const at = now()
+    const rows: FoodEntry[] = []
+    const fresh: FoodEntry[] = []
+    const tx = db.transaction('entries', 'readwrite')
+    for (const e of input) {
+      // idempotent on client_id (offline outbox retries)
+      const existing = await tx.store.index('by-client').get(e.client_id)
+      const entry: FoodEntry = existing ?? {
+        id: e.client_id,
+        family_id: familyId,
+        logged_by: this.currentUserId(),
+        food_name: e.food_name,
+        protein_grams: e.protein_grams,
+        meal_type: e.meal_type,
+        source: e.source,
+        photo_url: e.photo_url ?? null,
+        date: e.date,
+        client_id: e.client_id,
+        created_at: at,
+        updated_at: at,
+      }
+      if (!existing) {
+        await tx.store.put(entry)
+        fresh.push(entry)
+      }
+      rows.push(entry)
     }
-    await db.put('entries', entry)
-    this.emit(familyId, { table: 'food_entries', type: 'INSERT', row: entry })
-    return entry
+    await tx.done
+    for (const row of fresh) this.emit(familyId, { table: 'food_entries', type: 'INSERT', row })
+    return rows
   }
 
   async updateEntry(id: string, patch: Partial<FoodEntry>): Promise<FoodEntry> {

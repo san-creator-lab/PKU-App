@@ -38,7 +38,13 @@ export function GameToastStack() {
                     await claimMission(toast.missionId!)
                     dismissToast(toast.id)
                   }
-                : undefined
+                : toast.action
+                  ? async () => {
+                      buzz()
+                      toast.action?.()
+                      dismissToast(toast.id)
+                    }
+                  : undefined
             }
           />
         ))}

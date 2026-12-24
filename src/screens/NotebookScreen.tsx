@@ -8,17 +8,20 @@ import {
   ComicCheck,
   ComicCross,
   ComicEye,
+  ComicPencil,
   ComicScanFrame,
 } from '@/components/ComicIcons'
+import { FixSheet, type FixView } from '@/components/plate/FixSheet'
 import { Panel } from '@/components/ui'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { backend, type FoodEntry, type MealType } from '@/lib/backend'
 import { addDays, formatDateNL, logTime, todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { nl1 } from '@/lib/format'
-import { gramsToPhe, isCompleteLogDay } from '@/lib/gamification'
+import { gramsToPhe, isDayComplete } from '@/lib/gamification'
 import { MEAL_ORDER, MEAL_SHORT } from '@/lib/i18n'
 import { defaultMealType } from '@/lib/meals'
+import { byTime, canFix } from '@/lib/plate'
 
 const PEN = 'text-[#1E3A8A]'
 const RED_PEN = 'text-red-text'
@@ -56,13 +59,16 @@ export function NotebookScreen() {
 
   const openedByParent = searchParams.get('ouders') === '1' || myProfile?.role === 'sidekick'
   const [showNumbers, setShowNumbers] = useState(openedByParent)
+  const [fix, setFix] = useState<FixView | null>(null)
   const [fetched, setFetched] = useState<{ date: string; rows: FoodEntry[] } | null>(null)
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
 
-  // Straight from the backend, so older days (>60 days back) open as well.
+  // The store holds the last 60 days, unsent changes included; older pages come from the backend.
+  const inStore = date >= addDays(today, -58)
   useEffect(() => {
+    if (inStore) return
     let cancelled = false
     backend
       .listEntries(date, date)
@@ -75,12 +81,12 @@ export function NotebookScreen() {
     return () => {
       cancelled = true
     }
-  }, [date, storeEntries.length])
+  }, [date, inStore])
 
   const entries = useMemo(() => {
-    const source = fetched?.date === date ? fetched.rows : storeEntries.filter((e) => e.date === date)
-    return [...source].sort((a, b) => a.created_at.localeCompare(b.created_at))
-  }, [fetched, storeEntries, date])
+    const source = !inStore && fetched?.date === date ? fetched.rows : storeEntries.filter((e) => e.date === date)
+    return [...source].sort(byTime)
+  }, [fetched, storeEntries, date, inStore])
 
   function dayState(iso: string, rows: FoodEntry[]) {
     const log = gear.dailyLog?.[iso]
@@ -88,7 +94,7 @@ export function NotebookScreen() {
     return {
       potions,
       approved: Boolean(log?.approved),
-      complete: isCompleteLogDay({
+      complete: isDayComplete({
         entries: rows,
         date: iso,
         potionsTaken: potions,
@@ -122,6 +128,7 @@ export function NotebookScreen() {
 
   return (
     <div className="flex flex-col gap-4 p-4 pt-5 lg:px-7 lg:pt-6">
+      <FixSheet view={fix} onView={setFix} />
       <header className="flex min-h-[52px] items-center justify-between gap-3 lg:min-h-[60px]">
         <div className="min-w-0">
           <h1 className="comic-heading text-[27px] lg:text-[34px]">Mijn eetschrift</h1>
@@ -252,14 +259,28 @@ export function NotebookScreen() {
                   {note}
                 </p>
               )}
-              {isToday && nextMeal && !openedByParent && (
-                <Link
-                  to={`/add?meal=${nextMeal}`}
-                  className="comic-heading ml-[66px] mr-4 mt-5 inline-flex min-h-[56px] items-center gap-2 rounded-[10px] border-[3px] border-ink bg-comic-yellow px-3.5 text-[19px] text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-px active:translate-y-px lg:ml-[80px] lg:px-6 lg:text-[24px]"
-                >
-                  <ComicBolt className="h-6 w-6 shrink-0" />
-                  {WRITE_LABEL[nextMeal]}
-                </Link>
+              {!openedByParent && (
+                <div className="ml-[66px] mr-4 mt-5 flex flex-wrap gap-3 lg:ml-[80px]">
+                  {isToday && nextMeal && (
+                    <Link
+                      to={`/add?meal=${nextMeal}`}
+                      className="comic-heading inline-flex min-h-[56px] items-center gap-2 rounded-[10px] border-[3px] border-ink bg-comic-yellow px-3.5 text-[19px] text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-px active:translate-y-px lg:px-6 lg:text-[24px]"
+                    >
+                      <ComicBolt className="h-6 w-6 shrink-0" />
+                      {WRITE_LABEL[nextMeal]}
+                    </Link>
+                  )}
+                  {entries.length > 0 && canFix(date, today) && (
+                    <button
+                      type="button"
+                      onClick={() => setFix({ kind: 'day', date })}
+                      className="inline-flex min-h-[56px] items-center gap-2 rounded-[10px] border-[3px] border-ink bg-white px-4 text-[15px] font-black text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-px active:translate-y-px"
+                    >
+                      <ComicPencil className="h-5 w-5 shrink-0" />
+                      Iets verbeteren
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 

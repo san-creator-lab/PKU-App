@@ -6,14 +6,21 @@ import { useDayFuel } from '@/hooks/useDayFuel'
 import type { Scanner } from '@/hooks/useScanner'
 import { DEMO_BARCODES } from '@/lib/openfoodfacts'
 import { previewLog } from '@/lib/preview'
+import { recentScans } from '@/lib/scanMemory'
 import { ExampleLabel } from './Examples'
 
 const EXAMPLES = DEMO_BARCODES.filter((p) => ['Heinz', 'Alpro', 'Violife', 'Oreo'].includes(p.brand ?? ''))
 
 /** Beside the camera before anything was found: what to do, or type the code. */
-export function ScanStart({ scanner: s }: { scanner: Scanner }) {
+export function ScanStart({ scanner: s, parent = false }: { scanner: Scanner; parent?: boolean }) {
   const day = useDayFuel()
   const [ean, setEan] = useState('')
+  const [recent] = useState(() => recentScans(6))
+  const tank = parent ? null : (
+    <div className="mt-auto">
+      <PreviewBox preview={previewLog(day.total, 0, day.limit)} />
+    </div>
+  )
 
   if (s.phase === 'processing') {
     return (
@@ -25,7 +32,7 @@ export function ScanStart({ scanner: s }: { scanner: Scanner }) {
         </span>
         <h2 className="comic-heading text-[28px]">{s.busyCode ? 'Even opzoeken' : 'Röntgenblik aan'}</h2>
         <p className="max-w-[250px] text-[15px] font-bold leading-5 text-muted">
-          {s.busyCode ? 'Ik zoek welk product dit is.' : 'Ik zoek de brandstof op het etiket.'}
+          {s.busyCode ? 'Ik zoek welk product dit is.' : `Ik zoek ${parent ? 'het eiwit' : 'de brandstof'} op het etiket.`}
         </p>
       </div>
     )
@@ -48,9 +55,7 @@ export function ScanStart({ scanner: s }: { scanner: Scanner }) {
             ))}
           </ol>
         </div>
-        <div className="mt-auto">
-          <PreviewBox preview={previewLog(day.total, 0, day.limit)} />
-        </div>
+        {tank}
       </div>
     )
   }
@@ -88,9 +93,20 @@ export function ScanStart({ scanner: s }: { scanner: Scanner }) {
         </button>
       </form>
       <div>
-        <p className="log-label">Probeer er eentje</p>
+        <p className="log-label">{recent.length > 0 ? 'Laatst gescand' : 'Probeer er eentje'}</p>
         <div className="mt-1.5 grid grid-cols-2 gap-2">
-          {EXAMPLES.map((p) => (
+          {recent.map((p) => (
+            <button
+              key={p.code}
+              type="button"
+              onClick={() => void s.lookUp(p.code)}
+              className="flex min-h-[52px] items-center gap-2 rounded-[8px] border-[2.5px] border-ink bg-white px-2 text-left text-[13px] font-black leading-4 text-ink transition active:translate-y-px"
+            >
+              <FoodIcon name={p.name} emoji={p.emoji} size="sm" />
+              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{p.name}</span>
+            </button>
+          ))}
+          {recent.length === 0 && EXAMPLES.map((p) => (
             <button
               key={p.code}
               type="button"
@@ -103,9 +119,7 @@ export function ScanStart({ scanner: s }: { scanner: Scanner }) {
           ))}
         </div>
       </div>
-      <div className="mt-auto">
-        <PreviewBox preview={previewLog(day.total, 0, day.limit)} />
-      </div>
+      {tank}
     </div>
   )
 }

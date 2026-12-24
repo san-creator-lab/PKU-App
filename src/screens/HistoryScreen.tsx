@@ -12,6 +12,7 @@ import { addDays, formatDateNL, todayISO } from '@/lib/dates'
 import { nl1 } from '@/lib/format'
 import { gramsToPhe } from '@/lib/gamification'
 import { t } from '@/lib/i18n'
+import { byTime } from '@/lib/plate'
 
 const PRESETS = [
   { value: 14, label: '14 dagen' },
@@ -69,7 +70,7 @@ export function HistoryScreen() {
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([date, rows]) => ({
         date,
-        rows: rows.sort((a, b) => a.created_at.localeCompare(b.created_at)),
+        rows: rows.sort(byTime),
         total: rows.reduce((sum, e) => sum + Number(e.protein_grams), 0),
       }))
   }, [entries, search])

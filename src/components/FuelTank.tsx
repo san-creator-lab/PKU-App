@@ -7,6 +7,8 @@ export interface FuelCellsProps {
   limit: number
   /** Optional added fuel for the log preview (rendered with diagonal stripes). */
   previewDelta?: number
+  /** Fuel that is kept for a meal laid out for later (blue dots, after the rest). */
+  reserved?: number
   /** 'lg' = 64 px tall cells (Basis); 'sm' = 40 px tall cells (preview). */
   size?: 'lg' | 'sm'
   /** Show panel chrome + header (default true for backwards-compatible FuelTank usage). */
@@ -29,6 +31,7 @@ export function FuelCells({
   total,
   limit,
   previewDelta = 0,
+  reserved = 0,
   size = 'lg',
   framed = true,
 }: FuelCellsProps) {
@@ -73,6 +76,7 @@ export function FuelCells({
         const baseFrac = Math.max(0, Math.min(1, total - cellStart))
         const nextFrac = Math.max(baseFrac, Math.min(1, nextTotal - cellStart))
         const previewFrac = Math.max(0, nextFrac - baseFrac)
+        const keptFrac = Math.max(0, Math.min(1, nextTotal + reserved - cellStart) - nextFrac)
 
         return (
           <div
@@ -104,9 +108,24 @@ export function FuelCells({
               />
             )}
 
+            {/* Kept for later: a laid-out meal that is not eaten yet */}
+            {keptFrac > 0 && (
+              <div
+                className="absolute inset-y-0 bg-comic-blue-soft"
+                style={{
+                  left: `${nextFrac * 100}%`,
+                  width: `${keptFrac * 100}%`,
+                  backgroundImage: 'radial-gradient(#0077B6 1.6px, transparent 1.8px)',
+                  backgroundSize: '8px 8px',
+                }}
+              />
+            )}
+
             {/* Cell number bottom-left */}
             <span
-              className="pointer-events-none absolute bottom-0.5 left-1 font-display text-[11px] font-black leading-none text-ink/80"
+              className={`pointer-events-none absolute bottom-0 left-0 rounded-tr-[5px] px-1 pb-0.5 pt-px font-display text-[11px] font-black leading-none ${
+                keptFrac > 0 ? 'bg-white text-ink' : 'text-ink/80'
+              }`}
               aria-hidden="true"
             >
               {cellEnd}
@@ -121,11 +140,11 @@ export function FuelCells({
     return (
       <div
         role="img"
-        aria-label={
+        aria-label={`${
           previewDelta > 0
             ? `Nu ${fmt(total)} gevuld, met deze keuze ${fmt(nextTotal)} van ${fmt(safeLimit)}`
             : `${fmt(total)} van ${fmt(safeLimit)} brandstof gebruikt vandaag`
-        }
+        }${reserved > 0 ? `, ${fmt(reserved)} bewaard voor straks` : ''}`}
       >
         {cellsGrid}
       </div>
@@ -136,7 +155,9 @@ export function FuelCells({
     <div
       className="comic-panel relative flex flex-col gap-2.5 px-4 py-3.5 shadow-[5px_5px_0_#141414]"
       role="img"
-      aria-label={`${fmt(total)} van ${fmt(safeLimit)} brandstof gebruikt vandaag`}
+      aria-label={`${fmt(total)} van ${fmt(safeLimit)} brandstof gebruikt vandaag${
+        reserved > 0 ? `, ${fmt(reserved)} bewaard voor straks` : ''
+      }`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="comic-heading text-xl text-ink sm:text-2xl">

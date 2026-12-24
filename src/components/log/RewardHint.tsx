@@ -6,7 +6,7 @@ export function RewardHint({ reward }: { reward: LogRewardPreview }) {
   const parts = [
     `+${reward.xp} XP`,
     reward.stamp ? `stempel ${reward.stamp} van 4` : null,
-    reward.token ? '+1 speelbeurt' : null,
+    reward.tokens > 0 ? `+${reward.tokens} ${reward.tokens === 1 ? 'speelbeurt' : 'speelbeurten'}` : null,
   ].filter(Boolean)
   return (
     <div className="flex flex-col items-center gap-1 text-center [@media(max-height:800px)]:flex-row [@media(max-height:800px)]:justify-center [@media(max-height:800px)]:gap-2 [@media(max-height:800px)]:text-xs text-[13px] font-extrabold leading-[18px] text-muted">

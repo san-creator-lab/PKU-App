@@ -4,7 +4,7 @@ import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import type { FoodEntry } from '@/lib/backend'
 import { addDays, formatShortNL, todayISO } from '@/lib/dates'
 import { parseGear, streakMultiplier } from '@/lib/economy'
-import { isCompleteLogDay } from '@/lib/gamification'
+import { isDayComplete } from '@/lib/gamification'
 
 /** Last 14 days: a flame for every complete log day, never about how much. */
 export function StreakCalendar({ entries, streak }: { entries: FoodEntry[]; streak: number }) {
@@ -19,7 +19,7 @@ export function StreakCalendar({ entries, streak }: { entries: FoodEntry[]; stre
     const date = addDays(today, i - 13)
     const meta = gear.dailyLog[date]
     const isToday = date === today
-    const complete = isCompleteLogDay({
+    const complete = isDayComplete({
       entries,
       date,
       potionsTaken: isToday ? gear.daily.potionsTaken : (meta?.potions ?? 0),

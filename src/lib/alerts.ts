@@ -1,7 +1,7 @@
 import type { FoodEntry, MealType, UserRole } from './backend/types'
 import type { Gear } from './economy'
 import { nl1 } from './format'
-import { dayTotal, gramsToPhe, isCompleteLogDay, zoneFor } from './gamification'
+import { dayTotal, gramsToPhe, isDayComplete, zoneFor } from './gamification'
 import { MEAL_WINDOWS } from './nextUp'
 import { trendDays, trendStats } from './parentInsights'
 
@@ -169,7 +169,7 @@ export function dueAlert(params: {
   if (reminders >= prefs.maxPerDay) return null
 
   if (role === 'sidekick') {
-    const complete = isCompleteLogDay({
+    const complete = isDayComplete({
       entries,
       date: today,
       potionsTaken: gear.daily.potionsTaken,

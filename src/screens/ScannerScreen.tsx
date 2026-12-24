@@ -1,6 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ComicCross } from '@/components/ComicIcons'
-import { SidePanel } from '@/components/log/ChoicePanel'
+import { SidePanel } from '@/components/log/SidePanel'
 import { ScanResult } from '@/components/scanner/ScanResult'
 import { ScanStart } from '@/components/scanner/ScanStart'
 import { Viewfinder } from '@/components/scanner/Viewfinder'
@@ -8,10 +8,11 @@ import { useIsTablet } from '@/hooks/useIsTablet'
 import { useScanner } from '@/hooks/useScanner'
 
 /**
- * Heldenscanner (`reference/scanner.html`): camera on the left, check and log
- * on the right. On phones the same two parts sit below each other.
+ * Heldenscanner (`reference/scanner.html`): camera on the left, the check on
+ * the right. What is approved goes on the plate it was opened from: that of
+ * the child, or on `/hq/scan` that of a parent.
  */
-export function ScannerScreen() {
+export function ScannerScreen({ parent = false }: { parent?: boolean }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const isTablet = useIsTablet()
@@ -20,16 +21,22 @@ export function ScannerScreen() {
 
   const content =
     find && (phase === 'confirm' || phase === 'fallback') ? (
-      <ScanResult key={find.id} scanner={scanner} find={find} onDone={() => navigate('/')} />
+      <ScanResult
+        key={find.id}
+        scanner={scanner}
+        find={find}
+        parent={parent}
+        onDone={() => navigate(parent ? '/hq/log' : '/add', { replace: true })}
+      />
     ) : (
-      <ScanStart key={mode} scanner={scanner} />
+      <ScanStart key={mode} scanner={scanner} parent={parent} />
     )
 
   return (
     <div className="flex flex-col gap-4 p-4 pt-5 lg:px-7 lg:pt-6">
       <header className="flex min-h-[52px] items-center justify-between gap-3 lg:min-h-[60px]">
         <div className="min-w-0">
-          <h1 className="comic-heading text-[28px] lg:text-[34px]">Heldenscanner</h1>
+          <h1 className="comic-heading text-[28px] lg:text-[34px]">{parent ? 'Scannen' : 'Heldenscanner'}</h1>
           <p className="mt-1.5 text-sm font-extrabold leading-[18px] text-muted">
             {mode === 'barcode' ? 'Richt je vizier op de streepjescode' : 'Richt je vizier op het tabelletje'}
           </p>

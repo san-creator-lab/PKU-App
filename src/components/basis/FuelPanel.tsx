@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { ComicBook } from '@/components/ComicIcons'
 import { FuelCells, Panel } from '@/components/ui'
+import { useDayPlan } from '@/hooks/useDayPlan'
 import { zoneFor } from '@/lib/gamification'
 
 export interface FuelPanelProps {
@@ -17,6 +18,8 @@ function fmt(v: number): string {
  * Never displays "eiwit" or "gram"; calm, encouraging copy in every zone.
  */
 export function FuelPanel({ total, limit }: FuelPanelProps) {
+  const plan = useDayPlan()
+  const reserved = plan.reserved()
   const safeLimit = Math.max(1, limit)
   const zone = zoneFor(total, safeLimit)
   const remaining = Math.max(0, safeLimit - total)
@@ -53,13 +56,15 @@ export function FuelPanel({ total, limit }: FuelPanelProps) {
       </div>
 
       <div className="mt-3">
-        <FuelCells total={total} limit={safeLimit} size="lg" framed={false} />
+        <FuelCells total={total} reserved={reserved} limit={safeLimit} size="lg" framed={false} />
       </div>
 
       <div className="mt-2.5 flex items-center justify-between gap-3">
         <p className="text-sm font-extrabold text-ink">
           {remaining > 0.05
-            ? `Nog ${fmt(remaining)} over voor vandaag`
+            ? reserved > 0
+              ? `Nog ${fmt(remaining)} over. ${fmt(reserved)} is bewaard voor ${plan.reservedFor()}.`
+              : `Nog ${fmt(remaining)} over voor vandaag`
             : 'Morgen weer een frisse start!'}
         </p>
         <Link

@@ -5,6 +5,7 @@ import { AdventureCard } from '@/components/basis/AdventureCard'
 import { FuelPanel } from '@/components/basis/FuelPanel'
 import { HeroStage } from '@/components/basis/HeroStage'
 import { NextUpCard } from '@/components/basis/NextUpCard'
+import { QuickPlate } from '@/components/basis/QuickPlate'
 import { StreakCard } from '@/components/basis/StreakCard'
 import {
   ComicArrowRight,
@@ -21,9 +22,11 @@ import { FuelTank } from '@/components/FuelTank'
 import { HeroAvatar, type AvatarState } from '@/components/HeroAvatar'
 import { MealCard } from '@/components/MealCard'
 import { MissionsPanel } from '@/components/MissionsPanel'
+import { FixSheet, type FixView } from '@/components/plate/FixSheet'
 import { MorningMissionReport } from '@/components/MorningMissionReport'
 import { SpeechBubble } from '@/components/SpeechBubble'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
+import { useDayPlan } from '@/hooks/useDayPlan'
 import { useIsTablet } from '@/hooks/useIsTablet'
 import { useNow } from '@/hooks/useNow'
 import { usePullToRefresh } from '@/hooks/usePullToRefresh'
@@ -37,6 +40,8 @@ import {
   zoneFor,
 } from '@/lib/gamification'
 import { buzz } from '@/lib/haptics'
+import { MEAL_ORDER } from '@/lib/i18n'
+import { perPlate } from '@/lib/plate'
 import { determineNextUp, motivationFor } from '@/lib/nextUp'
 import { sfx } from '@/lib/sfx'
 import { speak } from '@/lib/voice'
@@ -73,6 +78,7 @@ export function HeroDashboard() {
   const [cheerIndex, setCheerIndex] = useState<number | null>(null)
   const [highFiveKey, setHighFiveKey] = useState(0)
   const [showMoreMissions, setShowMoreMissions] = useState(false)
+  const [fix, setFix] = useState<FixView | null>(null)
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
@@ -88,6 +94,7 @@ export function HeroDashboard() {
 
   const limit = Number(hero?.daily_protein_limit ?? 8)
   const total = dayTotal(entries, today)
+  const reserved = useDayPlan().reserved()
   const state: AvatarState =
     todayEntries.length === 0 ? 'charging' : zoneFor(total, limit)
 
@@ -187,6 +194,8 @@ export function HeroDashboard() {
   })
 
   return (
+    <>
+    <FixSheet view={fix} onView={setFix} />
     <div style={{ transform: pull ? `translateY(${pull}px)` : undefined }}>
       {/* Pull-to-refresh indicator (phone + tablet) */}
       {(pull > 0 || refreshing) && (
@@ -362,7 +371,7 @@ export function HeroDashboard() {
               Hoi {hero?.display_name ?? 'held'}!
             </h1>
             <div
-              className="mt-1.5 h-3.5 w-32 overflow-hidden rounded-[2px] border-[2.5px] border-ink bg-white sm:w-36"
+              className="mt-1.5 h-3.5 w-full max-w-[112px] overflow-hidden rounded-[2px] border-[2.5px] border-ink bg-white sm:max-w-[144px]"
               role="progressbar"
               aria-valuenow={xpProg.current}
               aria-valuemin={0}
@@ -462,7 +471,7 @@ export function HeroDashboard() {
       </div>
 
       {/* 3. SEGMENTED COMIC BLOCK FUEL METER */}
-      <FuelTank total={total} limit={limit} />
+      <FuelTank total={total} limit={limit} reserved={reserved} />
 
       {/* Special bonus pop-in when Crystal or 4-Stamp Jackpot is ready! */}
       {crystalReady && <DailyCrystalCard />}
@@ -479,6 +488,8 @@ export function HeroDashboard() {
           </span>
         </motion.button>
       )}
+
+      {nextUp.kind === 'meal' && <QuickPlate meal={nextUp.meal} />}
 
       {/* 4. CLEAN 3-TILE COMIC ACTION ROW (Ontbijt · Drankje X/2 · Avondeten) */}
       <section aria-label="Snelle dagboek-acties" className="grid grid-cols-3 gap-2.5">
@@ -581,7 +592,7 @@ export function HeroDashboard() {
             aria-expanded={showMoreMissions}
             className="flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink bg-white px-3 font-display text-sm font-black text-ink shadow-comic-sm"
           >
-            Missies &amp; Dagboek ({todayEntries.length})
+            Missies &amp; Dagboek ({perPlate(todayEntries).length})
             {showMoreMissions ? <ComicCross className="h-3.5 w-3.5" /> : <ComicArrowRight className="h-4 w-4 rotate-90" />}
           </button>
         </div>
@@ -596,11 +607,11 @@ export function HeroDashboard() {
               className="rounded-[14px] border-[3px] border-ink bg-white px-4 pb-1 pt-3.5 shadow-[6px_6px_0_#141414]"
             >
               <h2 className="comic-heading text-[26px] text-ink">Vandaag gelogd</h2>
-              <ul className="mt-1">
-                {todayEntries.map((entry) => (
-                  <MealCard key={entry.id} entry={entry} profiles={familyProfiles} />
+              <div className="mt-1 divide-y-2 divide-line-soft">
+                {MEAL_ORDER.map((meal) => (
+                  <MealCard key={meal} meal={meal} entries={todayEntries} profiles={familyProfiles} onFix={setFix} />
                 ))}
-              </ul>
+              </div>
             </section>
           )}
         </div>
@@ -636,6 +647,7 @@ export function HeroDashboard() {
 
       <MorningMissionReport />
     </div>
+    </>
   )
 }
 

@@ -8,6 +8,7 @@ import { parseGear } from '@/lib/economy'
 import { nl1, parseDecimal } from '@/lib/format'
 import { gramsToPhe } from '@/lib/gamification'
 import { MEAL_ORDER, MEAL_SHORT } from '@/lib/i18n'
+import { byTime } from '@/lib/plate'
 import { EntryTable } from './EntryTable'
 import { HqButton, Segments } from './kit'
 
@@ -87,7 +88,7 @@ function DayView({ date, onView }: { date: string; onView: (view: SheetView) => 
   const toggleApproval = useAppStore((s) => s.toggleParentDayApproval)
   const gear = parseGear(heroProfileOf({ familyProfiles, myProfile }))
 
-  const rows = entries.filter((e) => e.date === date).sort((a, b) => a.created_at.localeCompare(b.created_at))
+  const rows = entries.filter((e) => e.date === date).sort(byTime)
   const approved = Boolean(gear.dailyLog[date]?.approved)
   const past = date < todayISO()
 
@@ -133,7 +134,7 @@ function DayView({ date, onView }: { date: string; onView: (view: SheetView) => 
 function EntryForm({ entry, date, onDone }: { entry?: FoodEntry; date: string; onDone: () => void }) {
   const addEntry = useAppStore((s) => s.addEntry)
   const updateEntry = useAppStore((s) => s.updateEntry)
-  const deleteEntry = useAppStore((s) => s.deleteEntry)
+  const removeEntries = useAppStore((s) => s.removeEntries)
 
   const [name, setName] = useState(entry?.food_name ?? '')
   const [grams, setGrams] = useState(entry ? String(Number(entry.protein_grams)).replace('.', ',') : '')
@@ -229,7 +230,7 @@ function EntryForm({ entry, date, onDone }: { entry?: FoodEntry; date: string; o
           <HqButton
             disabled={busy}
             className={sure ? '!bg-comic-red !text-white' : ''}
-            onClick={() => (sure ? void run(() => deleteEntry(entry.id)) : setSure(true))}
+            onClick={() => (sure ? void run(() => removeEntries([entry.id])) : setSure(true))}
           >
             {sure ? 'Zeker weten?' : 'Verwijderen'}
           </HqButton>

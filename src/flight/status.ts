@@ -1,6 +1,6 @@
 import type { FoodEntry, MealType } from '@/lib/backend/types'
 import type { Gear } from '@/lib/economy'
-import { isCompleteLogDay } from '@/lib/gamification'
+import { isDayComplete } from '@/lib/gamification'
 
 export interface StampStatus {
   stamps: [boolean, boolean, boolean, boolean]
@@ -16,7 +16,7 @@ export function computeStampStatus(entries: readonly FoodEntry[], gear: Gear, to
   const perDay = new Map<string, FoodEntry[]>()
   for (const e of entries) perDay.set(e.date, [...(perDay.get(e.date) ?? []), e])
   const done = (date: string): boolean =>
-    isCompleteLogDay({
+    isDayComplete({
       entries: perDay.get(date) ?? [],
       date,
       potionsTaken: date === today ? gear.daily.potionsTaken : (gear.dailyLog[date]?.potions ?? 0),

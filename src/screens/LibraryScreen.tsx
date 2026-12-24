@@ -1,22 +1,22 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ComicPencil, ComicPlus, ComicScanFrame, ComicStar } from '@/components/ComicIcons'
-import { ChoiceForm } from '@/components/log/ChoiceForm'
-import { EmptyChoice, SidePanel } from '@/components/log/ChoicePanel'
-import { FoodRow, GroupLabel } from '@/components/log/FoodCards'
+import { GroupLabel } from '@/components/log/GroupLabel'
 import { SearchField } from '@/components/log/SearchField'
-import type { SelectableFood } from '@/components/log/types'
-import { ServingsSheet } from '@/components/ServingsSheet'
+import { PickRow } from '@/components/plate/PickCards'
+import { PlateDesk } from '@/components/plate/PlateDesk'
 import { Sheet } from '@/components/Sheet'
 import { useAppStore } from '@/hooks/useAppStore'
-import { useDayFuel } from '@/hooks/useDayFuel'
+import { useFoodBook } from '@/hooks/useFoodBook'
 import { offToFood, useExternalFoods } from '@/hooks/useFoodSearch'
-import { useIsTablet } from '@/hooks/useIsTablet'
-import type { CustomFood, MealType } from '@/lib/backend'
+import { usePlate } from '@/hooks/usePlate'
+import { usePlateDesk } from '@/hooks/usePlateDesk'
+import type { CustomFood } from '@/lib/backend'
+import { searchFoods } from '@/lib/foodSearch'
 import { t } from '@/lib/i18n'
 import { defaultMealType } from '@/lib/meals'
 import type { OffProduct } from '@/lib/openfoodfacts'
-import { fitsToday } from '@/lib/preview'
+import type { PlateFood } from '@/lib/plate'
 
 const CATEGORIES = [
   'Fruit',
@@ -38,72 +38,44 @@ const OWN = 'Eigen'
 
 interface Row {
   key: string
-  name: string
-  protein_per_100g: number
-  protein_per_serving: number
-  serving_description: string
-  category: string
-  emoji: string | null
+  food: PlateFood
+  /** The family's own version, which can be changed. */
   custom: CustomFood | null
-  isFavorite: boolean
 }
 
 /** Heldenhandboek: every food the family can log, with stars and own products. */
 export function LibraryScreen() {
   const navigate = useNavigate()
-  const isTablet = useIsTablet()
-  const day = useDayFuel()
-  const foods = useAppStore((s) => s.foods)
   const customFoods = useAppStore((s) => s.customFoods)
   const addCustomFood = useAppStore((s) => s.addCustomFood)
   const updateCustomFood = useAppStore((s) => s.updateCustomFood)
 
+  const meal = usePlate((s) => s.meal) ?? defaultMealType()
+  const hasPlate = usePlate((s) => s.items.length > 0)
+  const book = useFoodBook(meal)
+  const desk = usePlateDesk(meal, book)
+
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<string>(ALL)
-  const [selected, setSelected] = useState<SelectableFood | null>(null)
-  const [mealType, setMealType] = useState<MealType>(defaultMealType)
   const [editing, setEditing] = useState<CustomFood | 'new' | null>(null)
   const { online, searching } = useExternalFoods(query, false)
 
-  const rows = useMemo<Row[]>(() => {
-    const customRows: Row[] = customFoods.map((f) => ({
-      key: `c-${f.id}`,
-      name: f.name,
-      protein_per_100g: Number(f.protein_per_100g),
-      protein_per_serving: Number(f.protein_per_serving),
-      serving_description: f.serving_description,
-      category: f.category,
-      emoji: f.emoji,
-      custom: f,
-      isFavorite: f.is_favorite,
-    }))
-    const customNames = new Set(customFoods.map((f) => f.name.toLowerCase()))
-    const seedRows: Row[] = foods
-      .filter((f) => !customNames.has(f.name.toLowerCase()))
-      .map((f) => ({
-        key: `s-${f.id}`,
-        name: f.name,
-        protein_per_100g: Number(f.protein_per_100g),
-        protein_per_serving: Number(f.protein_per_serving),
-        serving_description: f.serving_description,
-        category: f.category,
-        emoji: f.emoji,
-        custom: null,
-        isFavorite: false,
-      }))
-    return [...customRows, ...seedRows].sort((a, b) => a.name.localeCompare(b.name, 'nl'))
-  }, [foods, customFoods])
-
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return rows.filter((r) => {
-      if (q && !r.name.toLowerCase().includes(q)) return false
+  const visible = useMemo<Row[]>(() => {
+    const own = new Map(customFoods.map((f) => [f.name.toLowerCase(), f]))
+    const inFilter = book.library.filter((f) => {
       if (filter === ALL) return true
-      if (filter === FAVORITES) return r.isFavorite
-      if (filter === OWN) return r.custom !== null
-      return r.category === filter
+      if (filter === FAVORITES) return f.source === 'favorite'
+      if (filter === OWN) return own.has(f.name.toLowerCase())
+      return f.category === filter
     })
-  }, [rows, query, filter])
+    const found = query.trim()
+      ? searchFoods(inFilter, query, 60, () => 0).map((h) => h.food)
+      : [...inFilter].sort((a, b) => a.name.localeCompare(b.name, 'nl'))
+    return found.map((food) => {
+      const custom = own.get(food.name.toLowerCase()) ?? null
+      return { key: custom ? `c-${custom.id}` : `s-${food.name}`, food, custom }
+    })
+  }, [book.library, customFoods, query, filter])
 
   /** Star toggle: customs flip is_favorite; seed foods get cloned into
    *  custom_foods first so the family can also edit the values later. */
@@ -111,13 +83,14 @@ export function LibraryScreen() {
     if (row.custom) {
       await updateCustomFood(row.custom.id, { is_favorite: !row.custom.is_favorite })
     } else {
+      const { food } = row
       await addCustomFood({
-        name: row.name,
-        protein_per_100g: row.protein_per_100g,
-        protein_per_serving: row.protein_per_serving,
-        serving_description: row.serving_description,
-        category: row.category,
-        emoji: row.emoji,
+        name: food.name,
+        protein_per_100g: food.per100,
+        protein_per_serving: food.perServing,
+        serving_description: food.serving,
+        category: food.category ?? 'Snacks',
+        emoji: food.emoji ?? null,
         is_favorite: true,
       })
     }
@@ -167,53 +140,39 @@ export function LibraryScreen() {
       </div>
 
       <ul className="flex flex-col gap-2">
-        {visible.map((row) => (
-          <li key={row.key}>
-            <FoodRow
-              name={row.name}
-              category={row.category}
-              emoji={row.emoji}
-              fuel={row.protein_per_serving}
-              fits={fitsToday(day.total, row.protein_per_serving, day.limit)}
-              chosen={isTablet && selected?.name === row.name}
-              detail={row.serving_description || '1 portie'}
-              onClick={() =>
-                setSelected({
-                  name: row.name,
-                  protein_per_serving: row.protein_per_serving,
-                  protein_per_100g: row.protein_per_100g,
-                  serving_description: row.serving_description,
-                  emoji: row.emoji,
-                  category: row.category,
-                  source: row.isFavorite ? 'favorite' : 'library',
-                })
-              }
-              trailing={
-                <span className="flex shrink-0 items-stretch border-l-2 border-line-soft">
-                  {row.custom && (
+        {visible.map((row) => {
+          const star = row.food.source === 'favorite'
+          return (
+            <li key={row.key}>
+              <PickRow
+                {...desk.pickProps(row.food)}
+                trailing={
+                  <span className="flex shrink-0 items-stretch border-l-2 border-line-soft">
+                    {row.custom && (
+                      <button
+                        type="button"
+                        className="flex w-12 items-center justify-center text-ink active:bg-paper-warm"
+                        onClick={() => setEditing(row.custom)}
+                        aria-label={`${t('common.edit')}: ${row.food.name}`}
+                      >
+                        <ComicPencil className="h-5 w-5" />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="flex w-12 items-center justify-center text-ink active:bg-paper-warm"
-                      onClick={() => setEditing(row.custom)}
-                      aria-label={`${t('common.edit')}: ${row.name}`}
+                      className="flex w-12 items-center justify-center rounded-r-[8px] active:bg-paper-warm"
+                      onClick={() => void toggleFavorite(row)}
+                      aria-label={star ? 'Verwijder uit powerfoods' : 'Voeg toe aan powerfoods'}
+                      aria-pressed={star}
                     >
-                      <ComicPencil className="h-5 w-5" />
+                      <StarMark on={star} />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="flex w-12 items-center justify-center rounded-r-[8px] active:bg-paper-warm"
-                    onClick={() => void toggleFavorite(row)}
-                    aria-label={row.isFavorite ? 'Verwijder uit powerfoods' : 'Voeg toe aan powerfoods'}
-                    aria-pressed={row.isFavorite}
-                  >
-                    <StarMark on={row.isFavorite} />
-                  </button>
-                </span>
-              }
-            />
-          </li>
-        ))}
+                  </span>
+                }
+              />
+            </li>
+          )
+        })}
         {visible.length === 0 && (
           <li className="rounded-[10px] border-[2.5px] border-dashed border-locked bg-white px-4 py-5 text-center text-sm font-extrabold">
             {filter === FAVORITES && !query
@@ -236,14 +195,8 @@ export function LibraryScreen() {
                 const saved = customFoods.some((f) => f.name.toLowerCase() === item.name.toLowerCase())
                 return (
                   <li key={`${item.code}-${item.name}`}>
-                    <FoodRow
-                      name={item.name}
-                      emoji={item.emoji}
-                      fuel={item.protein_per_serving}
-                      fits={fitsToday(day.total, item.protein_per_serving, day.limit)}
-                      chosen={isTablet && selected?.name === item.name}
-                      detail={item.serving_description}
-                      onClick={() => setSelected(offToFood(item))}
+                    <PickRow
+                      {...desk.pickProps(offToFood(item))}
                       trailing={
                         <button
                           type="button"
@@ -275,7 +228,7 @@ export function LibraryScreen() {
       <header className="flex min-h-[52px] items-center justify-between gap-3 lg:min-h-[60px]">
         <div className="min-w-0">
           <h1 className="comic-heading text-[25px] min-[430px]:text-[30px] lg:text-[34px]">{t('lib.title')}</h1>
-          <p className="mt-1.5 text-sm font-extrabold leading-[18px] text-muted">Kies, weeg en log</p>
+          <p className="mt-1.5 text-sm font-extrabold leading-[18px] text-muted">Tik op eten voor op je bord</p>
         </div>
         <div className="flex shrink-0 gap-3">
           <button
@@ -299,29 +252,14 @@ export function LibraryScreen() {
         </div>
       </header>
 
-      {isTablet ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(340px,382px)] items-start gap-5">
-          {list}
-          <SidePanel label="Jouw keuze">
-            {selected ? (
-              <ChoiceForm
-                key={selected.name}
-                food={selected}
-                mealType={mealType}
-                onMealType={setMealType}
-                onDone={() => navigate('/')}
-              />
-            ) : (
-              <EmptyChoice title="Jouw keuze" text="Kies iets uit het handboek. Dan zie je hier wat het met je tank doet." />
-            )}
-          </SidePanel>
-        </div>
-      ) : (
-        <>
-          {list}
-          <ServingsSheet food={selected} onClose={() => setSelected(null)} />
-        </>
-      )}
+      <div
+        className={`lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,382px)] lg:items-start lg:gap-5 lg:pb-0 ${
+          hasPlate ? 'pb-[104px]' : ''
+        }`}
+      >
+        {list}
+        <PlateDesk desk={desk} pickMoment />
+      </div>
       <CustomFoodSheet editing={editing} onClose={() => setEditing(null)} />
     </div>
   )

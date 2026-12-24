@@ -108,7 +108,7 @@ export function Viewfinder({ scanner: s }: { scanner: Scanner }) {
         )}
         {done && (
           <div className="absolute inset-0 flex items-center justify-center">
-            {!s.snapshot && s.find?.product && <ExampleBarcode code={s.find.product.code} />}
+            {!s.snapshot && s.find?.food && <ExampleBarcode code={s.find.code} />}
             <p
               className={`comic-heading absolute bottom-3 rounded-[8px] border-[3px] border-ink px-4 py-1.5 text-[26px] shadow-[4px_4px_0_#0C1020] lg:bottom-8 lg:text-[34px] ${
                 s.phase === 'confirm' ? '-rotate-[4deg] bg-comic-red text-white' : 'rotate-[3deg] bg-white text-ink'

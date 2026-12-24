@@ -1,8 +1,9 @@
 import type { FoodEntry, MealType } from './backend/types'
 import { addDays, weekStartISO } from './dates'
 import type { Gear } from './economy'
-import { dayTotal, isCompleteLogDay, MIN_MEALS_FOR_COMPLETE_DAY } from './gamification'
+import { dayTotal, isDayComplete, MIN_MEALS_FOR_COMPLETE_DAY } from './gamification'
 import { determineNextUp, hasMomentStarted } from './nextUp'
+import { perPlate } from './plate'
 
 /** Pure figures behind the parent HQ. Medical overview only: nothing here feeds the game. */
 
@@ -29,8 +30,8 @@ export function selfLogged(entries: FoodEntry[], heroId: string, today: string):
     self: rows.filter((e) => e.logged_by === heroId).length,
     total: rows.length,
   })
-  const todayRows = entries.filter((e) => e.date === today)
-  const week = share(entries.filter((e) => e.date >= monday && e.date <= today))
+  const todayRows = perPlate(entries.filter((e) => e.date === today))
+  const week = share(perPlate(entries).filter((e) => e.date >= monday && e.date <= today))
   return {
     week,
     today: share(todayRows),
@@ -82,7 +83,7 @@ export function needsAttention(params: {
     const date = addDays(today, -i)
     if (date < firstDay) break
     const potionsTaken = gear.dailyLog[date]?.potions ?? 0
-    const complete = isCompleteLogDay({
+    const complete = isDayComplete({
       entries,
       date,
       potionsTaken,
@@ -90,7 +91,7 @@ export function needsAttention(params: {
       parentApproved: gear.dailyLog[date]?.approved,
     })
     if (complete) continue
-    const logs = entries.filter((e) => e.date === date).length
+    const logs = perPlate(entries.filter((e) => e.date === date)).length
     items.push({
       kind: 'day',
       date,

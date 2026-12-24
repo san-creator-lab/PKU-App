@@ -2,7 +2,7 @@ import { ComicShield } from '@/components/ComicIcons'
 import type { FoodEntry } from '@/lib/backend'
 import { addDays, weekStartISO } from '@/lib/dates'
 import type { Gear } from '@/lib/economy'
-import { isCompleteLogDay } from '@/lib/gamification'
+import { isDayComplete } from '@/lib/gamification'
 
 export interface StreakCardProps {
   streak: number
@@ -25,7 +25,7 @@ const STREAK_GOALS: Array<{ days: number; card: string }> = [
 
 /**
  * Red Logstreak card (`reference/basis.html` lines 221–244).
- * Rewards complete logging (isCompleteLogDay), never eating less.
+ * Rewards complete logging (isDayComplete), never eating less.
  */
 export function StreakCard({
   streak,
@@ -45,7 +45,7 @@ export function StreakCard({
       : (gear.dailyLog[iso]?.potions ?? 0)
     const complete =
       !isFuture &&
-      isCompleteLogDay({
+      isDayComplete({
         entries,
         date: iso,
         potionsTaken: potions,

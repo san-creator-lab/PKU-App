@@ -143,23 +143,18 @@ export class SupabaseBackend implements Backend {
     return data
   }
 
-  async addEntry(input: NewFoodEntry): Promise<FoodEntry> {
+  async addEntries(input: readonly NewFoodEntry[]): Promise<FoodEntry[]> {
     const uid = await this.userId()
     const profile = await this.getMyProfile()
     if (!profile?.family_id) throw new Error('no_family')
     const { data, error } = await this.client
       .from('food_entries')
       .upsert(
-        {
-          ...input,
-          family_id: profile.family_id,
-          logged_by: uid,
-        },
+        input.map((e) => ({ ...e, id: e.client_id, family_id: profile.family_id!, logged_by: uid })),
         // client_id makes offline-outbox retries idempotent
         { onConflict: 'client_id' },
       )
       .select()
-      .single()
     if (error) throw error
     return data
   }

@@ -1,5 +1,5 @@
 import type { EntrySource, MealType } from './backend/types'
-import { MAX_TOKENS } from './economy'
+import { MAX_TOKENS, PLATE_EXTRAS } from './economy'
 import { nl1 } from './format'
 import { XP, zoneFor, type PowerZone } from './gamification'
 
@@ -67,7 +67,8 @@ export interface LogRewardPreview {
   xp: number
   /** Stamp number this log earns, or null when the moment already has one. */
   stamp: number | null
-  token: boolean
+  /** Turns in the game, as far as the wallet has room. */
+  tokens: number
   power: { id: MealPowerId; name: string } | null
 }
 
@@ -77,12 +78,15 @@ export function logRewardPreview(input: {
   meal: MealType
   stamped: ReadonlySet<MealType>
   tokens: number
+  /** Products on the plate. */
+  count?: number
 }): LogRewardPreview {
   const isNew = !input.stamped.has(input.meal)
+  const extras = Math.min(PLATE_EXTRAS, Math.max(0, (input.count ?? 1) - 1))
   return {
-    xp: input.source === 'scan' ? XP.LOG_MEAL + XP.SCAN_LABEL : XP.LOG_MEAL,
+    xp: XP.LOG_MEAL + (input.source === 'scan' ? XP.SCAN_LABEL : 0) + extras * XP.PLATE_ITEM,
     stamp: isNew ? input.stamped.size + 1 : null,
-    token: input.tokens < MAX_TOKENS,
+    tokens: Math.min(MAX_TOKENS - input.tokens, 1 + extras),
     power: isNew ? MEAL_POWER[input.meal] : null,
   }
 }

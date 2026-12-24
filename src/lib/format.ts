@@ -14,3 +14,9 @@ export function parseDecimal(text: string): number {
   const clean = text.trim().replace(',', '.')
   return clean === '' ? Number.NaN : Number(clean)
 }
+
+/** Exact fuel for parents: 1.3 → "1,3", 0.04 → "0,04", 2 → "2,0". */
+export function nl2(value: number): string {
+  const cents = Math.round(value * 100)
+  return (cents / 100).toFixed(cents % 10 === 0 ? 1 : 2).replace('.', ',')
+}

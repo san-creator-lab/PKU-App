@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ComicBolt, ComicBottle } from '@/components/ComicIcons'
+import { QuickPlate } from '@/components/basis/QuickPlate'
 import { Stamp } from '@/components/ui'
 import type { NextUpResult } from '@/lib/nextUp'
 
@@ -55,6 +56,7 @@ export function NextUpCard({
         </p>
         <div className="min-h-3 flex-1" />
 
+        {nextUp.kind === 'meal' && <QuickPlate meal={nextUp.meal} className="mb-3" />}
         {nextUp.kind === 'meal' && (
           <Link
             to={`/add?meal=${nextUp.meal}`}

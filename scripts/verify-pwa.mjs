@@ -55,8 +55,12 @@ ok('icon assets served', iconOk)
 
 // --- service worker ------------------------------------------------------------
 const swState = await page.evaluate(async () => {
-  const reg = await navigator.serviceWorker.ready
-  return reg.active?.state ?? 'none'
+  const { active } = await navigator.serviceWorker.ready
+  // `ready` may resolve while the worker is still activating
+  for (let i = 0; i < 50 && active?.state === 'activating'; i++) {
+    await new Promise((done) => setTimeout(done, 100))
+  }
+  return active?.state ?? 'none'
 })
 ok('service worker active', swState === 'activated', swState)
 

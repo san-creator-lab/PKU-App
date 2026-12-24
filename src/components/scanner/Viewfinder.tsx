@@ -28,7 +28,7 @@ export function Viewfinder({ scanner: s }: { scanner: Scanner }) {
         ? 'Scan gelukt!'
         : 'Even samen kijken'
       : noCamera
-        ? 'Kies een foto'
+        ? 'Camera staat uit'
         : s.mode === 'barcode'
           ? 'Scant vanzelf!'
           : 'Klaar om te scannen!'

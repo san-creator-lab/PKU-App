@@ -31,6 +31,7 @@ async function dismissModals(page) {
       break
     }
   }
+  await page.waitForTimeout(400) // let the last dialog fade out
 }
 
 async function captureRound({ label, width, height, outDir }) {

@@ -7,7 +7,8 @@ PWA for tablet (1194×834) and phone (390×844) that combines a daily PKU fuel d
 - **Frontend:** React 18 + Vite 5 + TypeScript, Tailwind CSS 3, Framer Motion, React Router 6, Zustand
 - **Stripgame (M1+):** Phaser 3 lazy-loaded exclusively under `src/game/**` on route `/strip` (zero KB impact on the diary/home screens). Phaser never imports `useAppStore` or `backend`; outcomes pass through a typed event bridge to `StripGameScreen.tsx`.
 - **Bliksemvlucht (3D):** three.js lazy-loaded exclusively under `src/flight/**` on route `/vlucht`. `sim/` holds the rules (pure, unit-tested, no DOM), `view/` the picture, `ui/` the menus, `audio/` the synth. Rewards and progress go through one store action, `finishFlight` (season `s2`).
-- **Backend:** Supabase (Auth, Postgres, Realtime, Storage, Edge Functions) behind a `Backend` adapter (`src/lib/backend/`). A keyless local-first `LocalBackend` (IndexedDB + BroadcastChannel) runs automatically when no Supabase env keys are set.
+- **Backend:** Supabase (Auth, Postgres, Realtime, Storage, Edge Functions) behind a `Backend` adapter (`src/lib/backend/`). A keyless local-first `LocalBackend` (IndexedDB + BroadcastChannel) runs automatically when no Supabase env keys are set. Live runs from `gh-pages`; setup is in `docs/deploy.md`.
+- **Several devices, one hero:** every profile write carries what it was based on (`Since`) and is merged by `src/lib/profileMerge.ts`; never write a profile around `safeUpdateProfile`. `src/lib/deviceDiary.ts` brings the diary a device already had into the shared family.
 - **OCR:** `OcrProvider` interface (`src/lib/ocr/`). Default: Tesseract.js, fully client-side with bundled language data (offline, keyless). Optional: Supabase Edge Function `ocr-label` (Anthropic Messages API).
 - **Logging:** everything goes through the plate (`src/lib/plate.ts`, `src/hooks/usePlate.ts`, child and parent each their own) and one store action, `logPlate`; the rows of one plate share a `client_id` prefix. `src/lib/mealText.ts` reads sentences, `habits.ts` learns what is usual, `logCheck.ts` finds slips, `dayPlan.ts` and `teamMeals.ts` keep laid-out and named meals in the parent's own `gear` (no migration). Parents log at `/hq/log`.
 - **Diary export:** `src/lib/export/` works a period out once (`diary.ts`) and writes it as PDF, Excel or CSV with its own small writers (no library, offline). `report.ts` lays pages out as plain marks that the PDF, the preview and the printer share. `loadEntries` in the store reads any period.
@@ -24,7 +25,7 @@ PWA for tablet (1194×834) and phone (390×844) that combines a daily PKU fuel d
 - `npm test` — Vitest unit tests (`src/**/__tests__/**/*.test.ts`)
 - `node scripts/verify-game.mjs` — Playwright end-to-end gamification smoke test (390×844)
 - `node scripts/verify-{flow,log,scanner,hq,flight,screens}.mjs` — onboarding and realtime, logging by child and parent, scanner, parents, 3D game, and every screen on phone and tablet (axe, 48px targets, keyboard, child language)
-- `node scripts/verify-cloud.mjs` — hosted mode on bad networks with a mocked Supabase; `node scripts/verify-pwa.mjs http://localhost:4173` against `npm run preview`
+- `node scripts/verify-cloud.mjs` — hosted mode on bad networks with a mocked Supabase; `SUPABASE_KEY=… node scripts/verify-family.mjs` — two phones and a tablet on a real local Supabase (`npx supabase start`); `node scripts/verify-pwa.mjs http://localhost:4173` against `npm run preview`
 - `npm run db:test` — apply all migrations to local Postgres under a Supabase-compatible harness and run the RLS proof
 - `npx supabase db push` — push migrations to the linked hosted project (see README for linking)
 - `npm run icons` — regenerate PWA PNG icons from the SVG source (Playwright)

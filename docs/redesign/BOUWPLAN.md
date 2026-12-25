@@ -10,7 +10,7 @@ Alle functies bestaan al. Dit is een herbouw van de schermen, met vier kleine st
 
 ## Branches en live gaan
 
-- **Elke push naar `main` zet de app direct live** (`.github/workflows/deploy-pages.yml`). Het kind gebruikt die versie dagelijks.
+- De app staat live vanaf `gh-pages`. Het kind gebruikt die versie dagelijks. (De Action op `main` mag niets live zetten, zie `docs/deploy.md`.)
 - Maak daarom één verzamelbranch `redesign/tablet` vanaf `main`. Elke fase krijgt een eigen branch daarvan (`redesign/01-fundament`, …) en gaat met een pull request terug naar `redesign/tablet`.
 - `redesign/tablet` gaat pas naar `main` na uitdrukkelijk akkoord van Sander.
 

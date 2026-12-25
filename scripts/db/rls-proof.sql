@@ -176,11 +176,10 @@ set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
 
 do $$
 begin
-  perform public.join_family('000000');
-  raise exception 'join_family accepted an invalid code';
-exception when raise_exception then
-  if sqlerrm <> 'invalid_family_code' then raise; end if;
-  raise notice 'OK: invalid code rejected -> %', sqlerrm;
+  if public.join_family('000000') is not null then
+    raise exception 'join_family accepted an invalid code';
+  end if;
+  raise notice 'OK: invalid code answers null, and is counted';
 end $$;
 
 select public.join_family((select value from public._test_state where key = 'family_a_family_code'))
@@ -231,13 +230,17 @@ begin;
 set local role anon;
 
 do $$
-declare n int;
+declare t text;
 begin
-  select count(*) into n from public.food_entries;
-  if n <> 0 then raise exception 'RLS BREACH: anon sees % food entries', n; end if;
-  select count(*) into n from public.foods;
-  if n <> 0 then raise exception 'RLS BREACH: anon sees the foods library'; end if;
-  raise notice 'OK: anon sees 0 rows everywhere';
+  foreach t in array array['families', 'profiles', 'food_entries', 'custom_foods', 'foods',
+                           'badges', 'weekly_challenges', 'story_progress', 'join_attempts'] loop
+    begin
+      execute format('select 1 from public.%I limit 1', t);
+      raise exception 'RLS BREACH: anon may read %', t;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  raise notice 'OK: anon may not read any table';
 end $$;
 
 do $$
@@ -251,7 +254,145 @@ end $$;
 commit;
 
 \echo ''
-\echo '=== 7. Realtime publication + storage policies present ==='
+\echo '=== 7. Family and role are fixed ==='
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", "role": "authenticated"}';
+
+do $$
+begin
+  update public.profiles
+  set family_id = (select value::uuid from public._test_state where key = 'family_a_family_id')
+  where id = auth.uid();
+  raise exception 'RLS BREACH: Bram moved himself into family A';
+exception when insufficient_privilege then
+  raise notice 'OK: moving to another family denied -> %', sqlerrm;
+end $$;
+
+commit;
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", "role": "authenticated"}';
+
+do $$
+begin
+  update public.profiles set role = 'sidekick' where id = auth.uid();
+  raise exception 'BREACH: the hero made themselves a parent';
+exception when insufficient_privilege then
+  raise notice 'OK: changing role denied -> %', sqlerrm;
+end $$;
+
+update public.profiles set coins = coins + 5 where id = auth.uid() returning coins;
+
+do $$
+begin
+  perform public.renew_family_code();
+  raise exception 'BREACH: the hero renewed the team code';
+exception when raise_exception then
+  if sqlerrm <> 'parents_only' then raise; end if;
+  raise notice 'OK: only a parent renews the team code';
+end $$;
+
+commit;
+
+\echo ''
+\echo '=== 8. The team code expires, is renewed, and cannot be guessed at speed ==='
+
+update public.families set code_expires_at = now() - interval '1 minute'
+where id = (select value::uuid from public._test_state where key = 'family_a_family_id');
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 'chris@example.com', '{"display_name": "Chris", "role": "sidekick"}'),
+  ('cccccccc-cccc-4ccc-8ccc-ccccccccccc2', 'gokker@example.com', '{"display_name": "Gokker", "role": "sidekick"}');
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", "role": "authenticated"}';
+do $$
+begin
+  if public.join_family((select value from public._test_state where key = 'family_a_family_code')) is not null then
+    raise exception 'BREACH: an expired code still opens the family';
+  end if;
+  raise notice 'OK: an expired code opens nothing';
+end $$;
+commit;
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", "role": "authenticated"}';
+update public._test_state set value = (public.renew_family_code()).family_code where key = 'family_a_family_code';
+commit;
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", "role": "authenticated"}';
+do $$
+begin
+  if public.join_family((select value from public._test_state where key = 'family_a_family_code')) is null then
+    raise exception 'the renewed code does not work';
+  end if;
+  raise notice 'OK: the renewed code lets the second parent in';
+end $$;
+commit;
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "cccccccc-cccc-4ccc-8ccc-ccccccccccc2", "role": "authenticated"}';
+do $$
+begin
+  for i in 1..8 loop perform public.join_family('00000' || i); end loop;
+  perform public.join_family((select value from public._test_state where key = 'family_a_family_code'));
+  raise exception 'BREACH: guessing goes on without end';
+exception when raise_exception then
+  if sqlerrm <> 'too_many_attempts' then raise; end if;
+  raise notice 'OK: after 8 wrong codes even the right one has to wait';
+end $$;
+commit;
+
+\echo ''
+\echo '=== 9. Bringing earlier logs along ==='
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", "role": "authenticated"}';
+do $$
+declare
+  old jsonb := '[
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1", "by": "hero", "food_name": "Peer", "protein_grams": 0.4,
+     "meal_type": "snack", "source": "library", "photo_url": null, "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"},
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd2", "by": "sidekick", "food_name": "Soep", "protein_grams": 1.1,
+     "meal_type": "dinner", "source": "manual", "photo_url": null, "date": "2026-11-02", "created_at": "2026-11-02T18:00:00Z"}
+  ]';
+  n int;
+begin
+  if public.import_entries(old) <> 2 then raise exception 'expected 2 imported logs'; end if;
+  if public.import_entries(old) <> 0 then raise exception 'a second try added logs again'; end if;
+  select count(*) into n from public.food_entries e join public.profiles p on p.id = e.logged_by
+  where (e.food_name, p.role::text, e.created_at) in
+    (('Peer', 'hero', '2026-11-02T10:00:00Z'::timestamptz), ('Soep', 'sidekick', '2026-11-02T18:00:00Z'::timestamptz));
+  if n <> 2 then raise exception 'imported logs lost who logged them, or when (% right)', n; end if;
+  raise notice 'OK: 2 logs brought along once, with who and when';
+end $$;
+commit;
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", "role": "authenticated"}';
+do $$
+declare n int;
+begin
+  -- the same id again, now from family B: it stays with family A
+  n := public.import_entries('[{"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1", "by": "hero", "food_name": "Gekaapt",
+    "protein_grams": 9, "meal_type": "snack", "source": "manual", "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"}]');
+  if n <> 0 then raise exception 'RLS BREACH: family B took over a log'; end if;
+  raise notice 'OK: an import never touches a log of another family';
+end $$;
+commit;
+
+\echo ''
+\echo '=== 10. Realtime publication + storage policies present ==='
 
 do $$
 declare n int;

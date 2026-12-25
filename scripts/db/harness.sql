@@ -24,12 +24,13 @@ $$;
 
 grant usage on schema public to anon, authenticated, service_role;
 
--- Supabase grants table privileges to client roles by default; RLS is what
--- actually restricts rows. Mirror that for tables the migrations create.
+-- Projects made after May 2026 give the client roles no access to new tables
+-- by themselves: the migrations have to grant it. The harness does the same,
+-- so a table without a grant fails here and not on the family's phone.
 alter default privileges in schema public
-  grant all on tables to anon, authenticated, service_role;
+  grant all on tables to service_role;
 alter default privileges in schema public
-  grant all on sequences to anon, authenticated, service_role;
+  grant all on sequences to service_role;
 
 -- auth schema (GoTrue-managed on Supabase) ------------------------------------
 

@@ -43,7 +43,8 @@ export function SidekickDashboard() {
   const limit = Number(hero?.daily_protein_limit ?? 8)
   const attention = useMemo(() => needsAttention({ entries, gear, today, now }), [entries, gear, today, now])
 
-  const checked = useMemo(() => new Set(parseGear(myProfile).checked ?? []), [myProfile])
+  // What one parent has looked at, the other does not have to look at again.
+  const checked = useMemo(() => new Set(familyProfiles.flatMap((p) => parseGear(p).checked ?? [])), [familyProfiles])
   const review = useMemo(
     () => reviewLogs({ entries, heroId: hero?.role === 'hero' ? hero.id : null, limit, today, checked }),
     [entries, hero, limit, today, checked],

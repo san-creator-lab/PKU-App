@@ -1,4 +1,5 @@
 import type { Enums, Tables } from '../database.types'
+import type { Since } from '../profileMerge'
 
 export type Profile = Tables<'profiles'>
 export type Family = Tables<'families'>
@@ -52,6 +53,11 @@ export interface NewFoodEntry {
   date: string
 }
 
+export type ImportedEntry = Pick<
+  FoodEntry,
+  'id' | 'food_name' | 'protein_grams' | 'meal_type' | 'source' | 'photo_url' | 'date' | 'created_at'
+> & { by: UserRole }
+
 export interface NewCustomFood {
   name: string
   protein_per_100g: number
@@ -69,6 +75,7 @@ export type FamilyDataEvent =
   | { table: 'profiles'; type: ChangeType; row: Profile }
   | { table: 'badges'; type: ChangeType; row: Badge }
   | { table: 'story_progress'; type: ChangeType; row: StoryProgress }
+  | { table: 'custom_foods'; type: ChangeType; row: CustomFood }
 
 export type Unsubscribe = () => void
 
@@ -92,11 +99,17 @@ export interface Backend {
   createFamily(): Promise<{ familyId: string; familyCode: string }>
   joinFamily(code: string): Promise<string>
   getFamily(familyId: string): Promise<Family | null>
+  /** Opens the team for new devices again, with a fresh code. Parents only. */
+  renewFamilyCode(): Promise<Family>
 
   // -- profiles -----------------------------------------------------------
   getMyProfile(): Promise<Profile | null>
   listFamilyProfiles(): Promise<Profile[]>
-  updateProfile(id: string, patch: Partial<Profile>): Promise<Profile>
+  /**
+   * With `since` the change is added to the profile as it is now, so devices
+   * that write at the same moment keep each other's stars (`lib/profileMerge`).
+   */
+  updateProfile(id: string, patch: Partial<Profile>, since?: Since): Promise<Profile>
 
   // -- food entries -------------------------------------------------------
   listEntries(fromDate: string, toDate: string): Promise<FoodEntry[]>
@@ -104,6 +117,8 @@ export interface Backend {
   addEntries(input: readonly NewFoodEntry[]): Promise<FoodEntry[]>
   updateEntry(id: string, patch: Partial<FoodEntry>): Promise<FoodEntry>
   deleteEntry(id: string): Promise<void>
+  /** Logs kept on a device from before, with who logged them. Safe to repeat. */
+  importEntries(rows: readonly ImportedEntry[]): Promise<number>
 
   // -- food library ---------------------------------------------------------
   listFoods(): Promise<Food[]>
@@ -115,7 +130,7 @@ export interface Backend {
   // -- gamification ---------------------------------------------------------
   listFamilyBadges(): Promise<Badge[]>
   /** Idempotent: returns null when the badge was already earned. */
-  awardBadge(profileId: string, badgeType: string): Promise<Badge | null>
+  awardBadge(profileId: string, badgeType: string, earnedAt?: string): Promise<Badge | null>
   getWeeklyChallenge(weekStart: string): Promise<WeeklyChallenge | null>
   upsertWeeklyChallenge(
     weekStart: string,
@@ -128,8 +143,12 @@ export interface Backend {
   upsertStoryProgress(input: StoryProgressUpsert): Promise<StoryProgress>
 
   // -- realtime -------------------------------------------------------------
-  /** Live changes for the family's data; fires for other devices' writes. */
-  subscribe(familyId: string, onEvent: (e: FamilyDataEvent) => void): Unsubscribe
+  /**
+   * Live changes for the family's data; fires for other devices' writes.
+   * `onLive` fires each time the line is open: whatever happened before that
+   * moment was missed and has to be read.
+   */
+  subscribe(familyId: string, onEvent: (e: FamilyDataEvent) => void, onLive?: () => void): Unsubscribe
 
   // -- storage --------------------------------------------------------------
   /** Stores a label photo, returns a URL/data-URL for food_entries.photo_url. */

@@ -8,6 +8,7 @@ describe('isNetworkError: try again later, or refused for good', () => {
     ['a plain Supabase object', { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' }],
     ['a token that ran out', { message: 'JWT expired', code: 'PGRST301' }],
     ['signed out', new Error('not_authenticated')],
+    ['a sign-in that ran out', { message: 'permission denied for table profiles', code: '42501' }],
     ['a connection that hangs', { message: 'TimeoutError: signal timed out', code: '' }],
     ['server trouble', { message: 'oops', status: 503 }],
   ])('keeps the log for %s', (_, err) => {

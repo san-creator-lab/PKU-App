@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ComicArrowLeft, ComicArrowRight, ComicBell, ComicBolt, ComicDocument, ComicMinus, ComicPlus, ComicTeam } from '@/components/ComicIcons'
+import { ComicArrowLeft, ComicArrowRight, ComicBell, ComicDocument, ComicMinus, ComicPlus } from '@/components/ComicIcons'
 import { ExportSheet } from '@/components/hq/ExportSheet'
 import { hqButton } from '@/components/hq/hqButton'
 import { Figure, HqButton, Segments } from '@/components/hq/kit'
 import { AlertSettings } from '@/components/settings/AlertSettings'
 import { Section, SwitchRow } from '@/components/settings/rows'
+import { TeamPanel } from '@/components/settings/TeamPanel'
 import { VoicePanel } from '@/components/settings/VoicePanel'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { backend } from '@/lib/backend'
@@ -55,7 +56,6 @@ function General({ parent }: { parent: boolean }) {
   const navigate = useNavigate()
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
-  const family = useAppStore((s) => s.family)
   const updateProfile = useAppStore((s) => s.updateProfile)
   const setPotionTarget = useAppStore((s) => s.setPotionTarget)
   const setPlayLimit = useAppStore((s) => s.setDailyPlayLimitMinutes)
@@ -118,26 +118,7 @@ function General({ parent }: { parent: boolean }) {
             />
           </Section>
 
-          <Section title={t('settings.family')}>
-            {family && (
-              <div className="rounded-[8px] border-2 border-ink bg-paper-calm px-3 py-2.5 text-center">
-                <p className="text-xs font-extrabold text-muted">Teamcode voor nieuwe apparaten:</p>
-                <p className="mt-1 font-comic text-[38px] font-extrabold leading-none tracking-[0.22em]">{family.family_code}</p>
-              </div>
-            )}
-            <ul className="mt-2 flex flex-col">
-              {familyProfiles.map((p) => (
-                <li key={p.id} className="flex min-h-[44px] items-center gap-3 border-b-[1.5px] border-line-soft text-sm font-black last:border-0">
-                  {p.role === 'hero' ? <ComicBolt className="h-5 w-5 shrink-0" /> : <ComicTeam className="h-5 w-5 shrink-0" />}
-                  <span className="min-w-0 flex-1 truncate">{p.display_name}</span>
-                  <span className="shrink-0 text-xs font-extrabold text-muted">
-                    {p.role === 'hero' ? 'Held' : 'Ouder'}
-                    {p.id === myProfile?.id && ' (jij)'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Section>
+          <TeamPanel parent={parent} />
 
           <Section title="Voor de diëtist" sub={t('settings.disclaimer')}>
             <HqButton onClick={() => setExporting(true)}>

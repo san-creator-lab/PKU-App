@@ -17,6 +17,14 @@ export function addDays(iso: string, days: number): string {
   return toISODate(d)
 }
 
+export interface Period {
+  from: string
+  to: string
+}
+
+/** The last `days` days, today included. */
+export const lastDays = (days: number, today = todayISO()): Period => ({ from: addDays(today, 1 - days), to: today })
+
 /** Monday of the week containing the given date (ISO week start). */
 export function weekStartISO(iso: string = todayISO()): string {
   const d = new Date(`${iso}T12:00:00`)
@@ -45,4 +53,12 @@ export function formatTimeNL(timestamptz: string): string {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+/**
+ * Clock time of a log, or null when it was filled in on a later day: then the
+ * stored moment says nothing about when it was eaten.
+ */
+export function logTime(entry: { date: string; created_at: string }): string | null {
+  return toISODate(new Date(entry.created_at)) === entry.date ? formatTimeNL(entry.created_at) : null
 }

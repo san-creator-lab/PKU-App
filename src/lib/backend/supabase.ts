@@ -19,6 +19,9 @@ import type {
   WeeklyChallenge,
 } from './types'
 
+/** `max_rows` in supabase/config.toml, also the default of the hosted project. */
+const ROWS_PER_CALL = 1000
+
 export class SupabaseBackend implements Backend {
   readonly kind = 'supabase' as const
 
@@ -26,14 +29,17 @@ export class SupabaseBackend implements Backend {
 
   private async userId(): Promise<string> {
     const { data, error } = await this.client.auth.getSession()
-    if (error || !data.session) throw new Error('not_authenticated')
+    if (error) throw error
+    if (!data.session) throw new Error('not_authenticated')
     return data.session.user.id
   }
 
   // -- auth ---------------------------------------------------------------
 
   async getSession(): Promise<SessionInfo | null> {
-    const { data } = await this.client.auth.getSession()
+    const { data, error } = await this.client.auth.getSession()
+    // No network to refresh an old token is not the same as being signed out.
+    if (!data.session && error) throw error
     if (!data.session) return null
     return { userId: data.session.user.id, email: data.session.user.email ?? null }
   }
@@ -130,33 +136,36 @@ export class SupabaseBackend implements Backend {
   // -- food entries ---------------------------------------------------------
 
   async listEntries(fromDate: string, toDate: string): Promise<FoodEntry[]> {
-    const { data, error } = await this.client
-      .from('food_entries')
-      .select()
-      .gte('date', fromDate)
-      .lte('date', toDate)
-      .order('created_at', { ascending: true })
-    if (error) throw error
-    return data
+    // The server never gives more than 1000 rows at a time and does not say
+    // that there is more: a busy year would silently miss its last months.
+    const rows: FoodEntry[] = []
+    for (;;) {
+      const { data, error } = await this.client
+        .from('food_entries')
+        .select()
+        .gte('date', fromDate)
+        .lte('date', toDate)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(rows.length, rows.length + ROWS_PER_CALL - 1)
+      if (error) throw error
+      rows.push(...data)
+      if (data.length < ROWS_PER_CALL) return rows
+    }
   }
 
-  async addEntry(input: NewFoodEntry): Promise<FoodEntry> {
+  async addEntries(input: readonly NewFoodEntry[]): Promise<FoodEntry[]> {
     const uid = await this.userId()
     const profile = await this.getMyProfile()
     if (!profile?.family_id) throw new Error('no_family')
     const { data, error } = await this.client
       .from('food_entries')
       .upsert(
-        {
-          ...input,
-          family_id: profile.family_id,
-          logged_by: uid,
-        },
+        input.map((e) => ({ ...e, id: e.client_id, family_id: profile.family_id!, logged_by: uid })),
         // client_id makes offline-outbox retries idempotent
         { onConflict: 'client_id' },
       )
       .select()
-      .single()
     if (error) throw error
     return data
   }

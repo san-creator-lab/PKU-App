@@ -27,13 +27,13 @@ fs.mkdirSync('test-results', { recursive: true })
 
 async function dismissModals() {
   for (let i = 0; i < 16; i++) {
-    const rewardBtn = page.getByRole('button', { name: /ka-boem/i })
+    const rewardBtn = page.getByRole('button', { name: /ka-boem|pak je buit/i })
     if (await rewardBtn.isVisible().catch(() => false)) {
       await rewardBtn.click({ force: true })
       await page.waitForTimeout(400)
       continue
     }
-    const badgeBtn = page.getByRole('button', { name: /te gek/i })
+    const badgeBtn = page.getByRole('button', { name: /in mijn boek/i })
     if (await badgeBtn.isVisible().catch(() => false)) {
       await badgeBtn.click({ force: true })
       await page.waitForTimeout(400)
@@ -105,7 +105,7 @@ ok('missions satisfied via store', missionIds.length === 3, missionIds.join(', '
 // --- claim any remaining non-log missions (e.g. game1); log missions auto-claim ---
 for (let i = 0; i < 3; i++) {
   await dismissModals()
-  const claim = page.getByRole('button', { name: /claim/i }).first()
+  const claim = page.getByRole('button', { name: /^pak \d+ sterren/i }).first()
   if (await claim.isVisible().catch(() => false)) {
     await claim.click()
     await page.waitForTimeout(500)
@@ -114,7 +114,7 @@ for (let i = 0; i < 3; i++) {
   }
 }
 await dismissModals()
-const claimedAll = await page.getByText(/3\/3 klaar/i).isVisible()
+const claimedAll = await page.getByText(/3 van 3 gehaald/i).isVisible()
 const debugMissions = claimedAll
   ? ''
   : await page.evaluate(() => {
@@ -131,7 +131,8 @@ await page.screenshot({ path: 'test-results/60-missions-chest.png' })
 await chestBtn.click({ force: true })
 await page.waitForSelector('text=/bonuskist!/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/61-chest-open.png' })
-ok('bonus chest opens with reward', await page.getByText(/\+\d+ sterren/i).isVisible())
+const loot = page.getByRole('dialog', { name: /bonuskist/i }).locator('li', { hasText: 'sterren' })
+ok('bonus chest opens with reward', /^\+\d+/.test((await loot.textContent()) ?? ''), await loot.textContent())
 await page.getByRole('button', { name: /yes!/i }).click({ force: true })
 await dismissModals()
 
@@ -168,15 +169,18 @@ await page.goto(`${base}/#/avatar`, { waitUntil: 'networkidle' })
 await dismissModals()
 
 // --- shop: buy + equip -------------------------------------------------------
-await page.getByRole('link', { name: /winkel/i }).click()
+await page.getByRole('link', { name: /heldenwinkel/i }).first().click()
+await page.waitForURL(/#\/shop/, { timeout: 10000 })
 await page.waitForSelector('text=/heldenwinkel/i', { timeout: 10000 })
 await page.screenshot({ path: 'test-results/64-shop.png' })
-const buyBtn = page.getByRole('button', { name: /koop · ⭐ 80/i }).first()
+// The bonus chest may already have given the cheapest item, so take the first
+// one that is still for sale and affordable.
+const buyBtn = page.getByRole('button', { name: /koop · (80|100) /i }).first()
 await buyBtn.click({ force: true })
 await page.getByRole('button', { name: /zeker weten/i }).first().click({ force: true })
 await page.waitForTimeout(700)
 await dismissModals()
-const equipped = await page.getByText(/uitgerust ✓|AAN/i).first().isVisible()
+const equipped = await page.getByText(/^draag je$/i).first().isVisible()
 ok('item bought and equipped', equipped)
 await page.screenshot({ path: 'test-results/65-shop-bought.png' })
 
@@ -200,6 +204,26 @@ await page.waitForSelector('canvas', { timeout: 10000 })
 await page.waitForTimeout(1200)
 const stripCanvasVisible = await page.locator('canvas').first().isVisible()
 ok('Phaser 3 /strip/ch1-l1 canvas runs cleanly', stripCanvasVisible)
+// The hero of the app runs in the strip game too, and stays in one piece: his
+// hair keeps about the same number of pixels from frame to frame.
+const hair = []
+await page.waitForTimeout(600)
+for (let i = 0; i < 10; i++) {
+  const shot = await page.locator('canvas').first().screenshot()
+  hair.push(await page.evaluate(async (png) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob())
+    const ctx = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height }).getContext('2d')
+    ctx.drawImage(bitmap, 0, 0)
+    const { data } = ctx.getImageData(0, 0, bitmap.width, bitmap.height)
+    const { hair } = (await import('/src/lib/heroFace.ts')).FACE_COLORS
+    const rgb = [1, 3, 5].map((at) => parseInt(hair.slice(at, at + 2), 16))
+    let n = 0
+    for (let p = 0; p < data.length; p += 4) if (rgb.every((c, k) => Math.abs(data[p + k] - c) < 34)) n++
+    return n
+  }, shot.toString('base64')))
+  await page.waitForTimeout(70)
+}
+ok('the hero is whole in every frame of the strip game', Math.min(...hair) > Math.max(60, Math.max(...hair) * 0.7), hair.join(' '))
 
 await page.goto(`${base}/#/strip/album`, { waitUntil: 'networkidle' })
 await page.waitForSelector('text=/mijn verhaalvakjes/i', { timeout: 10000 })

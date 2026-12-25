@@ -1,49 +1,47 @@
-import { motion } from 'framer-motion'
-import type { FoodEntry, Profile } from '@/lib/backend'
-import { formatTimeNL } from '@/lib/dates'
-import { MEAL_EMOJI, MEAL_LABELS, t } from '@/lib/i18n'
+import { LogRow, type FixView } from '@/components/plate/FixSheet'
+import type { FoodEntry, MealType, Profile } from '@/lib/backend'
+import { logTime } from '@/lib/dates'
+import { nl1 } from '@/lib/format'
+import { MEAL_SHORT } from '@/lib/i18n'
+import { byTime } from '@/lib/plate'
 
-interface Props {
-  entry: FoodEntry
-  profiles: Profile[]
-  onClick?: () => void
-}
-
-/** Comic-panel meal card for the horizontal timeline. */
-export function MealCard({ entry, profiles, onClick }: Props) {
-  const logger = profiles.find((p) => p.id === entry.logged_by)
-  const bySidekick = logger?.role === 'sidekick'
-
+/** Everything logged at one moment today, in the phone drawer. Tap a line to correct it. */
+export function MealCard({
+  meal,
+  entries,
+  profiles,
+  onFix,
+}: {
+  meal: MealType
+  entries: readonly FoodEntry[]
+  profiles: readonly Profile[]
+  onFix: (view: FixView) => void
+}) {
+  const rows = entries.filter((e) => e.meal_type === meal).sort(byTime)
+  if (rows.length === 0) return null
+  const helper = (e: FoodEntry) => {
+    const by = profiles.find((p) => p.id === e.logged_by)
+    return by?.role === 'sidekick' ? `door ${by.display_name.replace(/ \(.*\)$/, '')}` : null
+  }
   return (
-    <motion.button
-      type="button"
-      onClick={onClick}
-      className="comic-panel relative w-40 shrink-0 snap-start p-3 text-left"
-      initial={{ opacity: 0, y: 20, rotate: -1 }}
-      animate={{ opacity: 1, y: 0, rotate: 0 }}
-      transition={{ type: 'spring', stiffness: 260, damping: 22 }}
-      whileTap={{ scale: 0.96 }}
-    >
-      <div className="flex items-start justify-between">
-        <span className="text-3xl" aria-hidden="true">
-          {MEAL_EMOJI[entry.meal_type]}
+    <section aria-label={MEAL_SHORT[meal]} className="py-2">
+      <h3 className="mb-1.5 flex items-baseline justify-between gap-2">
+        <span className="log-label">{MEAL_SHORT[meal]}</span>
+        <span className="font-comic text-xl font-extrabold leading-none tabular-nums text-ink">
+          {nl1(rows.reduce((sum, e) => sum + Number(e.protein_grams), 0))}
         </span>
-        <span className="rounded border-2 border-ink bg-comic-yellow px-1.5 py-0.5 font-display text-xs font-black text-ink">
-          +{Number(entry.protein_grams).toFixed(1).replace('.', ',')}
-        </span>
-      </div>
-      <div className="mt-2 line-clamp-2 min-h-[2.5rem] font-display text-sm font-black leading-tight text-ink">
-        {entry.food_name || t(MEAL_LABELS[entry.meal_type])}
-      </div>
-      <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-stone-500">
-        <span>{formatTimeNL(entry.created_at)}</span>
-        {entry.source === 'scan' && <span aria-label="gescand">📸</span>}
-        {bySidekick && (
-          <span className="ml-auto rounded border border-ink bg-paper px-1.5 py-0.5 text-[10px] font-bold text-ink">
-            {logger?.display_name}
-          </span>
-        )}
-      </div>
-    </motion.button>
+      </h3>
+      <ul className="flex flex-col gap-1.5">
+        {rows.map((entry) => (
+          <li key={entry.id}>
+            <LogRow
+              entry={entry}
+              note={[logTime(entry), helper(entry)].filter(Boolean).join(' · ')}
+              onPick={() => onFix({ kind: 'entry', entry })}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

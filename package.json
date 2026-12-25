@@ -1,7 +1,7 @@
 {
   "name": "hero-fuel",
   "private": true,
-  "version": "1.1.0",
+  "version": "3.0.0",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -21,6 +21,8 @@
     "db:test": "bash scripts/db-test.sh"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/caveat": "^5.3.1",
     "@fontsource/fredoka": "^5.1.0",
     "@fontsource/nunito": "^5.1.0",
     "@supabase/supabase-js": "^2.47.10",
@@ -30,8 +32,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.1",
-    "recharts": "^2.15.0",
     "tesseract.js": "^5.1.1",
+    "three": "^0.186.1",
     "zustand": "^4.5.5"
   },
   "devDependencies": {
@@ -39,10 +41,12 @@
     "@types/node": "^22.20.0",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
+    "@types/three": "^0.186.0",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "axe-core": "^4.14.1",
     "eslint": "^8.57.1",
     "eslint-plugin-react-hooks": "^4.6.2",
     "eslint-plugin-react-refresh": "^0.4.16",

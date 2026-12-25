@@ -1,22 +1,48 @@
-import { motion } from 'framer-motion'
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { StreakCard } from '@/components/basis/StreakCard'
+import {
+  ComicArrowLeft,
+  ComicArrowRight,
+  ComicBolt,
+  ComicCheck,
+  ComicCross,
+  ComicEye,
+  ComicPencil,
+  ComicScanFrame,
+} from '@/components/ComicIcons'
+import { FixSheet, type FixView } from '@/components/plate/FixSheet'
+import { Panel } from '@/components/ui'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
-import { backend, type FoodEntry, type MealType } from '@/lib/backend'
-import { addDays, formatDateNL, formatTimeNL, todayISO } from '@/lib/dates'
+import { useDayEntries } from '@/hooks/useDayEntries'
+import type { FoodEntry, MealType } from '@/lib/backend'
+import { addDays, formatDateNL, logTime, todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
-import { gramsToPhe, isCompleteLogDay } from '@/lib/gamification'
-import { MEAL_EMOJI, MEAL_LABELS, t } from '@/lib/i18n'
+import { nl1 } from '@/lib/format'
+import { gramsToPhe, isDayComplete } from '@/lib/gamification'
+import { MEAL_ORDER, MEAL_SHORT } from '@/lib/i18n'
+import { defaultMealType } from '@/lib/meals'
+import { canFix } from '@/lib/plate'
 
-const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
+const PEN = 'text-[#1E3A8A]'
+const RED_PEN = 'text-red-text'
+const DAYS_BACK = 6
+
+const WRITE_LABEL: Record<MealType, string> = {
+  breakfast: 'Schrijf je ontbijt op',
+  lunch: 'Schrijf je middageten op',
+  snack: 'Schrijf je tussendoortje op',
+  dinner: 'Schrijf je avondeten op',
+}
+
+function weekday(iso: string): string {
+  return new Date(`${iso}T12:00:00`).toLocaleDateString('nl-NL', { weekday: 'long' })
+}
 
 /**
- * Handwritten daily notebook page ("Mijn Eetschrift") styled like a real
- * Dutch lined school notebook with spiral rings, ruled blue lines, red margin,
- * and blue ballpoint pen ink.
- *
- * Child-safe by default: protein grams are hidden unless opened from Ouders HQ
- * (`?ouders=1`) or toggled via the subtle parent numbers switch.
+ * Handwritten day page (`reference/schrift.html`) in a Dutch lined school
+ * notebook. Child-safe by default: amounts only show when opened from the
+ * parents' side (`?ouders=1`) or through the switch for parents.
  */
 export function NotebookScreen() {
   const { date: paramDate } = useParams<{ date?: string }>()
@@ -28,327 +54,337 @@ export function NotebookScreen() {
   const storeEntries = useAppStore((s) => s.entries)
 
   const today = todayISO()
-  const activeDate =
-    paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) && paramDate <= today
-      ? paramDate
-      : today
+  const date =
+    paramDate && /^\d{4}-\d{2}-\d{2}$/.test(paramDate) && paramDate <= today ? paramDate : today
+  const isToday = date === today
 
-  const defaultParentMode =
-    searchParams.get('ouders') === '1' || myProfile?.role === 'sidekick'
-  const [showNumbers, setShowNumbers] = useState(defaultParentMode)
-  const [fetchedDay, setFetchedDay] = useState<FoodEntry[] | null>(null)
+  const openedByParent = searchParams.get('ouders') === '1' || myProfile?.role === 'sidekick'
+  const [showNumbers, setShowNumbers] = useState(openedByParent)
+  const [fix, setFix] = useState<FixView | null>(null)
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
 
-  // Fetch directly from backend so parents can also inspect older days (>60d)
-  useEffect(() => {
-    let cancelled = false
-    backend
-      .listEntries(activeDate, activeDate)
-      .then((rows) => {
-        if (!cancelled) setFetchedDay(rows)
-      })
-      .catch(() => {
-        if (!cancelled) setFetchedDay(null)
-      })
-    return () => {
-      cancelled = true
+  const { entries } = useDayEntries(date)
+
+  function dayState(iso: string, rows: FoodEntry[]) {
+    const log = gear.dailyLog?.[iso]
+    const potions = iso === today ? gear.daily.potionsTaken : (log?.potions ?? 0)
+    return {
+      potions,
+      approved: Boolean(log?.approved),
+      complete: isDayComplete({
+        entries: rows,
+        date: iso,
+        potionsTaken: potions,
+        potionTarget: gear.potionTarget,
+        parentApproved: Boolean(log?.approved),
+      }),
+      stamps: new Set(rows.filter((e) => e.date === iso).map((e) => e.meal_type)).size,
     }
-  }, [activeDate, storeEntries.length])
-
-  const dayEntries = useMemo(() => {
-    const source = fetchedDay ?? storeEntries.filter((e) => e.date === activeDate)
-    return [...source].sort((a, b) => a.created_at.localeCompare(b.created_at))
-  }, [fetchedDay, storeEntries, activeDate])
-
-  const groupedByMeal = useMemo(() => {
-    const map = new Map<MealType, FoodEntry[]>()
-    for (const m of MEAL_ORDER) map.set(m, [])
-    for (const e of dayEntries) {
-      const bucket = map.get(e.meal_type) ?? []
-      bucket.push(e)
-      map.set(e.meal_type, bucket)
-    }
-    return MEAL_ORDER.map((meal) => ({
-      meal,
-      items: map.get(meal) ?? [],
-    })).filter((g) => g.items.length > 0)
-  }, [dayEntries])
-
-  const dayLog = gear.dailyLog?.[activeDate]
-  const potionsTaken =
-    activeDate === today ? gear.daily.potionsTaken : (dayLog?.potions ?? 0)
-  const parentApproved = Boolean(dayLog?.approved)
-  const isComplete = isCompleteLogDay({
-    entries: dayEntries,
-    date: activeDate,
-    potionsTaken,
-    potionTarget: gear.potionTarget,
-    parentApproved,
-  })
-  const totalGrams = dayEntries.reduce((sum, e) => sum + Number(e.protein_grams), 0)
-  const limit = Number(hero?.daily_protein_limit ?? 8)
-
-  function goToDate(next: string) {
-    const clamped = next > today ? today : next
-    const qs = showNumbers ? '?ouders=1' : ''
-    navigate(`/schrift/${clamped}${qs}`)
   }
 
+  const day = dayState(date, entries)
+  const total = entries.reduce((sum, e) => sum + Number(e.protein_grams), 0)
+  const limit = Number(hero?.daily_protein_limit ?? 8)
+  const logged = new Set(entries.map((e) => e.meal_type))
+  const suggested = defaultMealType()
+  const nextMeal = logged.has(suggested) ? MEAL_ORDER.find((m) => !logged.has(m)) : suggested
+
+  function goTo(next: string) {
+    navigate(`/schrift/${next > today ? today : next}${showNumbers ? '?ouders=1' : ''}`, { replace: true })
+  }
+
+  const note = day.approved
+    ? 'Afgetekend! Goed gedaan, team.'
+    : day.complete
+      ? 'Topdag! Alles staat erin.'
+      : entries.length === 0
+        ? null
+        : isToday && day.stamps < 4
+          ? `Goed bezig, held! Nog ${4 - day.stamps} ${day.stamps === 3 ? 'stempel' : 'stempels'}.`
+          : 'Netjes opgeschreven!'
+
   return (
-    <div className="flex flex-col gap-3.5 p-4 pt-5 pb-10">
-      {/* Top header */}
-      <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <Link
-            to={defaultParentMode ? '/hq' : '/'}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[8px] border-[3px] border-ink bg-white font-display text-xl font-black text-ink shadow-comic-sm"
-            aria-label={t('common.back')}
-          >
-            ←
-          </Link>
-          <div>
-            <h1 className="comic-heading text-2xl leading-tight text-ink">
-              📓 Mijn Eetschrift
-            </h1>
-            <p className="text-xs font-bold text-stone-600">
-              {hero?.display_name ? `Schrift van ${hero.display_name}` : 'Dagoverzicht'}
-            </p>
-          </div>
+    <div className="flex flex-col gap-4 p-4 pt-5 lg:px-7 lg:pt-6">
+      <FixSheet view={fix} onView={setFix} />
+      <header className="flex min-h-[52px] items-center justify-between gap-3 lg:min-h-[60px]">
+        <div className="min-w-0">
+          <h1 className="comic-heading text-[27px] lg:text-[34px]">Mijn eetschrift</h1>
+          <p className="mt-1.5 truncate text-sm font-extrabold leading-[18px] text-muted">
+            {hero?.display_name ? `Schrift van ${hero.display_name}` : 'Alles wat je at, per dag'}
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowNumbers((v) => !v)}
-          className={`min-h-[42px] rounded-[8px] border-2 border-ink px-2.5 py-1 font-display text-xs font-black shadow-comic-sm transition ${
-            showNumbers ? 'bg-comic-blue text-white' : 'bg-white text-ink'
-          }`}
-          aria-pressed={showNumbers}
-        >
-          {showNumbers ? '👁️ Cijfers aan' : '👁️ Ouders'}
-        </button>
+        <div className="flex shrink-0 gap-3">
+          <button
+            type="button"
+            onClick={() => setShowNumbers((v) => !v)}
+            aria-pressed={showNumbers}
+            aria-label="Cijfers voor ouders"
+            className={`flex h-12 items-center gap-2 rounded-[8px] border-[3px] border-ink px-3 text-[15px] font-black shadow-[3px_3px_0_#141414] transition active:translate-x-px active:translate-y-px ${
+              showNumbers ? 'bg-ink text-white' : 'bg-white text-ink'
+            }`}
+          >
+            <ComicEye className="h-6 w-6" />
+            <span className="hidden lg:inline">Cijfers voor ouders</span>
+          </button>
+          <Link
+            to={openedByParent ? '/hq' : '/'}
+            aria-label="Sluiten"
+            className="flex h-12 w-12 items-center justify-center rounded-[8px] border-[3px] border-ink bg-white text-ink shadow-[3px_3px_0_#141414] transition active:translate-x-px active:translate-y-px"
+          >
+            <ComicCross className="h-6 w-6" />
+          </Link>
+        </div>
       </header>
 
-      {/* Day navigation strip */}
-      <div className="comic-panel flex items-center justify-between gap-2 bg-white px-2.5 py-2">
-        <button
-          type="button"
-          onClick={() => goToDate(addDays(activeDate, -1))}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-2 border-ink bg-paper font-display text-lg font-black text-ink shadow-comic-sm active:translate-y-0.5"
-          aria-label="Vorige dag"
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(290px,366px)]">
+        <article
+          aria-label={`Bladzijde van ${formatDateNL(date)}`}
+          className="relative flex min-h-[560px] flex-col overflow-hidden rounded-[14px] border-[3px] border-ink bg-[#FFFDF4] shadow-[6px_6px_0_#141414] lg:min-h-[min(710px,calc(100dvh-124px))]"
         >
-          ◀
-        </button>
-
-        <div className="flex min-w-0 flex-1 flex-col items-center">
-          <span className="font-display text-sm font-black capitalize text-ink">
-            {activeDate === today ? 'Vandaag' : formatDateNL(activeDate)}
-          </span>
-          <label className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-stone-500">
-            <span>📅</span>
-            <input
-              type="date"
-              value={activeDate}
-              max={today}
-              onChange={(e) => {
-                if (e.target.value) goToDate(e.target.value)
-              }}
-              aria-label="Kies een datum"
-              className="cursor-pointer bg-transparent font-bold text-stone-600 underline decoration-dotted"
-            />
-          </label>
-        </div>
-
-        <button
-          type="button"
-          disabled={activeDate >= today}
-          onClick={() => goToDate(addDays(activeDate, 1))}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] border-2 border-ink bg-paper font-display text-lg font-black text-ink shadow-comic-sm active:translate-y-0.5 disabled:opacity-35"
-          aria-label="Volgende dag"
-        >
-          ▶
-        </button>
-      </div>
-
-      {/* Handwritten Lined School Notebook Page */}
-      <motion.article
-        key={activeDate}
-        initial={{ opacity: 0, y: 10, rotate: -0.4 }}
-        animate={{ opacity: 1, y: 0, rotate: 0 }}
-        transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-        className="relative overflow-hidden rounded-[12px] border-[3px] border-ink bg-[#FFFDF4] shadow-[5px_5px_0_#141414]"
-        aria-label={`Handgeschreven dagoverzicht van ${formatDateNL(activeDate)}`}
-      >
-        {/* Spiral binder top edge */}
-        <div
-          className="flex items-center justify-around border-b-2 border-stone-300/80 bg-[#F7F1DC] px-4 py-2.5"
-          aria-hidden="true"
-        >
-          {Array.from({ length: 10 }).map((_, idx) => (
-            <div key={idx} className="flex flex-col items-center">
-              <span className="h-3.5 w-2 rounded-full border-2 border-ink bg-stone-400" />
-              <span className="-mt-1 h-2.5 w-2.5 rounded-full border-2 border-ink bg-paper" />
-            </div>
-          ))}
-        </div>
-
-        {/* Ruled notebook paper body */}
-        <div className="notebook-paper relative min-h-[430px] pb-8 pt-4">
-          {/* Vertical red margin line (Dutch school schrift) */}
           <div
-            className="pointer-events-none absolute inset-y-0 left-[54px] w-[2px] bg-red-400/65"
             aria-hidden="true"
-          />
+            className="flex h-[44px] shrink-0 items-center justify-around border-b-2 border-line-soft bg-[#F3EDDA] px-4"
+          >
+            {Array.from({ length: 11 }, (_, i) => (
+              <span key={i} className="h-6 w-2.5 rounded-full border-2 border-ink bg-locked" />
+            ))}
+          </div>
 
-          {/* Handwritten date heading */}
-          <div className="relative pl-[66px] pr-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b-2 border-blue-900/20 pb-1">
-              <h2 className="font-handwriting text-3xl font-bold capitalize leading-none text-[#1E3A8A]">
-                {formatDateNL(activeDate)}
+          <div className="notebook-paper relative flex flex-1 flex-col pb-4">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-[54px] w-0.5 bg-[#E58A89] lg:left-[62px]"
+            />
+            <div className="relative flex min-h-[90px] items-start justify-between gap-3 pl-[66px] pr-4 pt-[18px] lg:pl-[80px] lg:pr-8">
+              <h2 className={`font-handwriting text-[31px] font-bold leading-9 first-letter:uppercase lg:text-[36px] ${PEN}`}>
+                {formatDateNL(date)}
               </h2>
-              {activeDate === today && (
-                <span className="font-handwriting text-lg font-bold text-[#DC2626]">
-                  vandaag!
-                </span>
-              )}
+              {entries.length > 0 && <Stamp count={day.stamps} complete={day.complete} />}
             </div>
-          </div>
 
-          {/* Handwritten entries */}
-          {groupedByMeal.length === 0 ? (
-            <div className="relative flex flex-col items-start gap-3 pl-[66px] pr-5 pt-8">
-              <p className="font-handwriting -rotate-1 text-2xl leading-relaxed text-[#1E3A8A]/80">
-                Nog niets opgeschreven op deze dag...
-              </p>
-              {activeDate === today && (
-                <Link
-                  to="/add"
-                  className="btn-hero mt-2 min-h-[48px] text-sm"
-                >
-                  ✏️ Iets opschrijven
-                </Link>
-              )}
-            </div>
-          ) : (
-            <div className="relative mt-3 flex flex-col gap-3">
-              {groupedByMeal.map(({ meal, items }) => (
-                <section key={meal} aria-label={t(MEAL_LABELS[meal])}>
-                  <div className="pl-[66px] pr-4">
-                    <h3 className="font-handwriting inline-block -rotate-[0.6deg] text-xl font-bold text-[#0F172A] underline decoration-[#F59E0B] decoration-wavy decoration-2 underline-offset-4">
-                      {MEAL_EMOJI[meal]} {t(MEAL_LABELS[meal])}
-                    </h3>
-                  </div>
-
-                  <ul className="mt-1 flex flex-col">
-                    {items.map((entry, idx) => {
-                      const tilt = idx % 2 === 0 ? '-rotate-[0.4deg]' : 'rotate-[0.4deg]'
-                      return (
-                        <li
-                          key={entry.id}
-                          className="relative flex min-h-[36px] items-baseline py-1 pr-4"
-                        >
-                          {/* Time in left margin */}
-                          <span className="font-handwriting w-[50px] shrink-0 pr-1.5 text-right text-base font-bold text-stone-500">
-                            {formatTimeNL(entry.created_at)}
-                          </span>
-
-                          {/* Food name in blue pen ink */}
-                          <span
-                            className={`font-handwriting ml-4 min-w-0 flex-1 text-2xl font-bold leading-snug text-[#1E3A8A] ${tilt}`}
-                          >
-                            {entry.food_name || 'Maaltijd'}
-                            {entry.source === 'scan' && (
-                              <span
-                                className="ml-1.5 align-middle font-sans text-xs font-bold text-stone-500"
-                                title="Gescand"
-                              >
-                                📸
-                              </span>
-                            )}
-                          </span>
-
-                          {/* Parent-only handwritten protein amount */}
-                          {showNumbers && (
-                            <span className="font-handwriting ml-2 shrink-0 text-xl font-bold text-[#B91C1C]">
-                              {Number(entry.protein_grams).toFixed(1).replace('.', ',')} g
-                            </span>
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )}
-
-          {/* Superdrankjes handwritten checklist */}
-          <div className="relative mt-6 pl-[66px] pr-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-handwriting text-2xl font-bold text-[#1E3A8A]">
-                Superdrankjes:
-              </span>
-              <div className="flex items-center gap-1.5">
-                {Array.from({ length: Math.max(gear.potionTarget, potionsTaken) }).map(
-                  (_, i) => {
-                    const checked = i < potionsTaken
-                    return (
-                      <span
-                        key={i}
-                        className={`font-handwriting inline-flex h-7 w-7 items-center justify-center rounded-[4px] border-2 text-xl font-bold ${
-                          checked
-                            ? 'border-[#15803D] bg-[#DCFCE7] text-[#15803D]'
-                            : 'border-[#1E3A8A]/45 bg-white text-transparent'
-                        }`}
-                        aria-label={checked ? 'Gedronken' : 'Nog te drinken'}
-                      >
-                        ✓
+            <div className="relative">
+              {MEAL_ORDER.map((meal) => {
+                const items = entries.filter((e) => e.meal_type === meal)
+                if (items.length === 0) {
+                  if (!isToday) return null
+                  return (
+                    <p key={meal} className="flex min-h-9 pl-[66px] pr-4 lg:pl-[80px]">
+                      <span className="font-handwriting text-2xl leading-9 text-muted lg:text-[27px]">
+                        <Meal meal={meal} />: nog niks opgeschreven…
                       </span>
-                    )
-                  },
-                )}
-              </div>
-              <span className="font-handwriting text-xl font-bold text-stone-600">
-                ({potionsTaken}/{gear.potionTarget})
-              </span>
+                    </p>
+                  )
+                }
+                return (
+                  <ul key={meal} aria-label={MEAL_SHORT[meal]}>
+                    {items.map((entry, i) => (
+                      <li key={entry.id} className="flex min-h-9 items-start pr-4 lg:pr-8">
+                        <span className="w-[54px] shrink-0 pr-1.5 pt-px text-right text-xs font-extrabold leading-9 text-muted lg:w-[62px]">
+                          {logTime(entry)}
+                        </span>
+                        <span className={`font-handwriting ml-3 min-w-0 flex-1 text-2xl font-bold leading-9 lg:ml-[18px] lg:text-[27px] ${PEN}`}>
+                          {i === 0 && (
+                            <>
+                              <Meal meal={meal} />:{' '}
+                            </>
+                          )}
+                          {entry.food_name || 'iets lekkers'}
+                          {entry.source === 'scan' && (
+                            <ComicScanFrame className="ml-2 inline-block h-4 w-4 align-middle text-muted" />
+                          )}
+                        </span>
+                        {showNumbers && (
+                          <span className={`font-handwriting ml-2 shrink-0 text-2xl font-bold leading-9 ${RED_PEN}`}>
+                            {nl1(Number(entry.protein_grams))} g
+                          </span>
+                        )}
+                        {i === 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="ml-3 mt-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-comic-green"
+                          >
+                            <ComicCheck className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )
+              })}
+
+              {(entries.length > 0 || day.potions > 0 || isToday) && (
+                <p className="flex min-h-9 items-center gap-3 pl-[66px] pr-4 lg:pl-[80px]">
+                  <span className={`font-handwriting text-2xl font-bold leading-9 lg:text-[27px] ${PEN}`}>
+                    <span className="underline underline-offset-4">Superdrankje</span>: {day.potions} van de{' '}
+                    {gear.potionTarget} op
+                  </span>
+                </p>
+              )}
+              {!isToday && entries.length === 0 && (
+                <p className="font-handwriting pl-[66px] pr-4 text-2xl leading-9 text-muted lg:pl-[80px] lg:text-[27px]">
+                  Deze bladzijde is leeg gebleven.
+                </p>
+              )}
+
+              {showNumbers && entries.length > 0 && (
+                <p className={`font-handwriting mt-9 pl-[66px] pr-4 text-2xl font-bold leading-9 lg:pl-[80px] lg:text-[27px] ${RED_PEN}`}>
+                  Totaal: {nl1(total)} van {nl1(limit)} g eiwit ({gramsToPhe(total)} mg Phe)
+                </p>
+              )}
+              {note && (
+                <p className={`font-handwriting mt-9 -rotate-1 pl-[66px] pr-4 text-[27px] font-bold leading-9 lg:pl-[80px] lg:text-[30px] ${RED_PEN}`}>
+                  {note}
+                </p>
+              )}
+              {!openedByParent && (
+                <div className="ml-[66px] mr-4 mt-5 flex flex-wrap gap-3 lg:ml-[80px]">
+                  {isToday && nextMeal && (
+                    <Link
+                      to={`/add?meal=${nextMeal}`}
+                      className="comic-heading inline-flex min-h-[56px] items-center gap-2 rounded-[10px] border-[3px] border-ink bg-comic-yellow px-3.5 text-[19px] text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-px active:translate-y-px lg:px-6 lg:text-[24px]"
+                    >
+                      <ComicBolt className="h-6 w-6 shrink-0" />
+                      {WRITE_LABEL[nextMeal]}
+                    </Link>
+                  )}
+                  {entries.length > 0 && canFix(date, today) && (
+                    <button
+                      type="button"
+                      onClick={() => setFix({ kind: 'day', date })}
+                      className="inline-flex min-h-[56px] items-center gap-2 rounded-[10px] border-[3px] border-ink bg-white px-4 text-[15px] font-black text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-px active:translate-y-px"
+                    >
+                      <ComicPencil className="h-5 w-5 shrink-0" />
+                      Iets verbeteren
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
+
+            <nav
+              aria-label="Bladeren"
+              className="relative mt-auto flex items-center justify-between gap-2 px-3 pt-8 lg:pl-[80px] lg:pr-8"
+            >
+              <TurnButton label="Vorige dag" onClick={() => goTo(addDays(date, -1))}>
+                <ComicArrowLeft className="h-5 w-5" />
+                <span className="hidden capitalize min-[430px]:inline">{weekday(addDays(date, -1))}</span>
+              </TurnButton>
+              <label className="relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center text-[15px] font-black text-ink">
+                <span className="first-letter:uppercase">{isToday ? 'Vandaag' : weekday(date)}</span>
+                <span className="text-xs font-extrabold text-muted underline underline-offset-2">Kies een datum</span>
+                <input
+                  type="date"
+                  value={date}
+                  max={today}
+                  onChange={(e) => {
+                    if (e.target.value) goTo(e.target.value)
+                  }}
+                  aria-label="Kies een datum"
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                />
+              </label>
+              <TurnButton label="Volgende dag" disabled={isToday} onClick={() => goTo(addDays(date, 1))}>
+                <span className="hidden capitalize min-[430px]:inline">
+                  {isToday ? 'Morgen' : weekday(addDays(date, 1))}
+                </span>
+                <ComicArrowRight className="h-5 w-5" />
+              </TurnButton>
+            </nav>
           </div>
+        </article>
 
-          {/* Parent-only handwritten day total */}
-          {showNumbers && (
-            <div className="relative mt-4 pl-[66px] pr-4">
-              <div className="inline-flex flex-wrap items-baseline gap-2 border-t-2 border-dashed border-[#B91C1C]/45 pt-2">
-                <span className="font-handwriting text-2xl font-bold text-[#B91C1C]">
-                  Totaal: {totalGrams.toFixed(1).replace('.', ',')} /{' '}
-                  {limit.toFixed(1).replace('.', ',')} g eiwit
-                </span>
-                <span className="font-handwriting text-xl font-bold text-stone-600">
-                  (≈ {gramsToPhe(totalGrams)} mg Phe)
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Handwritten reward stamp in bottom-right corner */}
-          {(isComplete || dayEntries.length > 0) && (
-            <div className="relative mt-6 flex justify-end pr-5">
-              <div
-                className={`-rotate-6 rounded-[8px] border-[3px] px-3.5 py-1.5 font-display text-xs font-black uppercase tracking-wider shadow-comic-sm ${
-                  isComplete
-                    ? 'border-[#15803D] bg-[#DCFCE7] text-[#15803D]'
-                    : 'border-[#1E3A8A] bg-[#DBEAFE] text-[#1E3A8A]'
-                }`}
-              >
-                {parentApproved
-                  ? '✓ Afgetekend!'
-                  : isComplete
-                    ? '★ Topdag! ★'
-                    : '✓ Netjes opgeschreven!'}
-              </div>
-            </div>
-          )}
-        </div>
-      </motion.article>
+        <aside className="flex flex-col gap-5">
+          <StreakCard
+            streak={hero?.streak_current ?? 0}
+            shields={hero?.streak_shields ?? 0}
+            today={today}
+            entries={storeEntries}
+            gear={gear}
+            className=""
+          />
+          <Panel aria-label="Terugbladeren" className="p-4">
+            <h2 className="comic-heading text-[26px]">Terugbladeren</h2>
+            <ul className="mt-3 flex flex-col gap-2">
+              {Array.from({ length: DAYS_BACK + 1 }, (_, i) => addDays(today, -i))
+                .filter((iso) => iso !== date)
+                .slice(0, DAYS_BACK)
+                .map((iso) => {
+                  const state = dayState(iso, storeEntries)
+                  return (
+                    <li key={iso}>
+                      <button
+                        type="button"
+                        onClick={() => goTo(iso)}
+                        className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-[8px] px-3 text-left text-sm font-black transition active:translate-y-px ${
+                          state.stamps > 0
+                            ? 'border-[2.5px] border-ink bg-white text-ink'
+                            : 'border-[2.5px] border-dashed border-locked bg-white text-muted'
+                        }`}
+                      >
+                        <span className="first-letter:uppercase">{iso === today ? 'Vandaag' : formatDateNL(iso)}</span>
+                        {state.complete ? (
+                          <span className="shrink-0 rounded-[6px] border-2 border-ink bg-comic-green px-2 text-xs leading-5 text-ink">
+                            Vol
+                          </span>
+                        ) : (
+                          <span className="shrink-0 text-xs font-extrabold text-muted">
+                            {state.stamps > 0 ? `${state.stamps} van 4` : 'Lege bladzijde'}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  )
+                })}
+            </ul>
+          </Panel>
+        </aside>
+      </div>
     </div>
+  )
+}
+
+function Meal({ meal }: { meal: MealType }) {
+  return <span className="underline underline-offset-4">{MEAL_SHORT[meal]}</span>
+}
+
+/** Rubber stamp in red ink: stamps of the day, or a full page. */
+function Stamp({ count, complete }: { count: number; complete: boolean }) {
+  return (
+    <span
+      className={`comic-heading -mt-1 flex h-[84px] w-[84px] shrink-0 rotate-[9deg] flex-col items-center justify-center rounded-full border-[3px] border-double text-center lg:h-[92px] lg:w-[92px] ${
+        complete ? 'border-green-text text-green-text' : 'border-red-text text-red-text'
+      }`}
+    >
+      <span className="text-[25px]">{complete ? 'Vol!' : `${count} / 4`}</span>
+      <span className="mt-0.5 text-[13px]">{complete ? 'Topdag' : 'stempels'}</span>
+    </span>
+  )
+}
+
+function TurnButton({
+  label,
+  disabled = false,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex h-12 min-w-[48px] items-center justify-center gap-1.5 rounded-[8px] bg-[#FFFDF4] px-3 text-[15px] font-black transition active:translate-y-px ${
+        disabled ? 'border-[2.5px] border-dashed border-locked text-muted' : 'border-[2.5px] border-ink text-ink'
+      }`}
+    >
+      {children}
+    </button>
   )
 }

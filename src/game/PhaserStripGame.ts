@@ -16,6 +16,10 @@ export function mountStripGame(
     width: 390,
     height: 480,
     backgroundColor: '#FFFFFF',
+    // One texture per batch, as Phaser already does on phones and iPads. With
+    // more it compares an interpolated texture number exactly, and on a computer
+    // parts of every tilted figure stay away.
+    render: { maxTextures: 1 },
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,

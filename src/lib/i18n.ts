@@ -45,7 +45,7 @@ const nl = {
   'add.foodName': 'Wat heb je gegeten?',
   'add.grams': 'Brandstof (gram)',
   'add.mealType': 'Welke missie?',
-  'add.log': 'Loggen! ⚡',
+  'add.log': 'Loggen!',
   'add.servings': 'porties',
   'add.perServing': 'per portie',
   'add.per100': 'per 100 g',
@@ -73,7 +73,7 @@ const nl = {
   'settings.limit': 'Dagelijks brandstof-budget (gram eiwit)',
   'settings.family': 'Team',
   'settings.language': 'Taal',
-  'settings.export': 'Exporteer CSV (voor de diëtist)',
+  'settings.export': 'Dagboek exporteren',
   'settings.logout': 'Uitloggen',
   'settings.largeText': 'Grote letters',
   'settings.notifications': 'Meldingen',
@@ -117,7 +117,7 @@ const en: Partial<Record<StringKey, string>> = {
   'add.foodName': 'What did you eat?',
   'add.grams': 'Fuel (grams of protein)',
   'add.mealType': 'Which mission?',
-  'add.log': 'Log it! ⚡',
+  'add.log': 'Log it!',
   'add.servings': 'servings',
   'add.perServing': 'per serving',
   'add.per100': 'per 100 g',
@@ -142,7 +142,7 @@ const en: Partial<Record<StringKey, string>> = {
   'settings.limit': 'Daily fuel budget (grams of protein)',
   'settings.family': 'Team',
   'settings.language': 'Language',
-  'settings.export': 'Export CSV (for the dietitian)',
+  'settings.export': 'Export the diary',
   'settings.logout': 'Log out',
   'settings.largeText': 'Large text',
   'settings.notifications': 'Notifications',
@@ -171,6 +171,17 @@ export const MEAL_LABELS: Record<string, StringKey> = {
   dinner: 'meal.dinner',
   snack: 'meal.snack',
 }
+
+/** Short everyday names, used wherever a moment is picked or stamped. */
+export const MEAL_SHORT: Record<string, string> = {
+  breakfast: 'Ontbijt',
+  lunch: 'Middag',
+  snack: 'Tussendoor',
+  dinner: 'Avondeten',
+}
+
+/** Order of the day. */
+export const MEAL_ORDER = ['breakfast', 'lunch', 'snack', 'dinner'] as const
 
 export const MEAL_EMOJI: Record<string, string> = {
   breakfast: '☀️',

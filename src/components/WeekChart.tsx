@@ -1,125 +1,150 @@
-import {
-  Bar,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
-import type { FoodEntry } from '@/lib/backend'
-import { addDays, formatShortNL, todayISO } from '@/lib/dates'
-import { dayTotal, ZONE_COLORS, zoneFor } from '@/lib/gamification'
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { formatDateNL, formatShortNL } from '@/lib/dates'
+import { nl1, nlShort } from '@/lib/format'
+import { gramsToPhe } from '@/lib/gamification'
+import type { TrendDay } from '@/lib/parentInsights'
 
-interface Props {
-  entries: FoodEntry[]
+const describe = (d: TrendDay): string =>
+  d.state === 'before'
+    ? 'nog niet begonnen'
+    : d.state === 'none'
+      ? d.isToday
+        ? 'nog niets gelogd'
+        : 'niet gelogd'
+      : `${nl1(d.total)} g eiwit, ${gramsToPhe(d.total)} mg Phe${d.isToday ? ' tot nu toe' : ''}`
+
+/**
+ * Protein per day against the day budget. The whole plot is one control:
+ * slide a finger over it, or use the arrow keys, to read any day. The value
+ * of the chosen day is always written out below the bars.
+ */
+export function WeekChart({
+  days,
+  limit,
+  onOpen,
+}: {
+  days: TrendDay[]
   limit: number
-  days: number
-}
+  onOpen?: (date: string) => void
+}) {
+  const plot = useRef<HTMLDivElement>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const top = useMemo(() => Math.max(limit * 1.3, ...days.map((d) => d.total * 1.04)), [days, limit])
 
-/** Daily protein bars + rolling average line vs. the limit (comic ink contrast). */
-export function WeekChart({ entries, limit, days }: Props) {
-  const today = todayISO()
-  const data = Array.from({ length: days }, (_, i) => {
-    const date = addDays(today, -(days - 1 - i))
-    const total = Math.round(dayTotal(entries, date) * 10) / 10
-    return {
-      date,
-      label: formatShortNL(date),
-      total,
-      color: ZONE_COLORS[zoneFor(total, limit)],
-    }
-  }).map((d, i, arr) => {
-    const window = arr.slice(Math.max(0, i - 6), i + 1)
-    const avg = window.reduce((s, x) => s + x.total, 0) / window.length
-    return { ...d, avg: Math.round(avg * 10) / 10 }
-  })
+  const found = days.findIndex((d) => d.date === picked)
+  const index = found >= 0 ? found : days.length - 1
+  const day = days[index]
+  if (!day) return null
+
+  const pick = (i: number) => setPicked(days[Math.min(days.length - 1, Math.max(0, i))].date)
+
+  function onPointer(e: PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== 'mouse' && e.type === 'pointermove' && e.buttons === 0) return
+    const box = plot.current!.getBoundingClientRect()
+    pick(Math.floor(((e.clientX - box.left) / box.width) * days.length))
+  }
+
+  function onKey(e: KeyboardEvent) {
+    const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -7, PageUp: 7 }[e.key]
+    if (e.key === 'Home') pick(0)
+    else if (e.key === 'End') pick(days.length - 1)
+    else if (step) pick(index + step)
+    else return
+    e.preventDefault()
+  }
+
+  const gap = days.length > 14 ? 'gap-[3px]' : days.length > 7 ? 'gap-2' : 'gap-4'
+  const middle = Math.floor((days.length - 1) / 2)
 
   return (
-    <div
-      className="h-56 w-full"
-      role="img"
-      aria-label={`Grafiek van eiwit-inname per dag over ${days} dagen`}
-    >
-      <ResponsiveContainer>
-        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-          <CartesianGrid stroke="rgba(20,20,20,0.12)" vertical={false} />
-          <XAxis
-            dataKey="label"
-            tick={{ fill: '#141414', fontSize: 10, fontWeight: 700 }}
-            tickLine={false}
-            axisLine={{ stroke: '#141414', strokeWidth: 2 }}
-            interval={days > 14 ? 4 : 1}
-          />
-          <YAxis
-            tick={{ fill: '#141414', fontSize: 10, fontWeight: 700 }}
-            tickLine={false}
-            axisLine={false}
-            domain={[0, Math.max(limit * 1.4, 10)]}
-          />
-          <Tooltip
-            cursor={{ fill: 'rgba(255,214,10,0.2)' }}
-            contentStyle={{
-              background: '#FFFFFF',
-              border: '3px solid #141414',
-              borderRadius: 8,
-              boxShadow: '3px 3px 0px #141414',
-              color: '#141414',
-              fontSize: 12,
-              fontWeight: 700,
-            }}
-            formatter={(value: number, name: string) => [
-              `${String(value).replace('.', ',')} g`,
-              name === 'total' ? 'eiwit' : 'gemiddelde (7d)',
-            ]}
-            labelFormatter={(label) => String(label)}
-          />
-          <ReferenceLine
-            y={limit}
-            stroke="#E62E2D"
-            strokeWidth={2}
-            strokeDasharray="6 4"
-            label={{ value: 'budget', fill: '#E62E2D', fontSize: 10, fontWeight: 800, position: 'right' }}
-          />
-          <Bar
-            dataKey="total"
-            radius={[4, 4, 0, 0]}
-            isAnimationActive={false}
-            fill="#2ECC71"
-            shape={(props: unknown) => {
-              const p = props as {
-                x: number
-                y: number
-                width: number
-                height: number
-                payload: { color: string }
-              }
-              return (
-                <rect
-                  x={p.x}
-                  y={p.y}
-                  width={p.width}
-                  height={Math.max(p.height, 0)}
-                  rx={3}
-                  fill={p.payload.color}
-                  stroke="#141414"
-                  strokeWidth={p.height > 1 ? 1.5 : 0}
+    <div>
+      <div className="relative h-[150px]">
+        <span
+          aria-hidden="true"
+          className="absolute left-0 translate-y-1/2 text-[13px] font-black text-red-text"
+          style={{ bottom: `${(limit / top) * 100}%` }}
+        >
+          {nlShort(limit)} g
+        </span>
+        <div
+          ref={plot}
+          role="slider"
+          tabIndex={0}
+          aria-label="Eiwit per dag, kies een dag"
+          aria-valuemin={1}
+          aria-valuemax={days.length}
+          aria-valuenow={index + 1}
+          aria-valuetext={`${formatDateNL(day.date)}: ${describe(day)}`}
+          onPointerDown={onPointer}
+          onPointerMove={onPointer}
+          onKeyDown={onKey}
+          className={`absolute inset-y-0 left-[34px] right-0 flex cursor-pointer touch-pan-y items-end border-b-2 border-ink ${gap}`}
+        >
+          {days.map((d, i) => (
+            <span
+              key={d.date}
+              data-day={d.date}
+              data-state={d.state}
+              className={`flex h-full min-w-0 flex-1 items-end justify-center rounded-t-[4px] ${
+                i === index ? 'bg-paper-warm' : ''
+              }`}
+            >
+              {d.state === 'none' ? (
+                <span className="h-2 w-full max-w-[26px] rounded-t-[3px] border-2 border-b-0 border-dashed border-muted" />
+              ) : d.state === 'before' ? null : (
+                <span
+                  className={`w-full max-w-[26px] rounded-t-[4px] border-b-0 border-ink ${
+                    days.length > 14 ? 'border-[1.5px]' : 'border-2'
+                  } ${d.state === 'over' ? 'bg-night' : 'bg-comic-green'} ${d.isToday ? 'hatched' : ''}`}
+                  style={{ height: `max(5px, ${(d.total / top) * 100}%)` }}
                 />
-              )
-            }}
-          />
-          <Line
-            type="monotone"
-            dataKey="avg"
-            stroke="#141414"
-            strokeWidth={2.5}
-            dot={false}
-            isAnimationActive={false}
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
+              )}
+            </span>
+          ))}
+        </div>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[34px] right-0 border-t-2 border-dashed border-red-text"
+          style={{ bottom: `${(limit / top) * 100}%` }}
+        />
+      </div>
+
+      <div aria-hidden="true" className="relative mt-1.5 flex justify-between pl-[34px] text-xs font-extrabold leading-4 text-muted">
+        <span>{formatShortNL(days[0].date)}</span>
+        <span>{formatShortNL(days[middle].date)}</span>
+        <span>vandaag</span>
+      </div>
+
+      <div className="mt-2 flex min-h-[48px] items-center justify-between gap-3 rounded-[8px] bg-paper-calm pl-3 text-[13px] leading-[17px]">
+        <p className="min-w-0 py-1.5">
+          <span className="block font-black first-letter:uppercase">{formatDateNL(day.date)}</span>
+          <span className="block font-bold text-muted">{describe(day)}</span>
+        </p>
+        {onOpen && day.state !== 'before' && (
+          <button
+            type="button"
+            onClick={() => onOpen(day.date)}
+            className="min-h-[48px] shrink-0 px-3.5 text-[13px] font-black underline underline-offset-4"
+          >
+            Open dag
+          </button>
+        )}
+      </div>
+
+      <ul className="mt-2.5 flex flex-wrap gap-x-3.5 gap-y-1 text-xs font-extrabold leading-4">
+        <Key box="border-ink bg-comic-green">Binnen budget</Key>
+        <Key box="border-ink bg-night">Erboven</Key>
+        <Key box="border-dashed border-muted">Niet gelogd</Key>
+      </ul>
     </div>
+  )
+}
+
+function Key({ box, children }: { box: string; children: string }) {
+  return (
+    <li className="flex items-center gap-1.5">
+      <span aria-hidden="true" className={`h-3 w-3 rounded-[2px] border-2 ${box}`} />
+      {children}
+    </li>
   )
 }

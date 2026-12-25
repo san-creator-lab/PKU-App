@@ -230,7 +230,7 @@ begin
   if n < 50 then raise exception 'expected >= 50 seeded foods, got %', n; end if;
   raise notice 'OK: % seeded foods readable by authenticated users', n;
 end $$;
-psql:scripts/db/rls-proof.sql:214: NOTICE:  OK: 57 seeded foods readable by authenticated users
+psql:scripts/db/rls-proof.sql:214: NOTICE:  OK: 138 seeded foods readable by authenticated users
 DO
 do $$
 begin

@@ -1,157 +1,173 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useAppStore } from '@/hooks/useAppStore'
-import { backend, type FoodEntry } from '@/lib/backend'
-import { addDays, formatDateNL, formatTimeNL, todayISO } from '@/lib/dates'
+import { ComicArrowLeft, ComicDocument, ComicPencil, ComicSearch } from '@/components/ComicIcons'
+import { EntryTable } from '@/components/hq/EntryTable'
+import { ExportSheet } from '@/components/hq/ExportSheet'
+import { hqButton } from '@/components/hq/hqButton'
+import { HqButton, Segments } from '@/components/hq/kit'
+import { ParentSheet, type SheetView } from '@/components/hq/ParentSheet'
+import { Panel } from '@/components/ui'
+import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
+import type { FoodEntry } from '@/lib/backend'
+import { formatDateNL, lastDays, todayISO } from '@/lib/dates'
+import { nl1 } from '@/lib/format'
 import { gramsToPhe } from '@/lib/gamification'
-import { MEAL_EMOJI, t } from '@/lib/i18n'
+import { t } from '@/lib/i18n'
+import { byTime } from '@/lib/plate'
 
-/** Full chronological meal history with date filter + search. */
+const PRESETS = [
+  { value: 14, label: '14 dagen' },
+  { value: 30, label: '30 dagen' },
+  { value: 90, label: '90 dagen' },
+] as const
+
+/** Full history of logs, day by day, with a period and a search box. */
 export function HistoryScreen() {
   const familyProfiles = useAppStore((s) => s.familyProfiles)
-  const deleteEntry = useAppStore((s) => s.deleteEntry)
+  const myProfile = useAppStore((s) => s.myProfile)
   const storeEntries = useAppStore((s) => s.entries)
+  const loadEntries = useAppStore((s) => s.loadEntries)
+  const limit = Number(heroProfileOf({ familyProfiles, myProfile })?.daily_protein_limit ?? 8)
 
-  const [from, setFrom] = useState(addDays(todayISO(), -14))
-  const [to, setTo] = useState(todayISO())
+  const today = todayISO()
+  const [from, setFrom] = useState(lastDays(14, today).from)
+  const [to, setTo] = useState(today)
   const [search, setSearch] = useState('')
   const [fetched, setFetched] = useState<FoodEntry[] | null>(null)
   const [loading, setLoading] = useState(false)
+  const [version, setVersion] = useState(0)
+  const [sheet, setSheet] = useState<SheetView | null>(null)
+  const [exporting, setExporting] = useState(false)
 
-  // Fetch the requested range directly from the backend so parents can go
-  // beyond the store's rolling 60-day window.
+  // Straight from the backend, so parents can go beyond the 60 days in memory.
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    backend
-      .listEntries(from, to)
-      .then((rows) => {
-        if (!cancelled) setFetched(rows)
-      })
-      .catch(() => {
-        if (!cancelled) setFetched(null) // fall back to store window
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+    void loadEntries(from, to).then((r) => {
+      if (cancelled) return
+      setFetched(r.entries)
+      setLoading(false)
+    })
     return () => {
       cancelled = true
     }
-  }, [from, to, storeEntries.length])
+  }, [loadEntries, from, to, storeEntries.length, version])
 
   const entries = fetched ?? storeEntries.filter((e) => e.date >= from && e.date <= to)
 
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase()
-    const filtered = entries.filter(
-      (e) => !q || e.food_name.toLowerCase().includes(q),
-    )
     const byDate = new Map<string, FoodEntry[]>()
-    for (const e of filtered) {
-      const list = byDate.get(e.date) ?? []
-      list.push(e)
-      byDate.set(e.date, list)
+    for (const e of entries) {
+      if (q && !e.food_name.toLowerCase().includes(q)) continue
+      byDate.set(e.date, [...(byDate.get(e.date) ?? []), e])
     }
     return [...byDate.entries()]
       .sort((a, b) => b[0].localeCompare(a[0]))
-      .map(([date, list]) => ({
+      .map(([date, rows]) => ({
         date,
-        list: list.sort((a, b) => b.created_at.localeCompare(a.created_at)),
-        total: list.reduce((s, e) => s + Number(e.protein_grams), 0),
+        rows: rows.sort(byTime),
+        total: rows.reduce((sum, e) => sum + Number(e.protein_grams), 0),
       }))
   }, [entries, search])
 
-  const nameOf = (id: string) =>
-    familyProfiles.find((p) => p.id === id)?.display_name ?? '?'
+  const nameOf = (id: string) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
+  const preset = to === today ? (PRESETS.find((p) => from === lastDays(p.value, today).from)?.value ?? 0) : 0
+  const field = 'mt-1.5 h-12 w-full rounded-[8px] border-2 border-ink bg-white px-3 text-base font-extrabold text-ink'
 
   return (
-    <div className="flex flex-col gap-3 p-4 pt-6">
-      <header className="flex items-center gap-3">
-        <Link to="/hq" className="text-2xl" aria-label={t('common.back')}>←</Link>
-        <h1 className="font-display text-3xl">Geschiedenis 📜</h1>
+    <div className="flex flex-col gap-4 p-4 pt-5 lg:px-7 lg:pt-6">
+      <header className="flex min-h-[52px] items-center gap-3 lg:min-h-[60px]">
+        <Link to="/hq" className={`${hqButton()} w-12 shrink-0 !px-0 lg:hidden`} aria-label={t('common.back')}>
+          <ComicArrowLeft className="h-6 w-6" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="comic-heading text-[30px] lg:text-[34px]">Geschiedenis</h1>
+          <p className="mt-1.5 text-sm font-extrabold leading-[18px] text-muted">
+            {grouped.length} {grouped.length === 1 ? 'dag' : 'dagen'} met logs
+          </p>
+        </div>
+        <HqButton onClick={() => setExporting(true)} aria-label="Dagboek exporteren" className="shrink-0 !px-3 lg:!px-4">
+          <ComicDocument className="h-5 w-5 shrink-0" />
+          <span className="min-[430px]:hidden">Export</span>
+          <span className="hidden min-[430px]:inline">Exporteren</span>
+        </HqButton>
       </header>
 
-      <div className="grid grid-cols-2 gap-2">
+      <Panel mode="parent" className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)] lg:items-end">
+        <Segments
+          label="Periode"
+          options={PRESETS}
+          value={preset as 14 | 30 | 90}
+          onChange={(n) => {
+            setFrom(lastDays(n).from)
+            setTo(todayISO())
+          }}
+          className="col-span-2 lg:col-span-1"
+        />
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="h-from">
+          <label className="log-label block" htmlFor="h-from">
             Vanaf
           </label>
-          <input id="h-from" type="date" className="input-hero" value={from}
-            max={to} onChange={(e) => setFrom(e.target.value)} />
+          <input id="h-from" type="date" className={field} value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-slate-300" htmlFor="h-to">
+          <label className="log-label block" htmlFor="h-to">
             Tot en met
           </label>
-          <input id="h-to" type="date" className="input-hero" value={to}
-            min={from} max={todayISO()} onChange={(e) => setTo(e.target.value)} />
+          <input id="h-to" type="date" className={field} value={to} min={from} max={today} onChange={(e) => e.target.value && setTo(e.target.value)} />
         </div>
-      </div>
+        <div className="relative col-span-2 lg:col-span-1">
+          <ComicSearch className="pointer-events-none absolute bottom-[14px] left-3.5 h-5 w-5" />
+          <input
+            className={`${field} !mt-0 !pl-11`}
+            type="search"
+            placeholder="Zoek op eten"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Zoek in de geschiedenis"
+          />
+        </div>
+      </Panel>
 
-      <input
-        className="input-hero"
-        type="search"
-        placeholder="Zoek in de geschiedenis…"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        aria-label="Zoek in de geschiedenis"
-      />
+      {loading && !fetched && <p className="py-6 text-center text-sm font-extrabold text-muted">{t('common.loading')}</p>}
 
-      {loading && <p className="text-center text-sm text-slate-400">{t('common.loading')}</p>}
-
-      {grouped.map(({ date, list, total }) => (
-        <section key={date} aria-label={formatDateNL(date)}>
-          <div className="mb-1 flex items-baseline justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-lg capitalize">{formatDateNL(date)}</h2>
-              <Link
-                to={`/schrift/${date}?ouders=1`}
-                className="rounded-[5px] border-2 border-ink bg-[#FFFDF4] px-2 py-0.5 font-display text-[11px] font-black text-ink shadow-comic-sm"
-              >
-                📓 Schrift
+      <div className="grid items-start gap-4 min-[1180px]:grid-cols-2">
+        {grouped.map(({ date, rows, total }) => (
+          <Panel key={date} mode="parent" aria-label={formatDateNL(date)} className="px-4 pb-1.5 pt-3">
+            <div className="mb-1.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-black leading-[22px] first-letter:uppercase">{formatDateNL(date)}</h2>
+                <p className="text-xs font-bold leading-4 text-muted">
+                  {nl1(total)} g · ≈ {gramsToPhe(total)} mg Phe
+                  {!search && total > limit && ' · boven budget'}
+                </p>
+              </div>
+              <Link to={`/schrift/${date}?ouders=1`} className={`${hqButton()} shrink-0 !px-3 !text-[13px]`}>
+                <ComicPencil className="h-[18px] w-[18px]" />
+                Schrift
               </Link>
             </div>
-            <span className="text-sm font-semibold text-electric-400">
-              {total.toFixed(1).replace('.', ',')} g{' '}
-              <span className="text-xs font-normal text-slate-400">
-                (≈ {gramsToPhe(total)} mg Phe)
-              </span>
-            </span>
-          </div>
-          <ul className="glass-card divide-y divide-white/5">
-            {list.map((e) => (
-              <li key={e.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-                <span className="w-11 shrink-0 tabular-nums text-slate-400">
-                  {formatTimeNL(e.created_at)}
-                </span>
-                <span aria-hidden="true">{MEAL_EMOJI[e.meal_type]}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{e.food_name || '—'}</span>
-                  <span className="text-[11px] text-slate-500">
-                    {e.source === 'scan' ? '📸 gescand · ' : ''}door {nameOf(e.logged_by)}
-                  </span>
-                </span>
-                <span className="font-semibold text-electric-400">
-                  {Number(e.protein_grams).toFixed(1).replace('.', ',')} g
-                </span>
-                <button
-                  className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:text-hero-400"
-                  onClick={() => void deleteEntry(e.id)}
-                  aria-label={`Verwijder ${e.food_name || 'invoer'} van ${date}`}
-                >
-                  🗑️
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+            <EntryTable
+                narrow
+              entries={rows}
+              caption={`Logs van ${formatDateNL(date)}`}
+              nameOf={nameOf}
+              onEdit={(entry) => setSheet({ kind: 'edit', entry })}
+              totalLabel={search ? 'Totaal gevonden' : 'Totaal'}
+            />
+          </Panel>
+        ))}
+      </div>
 
       {!loading && grouped.length === 0 && (
-        <p className="glass-card p-6 text-center text-slate-400">
-          Geen invoer gevonden in deze periode.
+        <p className="rounded-[12px] border-2 border-dashed border-locked bg-white px-4 py-10 text-center text-sm font-extrabold text-muted">
+          {search ? `Niets gevonden voor “${search.trim()}”.` : 'Geen logs in deze periode.'}
         </p>
       )}
+
+      <ExportSheet open={exporting} onClose={() => setExporting(false)} initial={{ from, to }} />
+      <ParentSheet view={sheet} onView={setSheet} onChanged={() => setVersion((v) => v + 1)} />
     </div>
   )
 }

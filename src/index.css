@@ -55,13 +55,22 @@
     color: #141414;
   }
 
-  /* Bold comic-book italic uppercase headline */
+  /* Bold comic-book italic uppercase headline (Barlow Condensed 900) */
   .comic-heading {
-    font-family: 'Nunito', 'Fredoka', system-ui, sans-serif;
+    font-family: 'Barlow Condensed', 'Nunito', system-ui, sans-serif;
     font-weight: 900;
     font-style: italic;
     text-transform: uppercase;
+    line-height: 1;
     letter-spacing: 0.02em;
+  }
+
+  /* Straight condensed numbers for parent HQ */
+  .parent-num {
+    font-family: 'Barlow Condensed', 'Nunito', system-ui, sans-serif;
+    font-weight: 800;
+    font-style: normal;
+    line-height: 1;
   }
 
   .btn-hero {
@@ -80,6 +89,22 @@
     @apply block w-full rounded-hero border-[3px] border-ink bg-white px-4 py-3 font-semibold text-lg text-ink placeholder:text-stone-400 focus:bg-paper focus:outline-none;
     min-height: 48px;
     box-shadow: inset 2px 2px 0px rgba(20, 20, 20, 0.06);
+  }
+
+  /* Small capital label above a control */
+  .log-label {
+    @apply text-xs font-black uppercase leading-[18px] tracking-[0.06em] text-ink;
+  }
+
+  /* Scroll area with room for hard shadows on both sides */
+  .log-scroll {
+    margin-inline: -6px;
+    padding-inline: 6px;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .log-scroll::-webkit-scrollbar {
+    display: none;
   }
 
   .safe-bottom {
@@ -112,4 +137,200 @@
 .text-slate-400,
 .text-slate-500 {
   color: #57534e !important;
+}
+
+/* Drawn hero: calm idle life. All of it stops with reduced motion (see base layer). */
+.hero-figure .hf-body {
+  animation: hf-breathe 2.8s ease-in-out infinite;
+}
+.hero-figure .hf-cape {
+  transform-origin: 124px 156px;
+  animation: hf-cape 3.4s ease-in-out infinite;
+}
+.hero-figure .hf-eyes {
+  transform-origin: 124px 99px;
+  animation: hf-blink 4.6s infinite;
+}
+.hero-figure .hf-knot {
+  transform-origin: 172px 78px;
+  animation: hf-cape 1.6s ease-in-out infinite;
+}
+.hero-figure .hf-forearm {
+  transform-origin: 48px 152px;
+}
+.hero-figure.hf-waving .hf-forearm {
+  animation: hf-wave 0.62s ease-in-out 5 alternate;
+}
+.hf-pet {
+  animation: hf-float 2.1s ease-in-out infinite;
+}
+.hf-spin-slow {
+  animation: hf-spin 26s linear infinite;
+}
+.hf-flicker {
+  animation: hf-flicker 1.3s steps(1) infinite;
+}
+@keyframes hf-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes hf-cape {
+  0%,
+  100% {
+    transform: skewX(-1.6deg);
+  }
+  50% {
+    transform: skewX(2deg) scaleY(1.01);
+  }
+}
+@keyframes hf-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes hf-wave {
+  from {
+    transform: rotate(-16deg);
+  }
+  to {
+    transform: rotate(9deg);
+  }
+}
+@keyframes hf-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+@keyframes hf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hf-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.15;
+  }
+  55% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.35;
+  }
+}
+
+/* Ring on the close button that shows how long the celebration stays. */
+.reward-countdown {
+  animation: reward-countdown linear forwards;
+}
+@keyframes reward-countdown {
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+
+/* Scanner: yellow line that sweeps the visor, and three waiting dots. */
+.scan-line {
+  position: absolute;
+  inset-inline: 10px;
+  top: 50%;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffd60a;
+  box-shadow: 0 0 14px rgba(255, 214, 10, 0.75);
+  animation: scan-line 2.2s ease-in-out infinite alternate;
+}
+@keyframes scan-line {
+  from {
+    top: 8%;
+  }
+  to {
+    top: 90%;
+  }
+}
+.scan-dots {
+  display: flex;
+  gap: 10px;
+}
+.scan-dots > span {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #141414;
+  border-radius: 50%;
+  background: #ffd60a;
+  animation: scan-dot 0.9s ease-in-out infinite;
+}
+.scan-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.scan-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes scan-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-14px);
+  }
+}
+
+/* Team code: ring around the box where the next digit lands. */
+.peer:focus ~ .group .code-next {
+  box-shadow: 0 0 0 4px #ffd60a;
+}
+.peer:focus-visible ~ .group > span {
+  border-color: #141414;
+}
+
+/* Today in the trend: still running, so the bar is striped. */
+.hatched {
+  background-image: repeating-linear-gradient(135deg, transparent 0 4px, #fff 4px 8px);
+}
+
+/* Diary export: the pages of the report are printed, and nothing else. */
+.print-paper {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  body:has(> .print-paper) {
+    background: #fff;
+  }
+  body:has(> .print-paper) > *:not(.print-paper) {
+    display: none !important;
+  }
+  .print-paper {
+    display: block;
+  }
+  .print-page {
+    width: 210mm;
+    height: 296.5mm; /* a hair short, or some printers add an empty page */
+    break-after: page;
+  }
+  .print-page:last-child {
+    break-after: auto;
+  }
 }

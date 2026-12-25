@@ -1,5 +1,7 @@
 import type { Profile } from './backend/types'
 import { todayISO } from './dates'
+import { readPlan, type PlanBook } from './dayPlan'
+import { readMeals, type TeamMeal } from './teamMeals'
 
 /**
  * Hero economy: coins (spendable), game tokens (arcade plays, earned by
@@ -13,6 +15,8 @@ import { todayISO } from './dates'
 
 export const COINS = {
   LOG_BASE: 5,
+  /** For every extra product on a plate, up to `PLATE_EXTRAS`. */
+  PLATE_ITEM: 3,
   SOLO_HERO_BONUS: 3,
   COMBO_2: 2,
   COMBO_3: 5,
@@ -30,6 +34,8 @@ export const COINS = {
   POTION_ALL_BONUS: 10,
 } as const
 
+/** Writing down a whole plate pays, but a longer list does not keep paying. */
+export const PLATE_EXTRAS = 2
 export const MAX_TOKENS = 5
 export const MAX_SHIELDS = 2
 export const DEFAULT_POTION_TARGET = 2
@@ -87,6 +93,12 @@ export interface Gear {
   /** Compact per-day history (last 60 days) for fair logstreak evaluation & parent sign-off. */
   dailyLog: Record<string, DayLogMeta>
   stats: GearStats
+  /** Meals laid out for later (`lib/dayPlan`), on the profile of who made them. */
+  plan?: PlanBook
+  /** Logs a parent has looked at and found right. */
+  checked?: string[]
+  /** Named meals of the family (`lib/teamMeals`), on the profile of who saved them. */
+  meals?: TeamMeal[]
 }
 
 /** Keep at most the most recent 60 ISO date entries in dailyLog. */
@@ -175,6 +187,9 @@ export function parseGear(profile: Profile | null): Gear {
       jumpHiscore: Number(raw.stats?.jumpHiscore) || 0,
       potionsTotal: Number(raw.stats?.potionsTotal) || 0,
     },
+    ...(raw.plan ? { plan: readPlan(raw.plan) } : {}),
+    ...(Array.isArray(raw.checked) ? { checked: raw.checked.filter((id) => typeof id === 'string') } : {}),
+    ...(Array.isArray(raw.meals) ? { meals: readMeals(raw.meals) } : {}),
   }
 }
 
@@ -207,7 +222,7 @@ export const SHOP_ITEMS: ShopItem[] = [
   { id: 'helm_ruimte', slot: 'helmet', name: 'Ruimtehelm', description: 'Klaar voor missies buiten de dampkring.', emoji: '🚀', price: 200 },
   { id: 'helm_kroon', slot: 'helmet', name: 'Heldenkroon', description: 'Gouden kroon met edelsteen voor echte legendes.', emoji: '👑', price: 220 },
   // capes
-  { id: 'cape_geel', slot: 'cape', name: 'Gouden cape', description: 'De klassieker (vanaf level 5).', emoji: '🌟', price: 0, free: true },
+  { id: 'cape_geel', slot: 'cape', name: 'Gouden cape', description: 'Glanst als de zon.', emoji: '🌟', price: 0, free: true },
   { id: 'cape_rood', slot: 'cape', name: 'Rode cape', description: 'Wappert extra stoer in de wind.', emoji: '🎈', price: 80 },
   { id: 'cape_sterren', slot: 'cape', name: 'Sterrencape', description: 'Een stukje sterrenhemel op je rug.', emoji: '✨', price: 180 },
   { id: 'cape_plasma', slot: 'cape', name: 'Plasma-cape', description: 'Kleurrijke neon-energie die achter je aan zweeft.', emoji: '🌈', price: 200 },

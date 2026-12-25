@@ -1,12 +1,16 @@
 import type { FoodEntry, Profile } from './backend/types'
 import { addDays, weekStartISO } from './dates'
 import { COINS, streakMultiplier, type Gear } from './economy'
+import { isFruit } from './foodKind'
+import { parseEntryName, perPlate } from './plate'
 
 // -- XP -----------------------------------------------------------------
 
 export const XP = {
   LOG_MEAL: 10,
   SCAN_LABEL: 15,
+  /** For every extra product on a plate, up to `PLATE_EXTRAS`. */
+  PLATE_ITEM: 4,
   COMPLETE_LOG_DAY: 50,
   /** @deprecated Use COMPLETE_LOG_DAY — streaks reward complete logging, never eating less. */
   UNDER_LIMIT_DAY: 50,
@@ -29,7 +33,7 @@ export function xpProgressInLevel(xp: number): { current: number; needed: number
 /** Avatar gear unlocked at each level tier (visual evolution). */
 export const AVATAR_STAGES = [
   { level: 1, key: 'basis', label: 'Basis-held' },
-  { level: 5, key: 'cape', label: 'Cape' },
+  { level: 5, key: 'cape', label: 'Lange cape' },
   { level: 10, key: 'masker', label: 'Masker-upgrade' },
   { level: 15, key: 'schild', label: 'Schild' },
   { level: 20, key: 'pantser', label: 'Power-pantser' },
@@ -89,6 +93,14 @@ export function isCompleteLogDay(params: {
   const potionsOk =
     params.potionTarget <= 0 || params.potionsTaken >= params.potionTarget
   return mealsOk && potionsOk
+}
+
+/**
+ * The same rule for the diary as it is stored: products that were logged
+ * together on one plate are one log. Use this one in the app.
+ */
+export function isDayComplete(params: Parameters<typeof isCompleteLogDay>[0]): boolean {
+  return isCompleteLogDay({ ...params, entries: perPlate(params.entries.filter((e) => e.date === params.date)) })
 }
 
 export interface StreakEvaluationResult {
@@ -156,7 +168,7 @@ export function computeStreakEvaluation(params: {
     const meta = gear.dailyLog[cursor]
     const potionsTaken =
       meta?.potions ?? (gear.daily.date === cursor ? gear.daily.potionsTaken : 0)
-    const complete = isCompleteLogDay({
+    const complete = isDayComplete({
       entries,
       date: cursor,
       potionsTaken,
@@ -209,6 +221,36 @@ export function computeStreakEvaluation(params: {
     milestonesHit,
     changed,
   }
+}
+
+/**
+ * The Logstreak after a past day was filled in or signed off late, or null when
+ * nothing changes. The days of the current streak stay counted, including the
+ * gaps a shield covered; from there it runs on while days are complete. It
+ * never lowers the streak.
+ */
+export function repairedStreak(params: {
+  entries: FoodEntry[]
+  streak: number
+  gear: Pick<Gear, 'potionTarget' | 'dailyLog'>
+  today: string
+  maxDays?: number
+}): number | null {
+  const { entries, streak, gear, today, maxDays = 90 } = params
+  let count = 0
+  for (let back = 1; back <= maxDays; back++) {
+    const date = addDays(today, -back)
+    const complete = isDayComplete({
+      entries,
+      date,
+      potionsTaken: gear.dailyLog[date]?.potions ?? 0,
+      potionTarget: gear.potionTarget,
+      parentApproved: Boolean(gear.dailyLog[date]?.approved),
+    })
+    if (complete) count += 1
+    else if (count >= streak) break
+  }
+  return count > streak ? count : null
 }
 
 // -- Badges -------------------------------------------------------------------
@@ -297,7 +339,7 @@ export const BADGES: BadgeDef[] = [
     type: 'level_5',
     emoji: '🦸‍♂️',
     name: 'Cape verdiend',
-    description: 'Bereik level 5 en ontgrendel je cape',
+    description: 'Bereik level 5: je cape wordt lang',
   },
   {
     type: 'level_10',
@@ -425,6 +467,48 @@ export const BADGES: BadgeDef[] = [
     name: 'Redder van Bliksemstad',
     description: 'Versla Dr. Duister en voltooi heel Seizoen 1!',
   },
+  {
+    type: 'flight_first',
+    emoji: '🦸',
+    name: 'Boven de stad',
+    description: 'Vlieg je eerste missie boven Bliksemstad',
+  },
+  {
+    type: 'flight_boss',
+    emoji: '🤖',
+    name: 'Robottemmer',
+    description: 'Versla een reuzenrobot in de lucht',
+  },
+  {
+    type: 'flight_stunt',
+    emoji: '🌀',
+    name: 'Stuntvlieger',
+    description: 'Doe vijf trucs in één missie',
+  },
+  {
+    type: 'flight_pages',
+    emoji: '📖',
+    name: 'Stripspeurder',
+    description: 'Vind alle 24 verstopte stripplaatjes',
+  },
+  {
+    type: 'flight_bolts_45',
+    emoji: '⚡',
+    name: 'Halve bliksem',
+    description: 'Verdien 45 bliksems in Bliksemvlucht',
+  },
+  {
+    type: 'flight_city',
+    emoji: '🌃',
+    name: 'Het licht is terug',
+    description: 'Versla Dr. Duister hoog boven de zee',
+  },
+  {
+    type: 'flight_bolts_90',
+    emoji: '👑',
+    name: 'Legende van Bliksemstad',
+    description: 'Verdien alle 90 bliksems',
+  },
 ]
 
 export function badgeDef(type: string): BadgeDef {
@@ -469,21 +553,6 @@ export interface ChallengeDef {
   progress: (entries: FoodEntry[], heroId: string | null) => number
 }
 
-const FRUIT_WORDS = [
-  'appel',
-  'banaan',
-  'aardbei',
-  'druif',
-  'sinaasappel',
-  'watermeloen',
-  'peer',
-  'kiwi',
-  'mango',
-  'bes',
-  'fruit',
-  'meloen',
-]
-
 export const CHALLENGES: ChallengeDef[] = [
   {
     type: 'self_logger',
@@ -492,18 +561,17 @@ export const CHALLENGES: ChallengeDef[] = [
     description: 'Log deze week 10 maaltijden helemaal zelf (zonder sidekick-hulp)',
     target: 10,
     progress: (entries, heroId) =>
-      entries.filter((e) => heroId !== null && e.logged_by === heroId).length,
+      perPlate(entries.filter((e) => heroId !== null && e.logged_by === heroId)).length,
   },
   {
     type: 'new_foods',
     emoji: '🥗',
     name: 'Nieuwe smaken',
-    description: 'Probeer deze week 3 verschillende nieuwe dingen',
-    target: 3,
+    description: 'Log deze week 10 verschillende soorten eten',
+    // A plate can hold several products, so three would be done in one go.
+    target: 10,
     progress: (entries) =>
-      new Set(entries.map((e) => e.food_name.toLowerCase()).filter(Boolean)).size >= 3
-        ? 3
-        : new Set(entries.map((e) => e.food_name.toLowerCase()).filter(Boolean)).size,
+      new Set(entries.map((e) => parseEntryName(e.food_name).name.toLowerCase()).filter(Boolean)).size,
   },
   {
     type: 'fruit_week',
@@ -514,9 +582,7 @@ export const CHALLENGES: ChallengeDef[] = [
     progress: (entries) =>
       new Set(
         entries
-          .filter((e) =>
-            FRUIT_WORDS.some((w) => e.food_name.toLowerCase().includes(w)),
-          )
+          .filter((e) => isFruit(e.food_name))
           .map((e) => e.date),
       ).size,
   },
@@ -544,9 +610,11 @@ export function challengeDef(type: string): ChallengeDef {
 // -- Daily totals -------------------------------------------------------------
 
 export function dayTotal(entries: FoodEntry[], date: string): number {
-  return entries
+  const sum = entries
     .filter((e) => e.date === date)
-    .reduce((sum, e) => sum + Number(e.protein_grams), 0)
+    .reduce((acc, e) => acc + Number(e.protein_grams), 0)
+  // 0.1 steps drift in floating point; without this 7,8 + 0,2 reads as "over 8".
+  return Math.round(sum * 100) / 100
 }
 
 /** Standard PKU dietitian approximation: 1 g natural protein ≈ 50 mg Phe. */

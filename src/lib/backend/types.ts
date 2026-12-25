@@ -39,7 +39,10 @@ export interface SignUpInput {
 }
 
 export interface NewFoodEntry {
-  /** Client-generated idempotency key; lets the offline outbox retry safely. */
+  /**
+   * Client-generated idempotency key; lets the offline outbox retry safely. It
+   * is also the row id, so a log can be corrected before it reaches the server.
+   */
   client_id: string
   food_name: string
   protein_grams: number
@@ -97,7 +100,8 @@ export interface Backend {
 
   // -- food entries -------------------------------------------------------
   listEntries(fromDate: string, toDate: string): Promise<FoodEntry[]>
-  addEntry(input: NewFoodEntry): Promise<FoodEntry>
+  /** One plate, stored in one go: all of it or nothing. */
+  addEntries(input: readonly NewFoodEntry[]): Promise<FoodEntry[]>
   updateEntry(id: string, patch: Partial<FoodEntry>): Promise<FoodEntry>
   deleteEntry(id: string): Promise<void>
 

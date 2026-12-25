@@ -78,9 +78,7 @@ interface OffApiProduct {
   nutriments?: OffApiNutriments
 }
 
-function round1(n: number): number {
-  return Math.round(n * 10) / 10
-}
+const round2 = (n: number): number => Math.round((n + Number.EPSILON) * 100) / 100
 
 /** Extract gram/ml weight from a serving string like "1 koekje (12,5 g)" or "30g". */
 function parseServingGrams(servingSize?: string): number | null {
@@ -107,7 +105,8 @@ function guessEmoji(name: string): string {
   return '🛒'
 }
 
-function normalizeProduct(raw: OffApiProduct, fallbackCode = ''): OffProduct | null {
+/** Exported for tests: one API product as we use it, or null without a usable value. */
+export function offToProduct(raw: OffApiProduct, fallbackCode = ''): OffProduct | null {
   const rawName = (raw.product_name_nl || raw.product_name || '').trim()
   if (!rawName) return null
   const p100Raw = raw.nutriments?.proteins_100g
@@ -126,15 +125,18 @@ function normalizeProduct(raw: OffApiProduct, fallbackCode = ''): OffProduct | n
   let pServ: number
   let servDesc: string
 
-  if (pServRaw !== undefined && pServRaw !== null && pServRaw !== '') {
-    const val = Number(String(pServRaw).replace(',', '.'))
-    pServ = Number.isFinite(val) && val >= 0 ? round1(val) : round1(p100)
+  const printed = pServRaw === undefined || pServRaw === null || pServRaw === '' ? NaN : Number(String(pServRaw).replace(',', '.'))
+  const weighed = parsedServGrams && parsedServGrams > 0 ? (p100 * parsedServGrams) / 100 : null
+  if (Number.isFinite(printed) && printed >= 0) {
+    // Often the value per 100 g was typed in twice: the weight of the portion decides.
+    const off = weighed !== null && Math.abs(printed - weighed) > Math.max(0.15, weighed * 0.2)
+    pServ = round2(off ? weighed : printed)
     servDesc = raw.serving_size?.trim() || '1 portie'
-  } else if (parsedServGrams && parsedServGrams > 0) {
-    pServ = round1((p100 * parsedServGrams) / 100)
+  } else if (weighed !== null) {
+    pServ = round2(weighed)
     servDesc = raw.serving_size!.trim()
   } else {
-    pServ = round1(p100)
+    pServ = round2(p100)
     servDesc = 'per 100 g'
   }
 
@@ -142,17 +144,25 @@ function normalizeProduct(raw: OffApiProduct, fallbackCode = ''): OffProduct | n
     code: raw.code || fallbackCode,
     name: fullName,
     brand,
-    protein_per_100g: round1(p100),
+    protein_per_100g: round2(p100),
     protein_per_serving: pServ,
     serving_description: servDesc,
     emoji: guessEmoji(fullName),
   }
 }
 
+export interface BarcodeLookup {
+  product: OffProduct | null
+  /** False when the database could not be asked: no internet, or no answer in time. */
+  reached: boolean
+}
+
 /** Look up an EAN-8 / EAN-13 / UPC barcode on Open Food Facts, with offline fallback. */
-export async function lookupBarcode(rawCode: string): Promise<OffProduct | null> {
+export async function lookupBarcode(rawCode: string): Promise<BarcodeLookup> {
   const code = rawCode.replace(/\D/g, '')
-  if (code.length < 8 || code.length > 14) return null
+  if (code.length < 8 || code.length > 14) return { product: null, reached: true }
+
+  let reached = false
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 6500)
@@ -161,11 +171,13 @@ export async function lookupBarcode(rawCode: string): Promise<OffProduct | null>
       code,
     )}.json?fields=code,product_name,product_name_nl,brands,nutriments,serving_size`
     const res = await fetch(url, { signal: controller.signal })
-    if (res.ok) {
+    // An unknown code is a 404 with a normal answer.
+    if (res.ok || res.status === 404) {
       const json = (await res.json()) as { status?: number; product?: OffApiProduct }
+      reached = true
       if (json.status === 1 && json.product) {
-        const parsed = normalizeProduct(json.product, code)
-        if (parsed) return parsed
+        const parsed = offToProduct(json.product, code)
+        if (parsed) return { product: parsed, reached }
       }
     }
   } catch {
@@ -174,7 +186,7 @@ export async function lookupBarcode(rawCode: string): Promise<OffProduct | null>
     clearTimeout(timer)
   }
 
-  return OFFLINE_BY_CODE.get(code) ?? null
+  return { product: OFFLINE_BY_CODE.get(code) ?? null, reached }
 }
 
 /** Search Dutch supermarket products on Open Food Facts NL. */
@@ -195,7 +207,7 @@ export async function searchOpenFoodFacts(
     const seen = new Set<string>()
     const out: OffProduct[] = []
     for (const raw of json.products ?? []) {
-      const item = normalizeProduct(raw)
+      const item = offToProduct(raw)
       if (!item) continue
       const key = item.name.toLowerCase()
       if (seen.has(key)) continue

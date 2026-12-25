@@ -1,20 +1,38 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Art } from '@/components/Art'
-import { ComicBolt } from '@/components/ComicIcons'
+import { AdventureCard } from '@/components/basis/AdventureCard'
+import { FuelPanel } from '@/components/basis/FuelPanel'
+import { HeroStage } from '@/components/basis/HeroStage'
+import { NextUpCard } from '@/components/basis/NextUpCard'
+import { QuickPlate } from '@/components/basis/QuickPlate'
+import { StreakCard } from '@/components/basis/StreakCard'
+import {
+  ComicArrowRight,
+  ComicBolt,
+  ComicBook,
+  ComicCheck,
+  ComicCross,
+  ComicFlame,
+  ComicPlus,
+  ComicStar,
+} from '@/components/ComicIcons'
 import { DailyCrystalCard } from '@/components/DailyCrystalCard'
 import { FuelTank } from '@/components/FuelTank'
 import { HeroAvatar, type AvatarState } from '@/components/HeroAvatar'
 import { MealCard } from '@/components/MealCard'
 import { MissionsPanel } from '@/components/MissionsPanel'
+import { FixSheet, type FixView } from '@/components/plate/FixSheet'
 import { MorningMissionReport } from '@/components/MorningMissionReport'
 import { SpeechBubble } from '@/components/SpeechBubble'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
+import { useDayPlan } from '@/hooks/useDayPlan'
+import { useIsTablet } from '@/hooks/useIsTablet'
+import { useNow } from '@/hooks/useNow'
 import { usePullToRefresh } from '@/hooks/usePullToRefresh'
 import type { MealType } from '@/lib/backend'
 import { todayISO } from '@/lib/dates'
-import { parseGear } from '@/lib/economy'
+import { COINS, parseGear } from '@/lib/economy'
 import {
   dayTotal,
   levelForXp,
@@ -22,6 +40,9 @@ import {
   zoneFor,
 } from '@/lib/gamification'
 import { buzz } from '@/lib/haptics'
+import { MEAL_ORDER } from '@/lib/i18n'
+import { perPlate } from '@/lib/plate'
+import { determineNextUp, motivationFor } from '@/lib/nextUp'
 import { sfx } from '@/lib/sfx'
 import { speak } from '@/lib/voice'
 
@@ -52,13 +73,16 @@ export function HeroDashboard() {
   const claimStampBonus = useAppStore((s) => s.claimStampBonus)
   const refresh = useAppStore((s) => s.refresh)
   const { pull, refreshing } = usePullToRefresh(refresh)
+  const isTablet = useIsTablet()
 
   const [cheerIndex, setCheerIndex] = useState<number | null>(null)
   const [highFiveKey, setHighFiveKey] = useState(0)
   const [showMoreMissions, setShowMoreMissions] = useState(false)
+  const [fix, setFix] = useState<FixView | null>(null)
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
+  const now = useNow()
   const today = todayISO()
   const todayEntries = useMemo(
     () =>
@@ -70,6 +94,7 @@ export function HeroDashboard() {
 
   const limit = Number(hero?.daily_protein_limit ?? 8)
   const total = dayTotal(entries, today)
+  const reserved = useDayPlan().reserved()
   const state: AvatarState =
     todayEntries.length === 0 ? 'charging' : zoneFor(total, limit)
 
@@ -97,7 +122,7 @@ export function HeroDashboard() {
   const stampedCount = [hasBreakfast, hasLunch, hasSnack, hasDinner].filter(Boolean).length
 
   // Right-side primary tile adapts to time of day (Middag vs Avondeten)
-  const hour = new Date().getHours()
+  const hour = now.getHours()
   const rightSlot: { meal: MealType; label: string; done: boolean } =
     !hasLunch && hour < 15
       ? { meal: 'lunch', label: 'Middageten', done: hasLunch }
@@ -145,23 +170,192 @@ export function HeroDashboard() {
   const crystalReady = todayEntries.length > 0 && !gear.daily.crystalOpened
   const stampJackpotReady = stampedCount >= 4 && !gear.daily.stampBonusClaimed
 
+  const nextUp = useMemo(() => {
+    const logged: MealType[] = []
+    if (hasBreakfast) logged.push('breakfast')
+    if (hasLunch) logged.push('lunch')
+    if (hasSnack) logged.push('snack')
+    if (hasDinner) logged.push('dinner')
+    return determineNextUp({
+      loggedMeals: logged,
+      potionsTaken,
+      potionTarget,
+      now,
+    })
+  }, [hasBreakfast, hasLunch, hasSnack, hasDinner, potionsTaken, potionTarget, now])
+
+  const nextUpMotivation = motivationFor({
+    stampedCount,
+    potionsTaken,
+    potionTarget,
+    hasDiaryCard: badges.some(
+      (b) => b.profile_id === hero?.id && b.badge_type === 'diary_day_4',
+    ),
+  })
+
   return (
-    <div
-      className="flex flex-col gap-3.5 px-4 pb-4 pt-4"
-      style={{ transform: pull ? `translateY(${pull}px)` : undefined }}
-    >
-      {/* Pull-to-refresh indicator */}
+    <>
+    <FixSheet view={fix} onView={setFix} />
+    <div style={{ transform: pull ? `translateY(${pull}px)` : undefined }}>
+      {/* Pull-to-refresh indicator (phone + tablet) */}
       {(pull > 0 || refreshing) && (
         <div
-          className="pointer-events-none absolute inset-x-0 top-1 flex justify-center"
+          className="pointer-events-none absolute inset-x-0 top-1 z-10 flex justify-center"
           aria-live="polite"
         >
-          <span className="rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black">
-            ⚡ OPLADEN…
+          <span className="inline-flex items-center gap-1.5 rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink">
+            <ComicBolt className="h-3.5 w-3.5" />
+            Opladen…
           </span>
         </div>
       )}
+      {isTablet ? (
+      /* ==================== TABLET LANDSCAPE (lg >= 1024px) ==================== */
+      <div className="flex flex-col gap-4 px-7 py-6">
+        {/* Top bar (60px) */}
+        <header className="flex h-[60px] items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <Link
+              to="/avatar"
+              aria-label={`Level ${level}, naar heldenkamer`}
+              className="comic-heading flex h-[52px] w-[52px] shrink-0 -rotate-6 items-center justify-center rounded-[6px] border-[3px] border-ink bg-comic-red text-[32px] text-white shadow-[3px_3px_0_#141414] transition active:scale-95"
+            >
+              {level}
+            </Link>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <h1 className="comic-heading truncate text-[34px] text-ink">
+                Hoi {hero?.display_name ?? 'held'}!
+              </h1>
+              <div className="flex items-center gap-2.5">
+                <div
+                  className="h-3.5 w-[180px] overflow-hidden rounded-[3px] border-[2.5px] border-ink bg-white"
+                  role="progressbar"
+                  aria-valuenow={xpProg.current}
+                  aria-valuemin={0}
+                  aria-valuemax={xpProg.needed}
+                  aria-label={`${xpProg.current} van ${xpProg.needed} XP`}
+                >
+                  <motion.div
+                    className="h-full bg-comic-yellow"
+                    animate={{ width: `${Math.max(8, (xpProg.current / xpProg.needed) * 100)}%` }}
+                    transition={{ type: 'spring', stiffness: 90, damping: 18 }}
+                  />
+                </div>
+                <span className="text-xs font-extrabold text-muted">
+                  {xpProg.current} / {xpProg.needed} XP naar level {level + 1}
+                </span>
+              </div>
+            </div>
+          </div>
 
+          {/* Right status pills: streak, speelbeurten, sterren */}
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="flex h-12 items-center gap-2 rounded-[8px] border-[3px] border-ink bg-white px-3.5 shadow-[3px_3px_0_#141414]">
+              <ComicFlame className="h-[22px] w-[22px]" />
+              <span className="comic-heading text-[22px] text-ink">
+                {hero?.streak_current ?? 0} {hero?.streak_current === 1 ? 'dag' : 'dagen'}
+              </span>
+            </div>
+            <Link
+              to="/avatar"
+              className="flex h-12 items-center gap-2 rounded-[8px] border-[3px] border-ink bg-white px-3.5 shadow-[3px_3px_0_#141414]"
+            >
+              <ComicBolt className="h-[22px] w-[22px]" />
+              <span className="comic-heading text-[22px] text-ink">
+                {hero?.game_tokens ?? 0} beurten
+              </span>
+            </Link>
+            <Link
+              to="/shop"
+              className="flex h-12 items-center gap-2 rounded-[8px] border-[3px] border-ink bg-comic-yellow px-3.5 shadow-[3px_3px_0_#141414]"
+            >
+              <ComicStar className="h-[22px] w-[22px]" />
+              <span className="comic-heading text-[22px] tabular-nums text-ink">
+                {(hero?.coins ?? 0).toLocaleString('nl-NL')}
+              </span>
+            </Link>
+          </div>
+        </header>
+
+        {/* Two-column body */}
+        <div className="flex items-start gap-5">
+          {/* Left column (344px, 392px from 1180px): Hero podium + Adventure card */}
+          <div className="flex w-[344px] shrink-0 flex-col gap-4 min-[1180px]:w-[392px]">
+            <HeroStage
+              state={state}
+              level={level}
+              gear={gear.equipped}
+              bubbleText={bubbleText}
+              onHighFive={handleHeroHighFive}
+            />
+            <AdventureCard />
+          </div>
+
+          {/* Right column (flex-1): FuelPanel, bonus cards, NextUpCard, Missions + Streak */}
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <FuelPanel total={total} limit={limit} />
+
+            {crystalReady && <DailyCrystalCard />}
+
+            {stampJackpotReady && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => {
+                  buzz()
+                  void claimStampBonus()
+                }}
+                className="comic-panel flex min-h-[60px] w-full items-center justify-between bg-comic-yellow px-4 py-3 text-left"
+              >
+                <div>
+                  <div className="comic-heading text-xl text-ink">
+                    Alle 4 stempels vol!
+                  </div>
+                  <div className="text-xs font-extrabold text-ink">
+                    Pak je Dagboek-bonus: +{COINS.STAMP_CARD_BONUS} sterren &amp; +1 speelbeurt!
+                  </div>
+                </div>
+                <span className="comic-heading rounded-[8px] border-[3px] border-ink bg-comic-red px-4 py-2 text-lg text-white shadow-[3px_3px_0_#141414]">
+                  Pak buit!
+                </span>
+              </motion.button>
+            )}
+
+            <NextUpCard
+              nextUp={nextUp}
+              motivationText={nextUpMotivation}
+              stamps={{
+                breakfast: hasBreakfast,
+                lunch: hasLunch,
+                snack: hasSnack,
+                dinner: hasDinner,
+              }}
+              potionsTaken={potionsTaken}
+              potionTarget={potionTarget}
+              onDrinkPotion={() => {
+                buzz()
+                if (!potionsDone) void drinkPotion()
+              }}
+            />
+
+            <div className="flex flex-col items-stretch gap-4 min-[1180px]:flex-row">
+              <div className="min-w-0 flex-1">
+                <MissionsPanel />
+              </div>
+              <StreakCard
+                streak={hero?.streak_current ?? 0}
+                shields={hero?.streak_shields ?? 1}
+                today={today}
+                entries={entries}
+                gear={gear}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+      ) : (
+      /* ==================== PHONE & PORTRAIT (< lg) ==================== */
+      <div className="flex flex-col gap-3.5 px-4 pb-4 pt-4">
       {/* 1. COMIC TOP BAR: Tilted Red Level Square + HOI [NAAM]! + XP Bar + Star Box */}
       <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3">
@@ -177,7 +371,7 @@ export function HeroDashboard() {
               Hoi {hero?.display_name ?? 'held'}!
             </h1>
             <div
-              className="mt-1.5 h-3.5 w-32 overflow-hidden rounded-[2px] border-[2.5px] border-ink bg-white sm:w-36"
+              className="mt-1.5 h-3.5 w-full max-w-[112px] overflow-hidden rounded-[2px] border-[2.5px] border-ink bg-white sm:max-w-[144px]"
               role="progressbar"
               aria-valuenow={xpProg.current}
               aria-valuemin={0}
@@ -194,9 +388,17 @@ export function HeroDashboard() {
         </div>
 
         <Link
+          to="/schrift"
+          aria-label={`Logstreak: ${hero?.streak_current ?? 0} ${hero?.streak_current === 1 ? 'dag' : 'dagen'} op rij`}
+          className="flex h-12 items-center gap-1.5 rounded-[8px] border-[3px] border-ink bg-white px-2.5 font-display text-lg font-black text-ink shadow-[3px_3px_0_#141414] active:translate-x-px active:translate-y-px"
+        >
+          <ComicFlame className="h-[22px] w-[22px]" />
+          <span>{hero?.streak_current ?? 0}</span>
+        </Link>
+        <Link
           to="/shop"
           aria-label={`${hero?.coins ?? 0} sterren, naar de winkel`}
-          className="flex shrink-0 items-center gap-1.5 rounded-[6px] border-[3px] border-ink bg-white px-3.5 py-1.5 font-display text-xl font-black text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-comic-sm"
+          className="flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-[6px] border-[3px] border-ink bg-white px-3.5 py-1.5 font-display text-xl font-black text-ink shadow-[4px_4px_0_#141414] transition active:translate-x-[1px] active:translate-y-[1px] active:shadow-comic-sm"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
             <polygon
@@ -261,7 +463,7 @@ export function HeroDashboard() {
                 className="pointer-events-none absolute -left-4 top-2 rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-xs font-black text-ink shadow-comic-sm"
                 aria-hidden="true"
               >
-                BAM! ✋
+                Bam!
               </motion.span>
             )}
           </AnimatePresence>
@@ -269,7 +471,7 @@ export function HeroDashboard() {
       </div>
 
       {/* 3. SEGMENTED COMIC BLOCK FUEL METER */}
-      <FuelTank total={total} limit={limit} />
+      <FuelTank total={total} limit={limit} reserved={reserved} />
 
       {/* Special bonus pop-in when Crystal or 4-Stamp Jackpot is ready! */}
       {crystalReady && <DailyCrystalCard />}
@@ -282,10 +484,12 @@ export function HeroDashboard() {
         >
           <span>ALLE 4 STEMPELS VOL —</span>
           <span className="rounded border-2 border-ink bg-ink px-2 py-0.5 text-comic-yellow">
-            +25 ★ BONUS!
+            +{COINS.STAMP_CARD_BONUS} sterren
           </span>
         </motion.button>
       )}
+
+      {nextUp.kind === 'meal' && <QuickPlate meal={nextUp.meal} />}
 
       {/* 4. CLEAN 3-TILE COMIC ACTION ROW (Ontbijt · Drankje X/2 · Avondeten) */}
       <section aria-label="Snelle dagboek-acties" className="grid grid-cols-3 gap-2.5">
@@ -344,22 +548,8 @@ export function HeroDashboard() {
         />
       </section>
 
-      {/* Stripgame Seizoen 1 entry banner */}
-      <Link
-        to="/strip"
-        className="comic-panel flex min-h-[68px] items-center gap-3 bg-comic-yellow px-3.5 py-2.5 transition active:translate-y-0.5"
-      >
-        <Art name="flits-hero" className="h-14 w-10 shrink-0" />
-        <div className="min-w-0 flex-1">
-          <div className="font-display text-[10px] font-black uppercase tracking-wide text-comic-red">
-            Bliksemstad · Hoofdstuk 1
-          </div>
-          <div className="comic-heading text-lg leading-tight text-ink">
-            SPEEL LEVEL 1: DE EERSTE VONK
-          </div>
-        </div>
-        <ComicBolt className="h-6 w-6 shrink-0" />
-      </Link>
+      {/* Door to the 3D game (and the comic strip adventure) */}
+      <AdventureCard compact />
 
       {/* Extra meal chips (Middag / Tussendoor) + Dagmissies drawer toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -368,37 +558,42 @@ export function HeroDashboard() {
             <button
               type="button"
               onClick={() => navigate('/add?meal=lunch')}
-              className={`rounded-[6px] border-2 border-ink px-2.5 py-1 font-display text-xs font-black shadow-comic-sm ${
+              className={`flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
                 hasLunch ? 'bg-comic-green text-ink' : 'bg-white text-ink'
               }`}
             >
-              {hasLunch ? '✓ ' : '+ '}Middag
+              {hasLunch ? <ComicCheck className="h-4 w-4" /> : <ComicPlus className="h-4 w-4" />}
+              Middag
             </button>
           )}
           <button
             type="button"
             onClick={() => navigate('/add?meal=snack')}
-            className={`rounded-[6px] border-2 border-ink px-2.5 py-1 font-display text-xs font-black shadow-comic-sm ${
+            className={`flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink px-3 font-display text-sm font-black shadow-comic-sm ${
               hasSnack ? 'bg-comic-green text-ink' : 'bg-white text-ink'
             }`}
           >
-            {hasSnack ? '✓ ' : '+ '}Tussendoor
+            {hasSnack ? <ComicCheck className="h-4 w-4" /> : <ComicPlus className="h-4 w-4" />}
+            Tussendoor
           </button>
         </div>
 
         <div className="flex items-center gap-1.5">
           <Link
             to="/schrift"
-            className="rounded-[6px] border-2 border-ink bg-[#FFFDF4] px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
+            className="flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink bg-white px-3 font-display text-sm font-black text-ink shadow-comic-sm"
           >
-            📓 Schrift
+            <ComicBook className="h-4 w-4" />
+            Schrift
           </Link>
           <button
             type="button"
             onClick={() => setShowMoreMissions((v) => !v)}
-            className="rounded-[6px] border-2 border-ink bg-white px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm"
+            aria-expanded={showMoreMissions}
+            className="flex min-h-[48px] items-center gap-1.5 rounded-[10px] border-[2.5px] border-ink bg-white px-3 font-display text-sm font-black text-ink shadow-comic-sm"
           >
-            🎯 Missies &amp; Dagboek ({todayEntries.length}) {showMoreMissions ? '▴' : '▾'}
+            Missies &amp; Dagboek ({perPlate(todayEntries).length})
+            {showMoreMissions ? <ComicCross className="h-3.5 w-3.5" /> : <ComicArrowRight className="h-4 w-4 rotate-90" />}
           </button>
         </div>
       </div>
@@ -407,11 +602,17 @@ export function HeroDashboard() {
         <div className="flex flex-col gap-3">
           <MissionsPanel />
           {todayEntries.length > 0 && (
-            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
-              {todayEntries.map((entry) => (
-                <MealCard key={entry.id} entry={entry} profiles={familyProfiles} />
-              ))}
-            </div>
+            <section
+              aria-label="Dagboek van vandaag"
+              className="rounded-[14px] border-[3px] border-ink bg-white px-4 pb-1 pt-3.5 shadow-[6px_6px_0_#141414]"
+            >
+              <h2 className="comic-heading text-[26px] text-ink">Vandaag gelogd</h2>
+              <div className="mt-1 divide-y-2 divide-line-soft">
+                {MEAL_ORDER.map((meal) => (
+                  <MealCard key={meal} meal={meal} entries={todayEntries} profiles={familyProfiles} onFix={setFix} />
+                ))}
+              </div>
+            </section>
           )}
         </div>
       )}
@@ -441,9 +642,12 @@ export function HeroDashboard() {
           </div>
         </div>
       </Link>
+      </div>
+      )}
 
       <MorningMissionReport />
     </div>
+    </>
   )
 }
 

@@ -18,12 +18,15 @@ import type {
   WeeklyChallenge,
 } from '@/lib/backend'
 import { addDays, todayISO, weekStartISO } from '@/lib/dates'
+import { DEMO_DAYS, DEMO_MEALS, DEMO_PLAN, demoItems } from '@/lib/data/demoDiary'
+import { writePlan } from '@/lib/dayPlan'
 import {
   coinsForScore,
   COINS,
   MAX_SHIELDS,
   MAX_TOKENS,
   parseGear,
+  PLATE_EXTRAS,
   pruneDailyLog,
   randomUnownedItem,
   shopItem,
@@ -31,20 +34,30 @@ import {
   type GearSlot,
   type ShopItem,
 } from '@/lib/economy'
+import { isFruit } from '@/lib/foodKind'
 import {
   badgeDef,
   challengeDef,
   challengeForWeek,
   computeStreakEvaluation,
-  isCompleteLogDay,
+  isDayComplete,
   levelForXp,
+  repairedStreak,
+  streakBadgeType,
   XP,
   type BadgeDef,
 } from '@/lib/gamification'
-import { getLang, setLang, type Lang } from '@/lib/i18n'
+import { getLang, MEAL_ORDER, setLang, type Lang } from '@/lib/i18n'
 import { missionStates } from '@/lib/missions'
-import { enqueue, flush, isNetworkError, pendingCount } from '@/lib/outbox'
+import { keepGrant, rollCrit, takeGrant, type Grant } from '@/lib/logGrants'
+import { enqueue, flush, isNetworkError, pendingCount, write } from '@/lib/outbox'
+import { asPlateFood, byTime, perPlate, plateKey, toNewEntries, type PlateItem } from '@/lib/plate'
+import { ProfileSync } from '@/lib/profileSync'
+import { useParentPlate, usePlate } from '@/hooks/usePlate'
+import { SCAN_MEMORY_KEY } from '@/lib/scanMemory'
 import { sfx } from '@/lib/sfx'
+import { writeMeal, type TeamMeal } from '@/lib/teamMeals'
+import { clearSnapshot, readSnapshot, saveSnapshot } from '@/lib/snapshot'
 
 const ENTRY_WINDOW_DAYS = 60
 const MAX_CATCHUP_DAYS = 30
@@ -52,11 +65,13 @@ const MAX_CATCHUP_DAYS = 30
 export type BootStatus = 'booting' | 'signedOut' | 'needsFamily' | 'ready'
 export type Celebration = 'confetti' | 'levelup' | null
 
+/** What was really granted, as data; the celebration screen writes the words. */
 export interface RewardBurst {
   id: string
-  emoji: string
-  headline: string
-  subline: string
+  kind: 'meal' | 'potion' | 'diary'
+  meal: MealType | null
+  /** Superdrankjes today, for the potion celebration. */
+  potions?: { taken: number; target: number }
   xp: number
   coins: number
   tokens: number
@@ -65,16 +80,20 @@ export interface RewardBurst {
   isSoloHero: boolean
   newStamp?: MealType | null
   autoClaimedMissions?: string[]
+  /** The plate that was logged, to take it back when it was a mistake. */
+  plate?: { key: string; count: number }
 }
 
 export interface GameToast {
   id: string
-  emoji: string
+  icon: 'bolt' | 'crystal'
   title: string
   subtitle: string
   tone: 'gold' | 'electric' | 'green'
   actionLabel?: string
   missionId?: string
+  /** What the button does when it is not a mission, such as undo. */
+  action?: () => void
 }
 
 export interface CrystalReward {
@@ -83,6 +102,26 @@ export interface CrystalReward {
   xp: number
   tokens: number
   item: ShopItem | null
+}
+
+/** Opened crystal or bonus chest, shown first in the one-dialog queue. */
+export interface Loot {
+  kind: 'crystal' | 'chest'
+  rarity?: CrystalReward['rarity']
+  coins: number
+  xp: number
+  tokens: number
+  item: ShopItem | null
+}
+
+export interface FlightClose {
+  rows: Array<Omit<StoryProgressUpsert, 'profile_id'>>
+  coins: number
+  xp: number
+  badges: string[]
+  playSeconds: number
+  /** Marks a once-a-day bonus as taken. */
+  claim?: string
 }
 
 interface AppState {
@@ -106,10 +145,12 @@ interface AppState {
   badgeQueue: BadgeDef[]
   celebration: Celebration
   levelUpPending: boolean
+  loot: Loot | null
   rewardBurst: RewardBurst | null
   toasts: GameToast[]
   dismissRewardBurst(): void
   dismissLevelUp(): void
+  dismissLoot(): void
   pushToast(toast: Omit<GameToast, 'id'>): void
   dismissToast(id: string): void
   /** Set right after createFamily() so onboarding can show the code screen. */
@@ -131,8 +172,27 @@ interface AppState {
     photo_url?: string | null
     date?: string
   }): Promise<void>
+  /**
+   * Logs of any period, also older than the window in memory. `live: false`
+   * means the server could not be reached and this is what the device has.
+   */
+  loadEntries(from: string, to: string): Promise<{ entries: FoodEntry[]; live: boolean }>
+  /** Logs everything on a plate in one go, with one celebration. */
+  /** Answers with the key of the plate, to take it back as a whole. */
+  logPlate(input: { items: readonly PlateItem[]; meal: MealType; date?: string }): Promise<string | null>
   updateEntry(id: string, patch: Partial<FoodEntry>): Promise<void>
-  deleteEntry(id: string): Promise<void>
+  /** Takes logs away. When a whole plate goes, so does what it earned on this device. */
+  removeEntries(ids: readonly string[]): Promise<void>
+  /** Puts logs back that were just taken away. */
+  restoreEntries(rows: readonly FoodEntry[]): Promise<void>
+  /** Lays out a meal for later; no items takes it off the table. */
+  planMeal(date: string, meal: MealType, items: readonly PlateItem[]): Promise<void>
+  /** Several moments of one day at once. */
+  planDay(date: string, meals: Partial<Record<MealType, readonly PlateItem[]>>): Promise<void>
+  /** Saves a meal under a name; without items it is removed. */
+  saveTeamMeal(name: string, items: readonly PlateItem[]): Promise<void>
+  /** A parent looked at these logs and they are right. */
+  markChecked(ids: readonly string[]): Promise<void>
 
   addCustomFood(input: NewCustomFood): Promise<CustomFood>
   updateCustomFood(id: string, patch: Partial<CustomFood>): Promise<void>
@@ -142,7 +202,8 @@ interface AppState {
   setLanguage(lang: Lang): Promise<void>
   setLargeText(on: boolean): void
 
-  popBadge(): void
+  /** Every card in the queue has been shown. */
+  clearBadges(): void
   clearCelebration(): void
   refreshOutbox(): Promise<void>
   /** Re-fetch all family data (pull-to-refresh). */
@@ -157,7 +218,8 @@ interface AppState {
   /** Claims the 4-meal full diary stamp card bonus (+25 coins). */
   claimStampBonus(): Promise<boolean>
   buyItem(itemId: string): Promise<boolean>
-  equipItem(slot: GearSlot, itemId: string): Promise<void>
+  /** Wear an owned item; null takes off a cape, pet or aura. */
+  equipItem(slot: GearSlot, itemId: string | null): Promise<void>
   buyShield(): Promise<boolean>
   /** Spends a game token; false when the hero has none. */
   startGame(): Promise<boolean>
@@ -170,6 +232,8 @@ interface AppState {
   saveStoryProgress(input: Omit<StoryProgressUpsert, 'profile_id'>): Promise<StoryProgress | null>
   rewardStripLevel(stars: number, xp: number, chapterBadgeId?: string): Promise<void>
   recordStripPlaySeconds(seconds: number): Promise<void>
+  /** Closes one flight: progress rows, rewards and play time in a single step. Works offline. */
+  finishFlight(input: FlightClose): Promise<void>
   setDailyPlayLimitMinutes(minutes: number): Promise<void>
 
   // -- PKU amino acid mixture ("Superdrankje") & parent day sign-off ------
@@ -184,6 +248,13 @@ interface AppState {
   switchDemoRole(): Promise<void>
 }
 
+const sameStoryRow = (a: StoryProgressUpsert | StoryProgress, b: StoryProgressUpsert | StoryProgress): boolean =>
+  a.profile_id === b.profile_id && a.season_id === b.season_id && a.chapter_id === b.chapter_id && a.level_id === b.level_id
+
+/** Replace by level, not by id: an offline row gets its real id after syncing. */
+const mergeStoryRow = (rows: StoryProgress[], row: StoryProgress): StoryProgress[] =>
+  rows.some((r) => sameStoryRow(r, row)) ? rows.map((r) => (sameStoryRow(r, row) ? row : r)) : [...rows, row]
+
 let unsubscribeRealtime: (() => void) | null = null
 
 /** The profile that carries XP/streak/limit: the family hero, else viewer. */
@@ -193,6 +264,41 @@ export function heroProfileOf(state: {
 }): Profile | null {
   return state.familyProfiles.find((p) => p.role === 'hero') ?? state.myProfile
 }
+
+/** What the app needs to open without internet (hosted backend only). */
+const SNAPSHOT_KEYS = [
+  'myProfile',
+  'familyProfiles',
+  'family',
+  'entries',
+  'foods',
+  'customFoods',
+  'badges',
+  'challenge',
+  'storyProgress',
+] as const
+type SnapshotState = Pick<AppState, (typeof SNAPSHOT_KEYS)[number]>
+
+const profileSync = new ProfileSync()
+/** Slow server: celebrate after this long, the log is already safe on this device. */
+const SEND_PATIENCE_MS = 900
+const CRIT_CHANCE = 0.28
+/** Checked logs to remember; older ones are out of the review window anyway. */
+const CHECKED_MAX = 80
+/** Logs that are on screen but not confirmed yet, and those in the outbox. */
+const unsavedEntries = new Set<string>()
+const queuedEntries = new Set<string>()
+/** Showing the copy of last time: fetch the real rows as soon as possible. */
+let fromSnapshot = false
+const RETRY_MS = 15_000
+/** Slow network: open with the copy after this long, the real rows follow. */
+const PATIENCE_MS = 4_000
+/** A long period on a slow network: after this long, show what the device has. */
+const LOAD_PATIENCE_MS = 12_000
+/** What the last removed log had earned, for when it is put back. */
+let lastTaken: { key: string; grant: Grant } | null = null
+let greeted = false
+let refreshing = false
 
 export const useAppStore = create<AppState>((set, get) => {
   // ---- internal helpers (closure-scoped, not part of the public state) ----
@@ -210,15 +316,30 @@ export const useAppStore = create<AppState>((set, get) => {
         backend.listFamilyBadges(),
         backend.listStoryProgress().catch(() => [] as StoryProgress[]),
       ])
-    set({
-      family,
-      familyProfiles,
-      entries,
-      foods,
-      customFoods,
-      badges,
-      storyProgress,
-      bootStatus: 'ready',
+    if (!get().session) return // signed out while the rows were on their way
+    fromSnapshot = false
+    set((s) => {
+      // Rows were read a moment ago: anything written since stays on top.
+      const profiles = familyProfiles.map(
+        (p) => profileSync.incoming(p) ?? s.familyProfiles.find((x) => x.id === p.id) ?? p,
+      )
+      const unsaved = s.entries.filter(
+        (e) =>
+          e.client_id !== null &&
+          unsavedEntries.has(e.client_id) &&
+          !entries.some((x) => x.client_id === e.client_id),
+      )
+      return {
+        myProfile: profiles.find((p) => p.id === profile.id) ?? profile,
+        family,
+        familyProfiles: profiles,
+        entries: unsaved.length > 0 ? [...entries, ...unsaved] : entries,
+        foods,
+        customFoods,
+        badges,
+        storyProgress,
+        bootStatus: 'ready' as const,
+      }
     })
 
     unsubscribeRealtime?.()
@@ -226,14 +347,19 @@ export const useAppStore = create<AppState>((set, get) => {
 
     await ensureWeeklyChallenge()
     await evaluateStreaks()
+  }
 
-    // Friendly game-quest greeting when opening the app with 0 entries today
-    const hasToday = entries.some((e) => e.date === today)
-    if (!hasToday && profile.role === 'hero') {
+  /** Friendly greeting when the hero opens the app without a log today. */
+  function greetHero(): void {
+    if (greeted) return
+    greeted = true
+    const { myProfile: profile, entries } = get()
+    const today = todayISO()
+    if (profile?.role === 'hero' && !entries.some((e) => e.date === today)) {
       get().pushToast({
-        emoji: '🔮',
+        icon: 'crystal',
         title: `Welkom terug, ${profile.display_name}!`,
-        subtitle: 'Zet je 1e eetmoment in je dagboek en breek het Energie-kristal open!',
+        subtitle: 'Zet je 1e eetmoment in je dagboek en kraak het Energie-kristal!',
         tone: 'electric',
       })
     }
@@ -250,10 +376,11 @@ export const useAppStore = create<AppState>((set, get) => {
       const withoutDupes = state.entries.filter(
         (e) => e.id !== row.id && (row.client_id === null || e.client_id !== row.client_id),
       )
-      set({ entries: [...withoutDupes, row].sort((a, b) => a.created_at.localeCompare(b.created_at)) })
+      set({ entries: [...withoutDupes, row].sort(byTime) })
       void checkChallengeCompletion()
     } else if (event.table === 'profiles') {
-      const row = event.row
+      const row = profileSync.incoming(event.row)
+      if (!row) return
       const familyProfiles = state.familyProfiles.some((p) => p.id === row.id)
         ? state.familyProfiles.map((p) => (p.id === row.id ? row : p))
         : [...state.familyProfiles, row]
@@ -272,12 +399,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     } else if (event.table === 'story_progress') {
       const row = event.row
-      const exists = state.storyProgress.some((r) => r.id === row.id)
-      set({
-        storyProgress: exists
-          ? state.storyProgress.map((r) => (r.id === row.id ? row : r))
-          : [...state.storyProgress, row],
-      })
+      set({ storyProgress: mergeStoryRow(state.storyProgress, row) })
     }
   }
 
@@ -286,7 +408,8 @@ export const useAppStore = create<AppState>((set, get) => {
    * detection → +coins, celebration, level badges), coins (tracked in
    * gear.stats for the saver badge), game tokens (capped) and a gear
    * mutation. Everything lands on the hero profile in a single
-   * safeUpdateProfile, so offline/outbox and realtime stay simple.
+   * safeUpdateProfile, so offline/outbox and realtime stay simple. Returns
+   * what was really added (level-up coins included, tokens up to the cap).
    */
   async function applyHeroDelta(delta: {
     xp?: number
@@ -294,10 +417,10 @@ export const useAppStore = create<AppState>((set, get) => {
     tokens?: number
     gear?: (gear: Gear) => Gear
     sound?: () => void
-  }): Promise<void> {
+  }): Promise<{ xp: number; coins: number; tokens: number }> {
     const state = get()
     const hero = heroProfileOf(state)
-    if (!hero) return
+    if (!hero) return { xp: 0, coins: 0, tokens: 0 }
 
     const patch: Partial<Profile> = {}
     let leveledTo: number | null = null
@@ -345,21 +468,35 @@ export const useAppStore = create<AppState>((set, get) => {
     if (earnedTotal !== null && earnedTotal >= 500) {
       await grantBadge(hero.id, 'rich_500')
     }
+    return {
+      xp: delta.xp ?? 0,
+      coins,
+      tokens: (patch.game_tokens ?? hero.game_tokens ?? 0) - (hero.game_tokens ?? 0),
+    }
   }
 
 
+  /** Cards on their way from the server; two checks at once must not hand out the same one twice. */
+  const granting = new Set<string>()
+
   async function grantBadge(profileId: string, type: string): Promise<void> {
+    const ticket = `${profileId}|${type}`
+    if (granting.has(ticket) || get().badges.some((b) => b.profile_id === profileId && b.badge_type === type)) return
+    granting.add(ticket)
     try {
       const created = await backend.awardBadge(profileId, type)
       if (created) {
-        set((s) => ({
-          badges: s.badges.some((b) => b.id === created.id) ? s.badges : [...s.badges, created],
-          badgeQueue: [...s.badgeQueue, badgeDef(type)],
-          celebration: 'confetti',
-        }))
+        // Realtime can be first with the same news: one card, one moment.
+        set((s) =>
+          s.badges.some((b) => b.id === created.id)
+            ? { celebration: 'confetti' }
+            : { badges: [...s.badges, created], badgeQueue: [...s.badgeQueue, badgeDef(type)], celebration: 'confetti' },
+        )
       }
     } catch {
       // badge awarding is best-effort; never block the logging flow
+    } finally {
+      granting.delete(ticket)
     }
   }
 
@@ -369,14 +506,226 @@ export const useAppStore = create<AppState>((set, get) => {
       familyProfiles: s.familyProfiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
       myProfile: s.myProfile?.id === id ? { ...s.myProfile, ...patch } : s.myProfile,
     }))
+    const ticket = profileSync.begin(id, patch)
     try {
-      await backend.updateProfile(id, patch)
+      profileSync.settle(id, ticket, await backend.updateProfile(id, patch))
     } catch (err) {
       if (isNetworkError(err)) {
+        profileSync.queue(id, ticket)
         await enqueue({ kind: 'updateProfile', id, patch })
         await get().refreshOutbox()
+      } else {
+        profileSync.settle(id, ticket)
       }
     }
+  }
+
+  /** Shows rows again (or as they were) after the server refused a change. */
+  function putBack(rows: readonly FoodEntry[]): void {
+    if (rows.length === 0) return
+    set((s) => ({
+      entries: [...s.entries.filter((e) => !rows.some((r) => r.id === e.id)), ...rows].sort(byTime),
+    }))
+  }
+
+  /**
+   * Waits for the server, but not longer than a child does. The change is
+   * already stored on this device, so a slow answer never blocks the screen;
+   * a late refusal calls `onRefused`.
+   */
+  async function settle(sending: Promise<'sent' | 'queued'>, onRefused: (err: unknown) => void): Promise<void> {
+    let late = false
+    const answer = sending.then(
+      async () => {
+        await get().refreshOutbox()
+      },
+      async (err) => {
+        await get().refreshOutbox()
+        if (!late) throw err
+        onRefused(err)
+        get().pushToast({
+          icon: 'bolt',
+          title: 'Dat lukte niet',
+          subtitle: 'Kijk je dagboek even na',
+          tone: 'electric',
+        })
+      },
+    )
+    const slow = new Promise<void>((resolve) => window.setTimeout(resolve, SEND_PATIENCE_MS))
+    await Promise.race([answer, slow])
+    late = true
+    answer.catch(() => undefined)
+    if (get().outboxPending === 0) await get().refreshOutbox()
+  }
+
+  /** Puts new logs on screen and in the outbox. Throws when the server refuses them. */
+  async function storeRows(rows: readonly NewFoodEntry[], onLateRefusal: () => void = () => undefined): Promise<void> {
+    const me = get().myProfile
+    if (!me?.family_id) throw new Error('no_family')
+    const at = new Date().toISOString()
+    const ids = rows.map((r) => r.client_id)
+    const shown: FoodEntry[] = rows.map((r) => ({
+      id: r.client_id,
+      family_id: me.family_id!,
+      logged_by: me.id,
+      food_name: r.food_name,
+      protein_grams: r.protein_grams,
+      meal_type: r.meal_type,
+      source: r.source,
+      photo_url: r.photo_url ?? null,
+      date: r.date,
+      client_id: r.client_id,
+      created_at: at,
+      updated_at: at,
+    }))
+    for (const id of ids) unsavedEntries.add(id)
+    set((s) => ({ entries: [...s.entries, ...shown] }))
+    const drop = () => {
+      for (const id of ids) unsavedEntries.delete(id)
+      set((s) => ({ entries: s.entries.filter((e) => !ids.includes(e.id)) }))
+    }
+    const sending = write(backend, { kind: 'addEntries', payload: [...rows] }).then((result) => {
+      for (const id of ids) {
+        if (result === 'queued') queuedEntries.add(id)
+        else unsavedEntries.delete(id)
+      }
+      return result
+    })
+    try {
+      await settle(sending, () => {
+        drop()
+        onLateRefusal()
+      })
+    } catch (err) {
+      drop()
+      throw err
+    }
+  }
+
+  /** Stores logs that belong together and pays out for them once. */
+  async function logRows(rows: readonly NewFoodEntry[]): Promise<void> {
+    const state = get()
+    const me = state.myProfile
+    if (!me?.family_id) throw new Error('no_family')
+    const today = todayISO()
+    const { date, meal_type: meal } = rows[0]
+    const key = plateKey({ id: rows[0].client_id, client_id: rows[0].client_id })
+
+    const preHero = heroProfileOf(state)
+    const preGear = parseGear(preHero)
+    const preTodayEntries = state.entries.filter((e) => e.date === today)
+    const hadMealStampBefore = preTodayEntries.some((e) => e.meal_type === meal)
+    const missionsNow = (entries: FoodEntry[]) =>
+      missionStates(today, { entries, heroId: preHero?.id ?? null, gear: preGear }).filter((m) => m.completed)
+    const alreadyDone = new Set(missionsNow(preTodayEntries).map((m) => m.id))
+    const isFirstEntry = state.entries.length === 0
+
+    await storeRows(rows, () => void takeBack(key))
+
+    // -- gamification & celebration side effects (hero-centric) --
+    const todayEntries = get().entries.filter((e) => e.date === today)
+    const todayCount = Math.max(1, perPlate(todayEntries).length)
+    const scanned = rows.some((r) => r.source === 'scan')
+    const extras = Math.min(PLATE_EXTRAS, rows.length - 1)
+    const comboBonus =
+      todayCount >= 4 ? COINS.COMBO_4 : todayCount === 3 ? COINS.COMBO_3 : todayCount === 2 ? COINS.COMBO_2 : 0
+    const isSoloHero = me.role === 'hero'
+    const baseCoins =
+      COINS.LOG_BASE + comboBonus + (isSoloHero ? COINS.SOLO_HERO_BONUS : 0) + extras * COINS.PLATE_ITEM
+    const baseXp = XP.LOG_MEAL + (scanned ? XP.SCAN_LABEL : 0) + extras * XP.PLATE_ITEM
+    const isCrit = date === today && rollCrit(today, CRIT_CHANCE)
+    const luck = isCrit ? 2 : 1
+
+    // Auto-claim newly completed daily missions inside the same celebration
+    // so logging produces one calm feast moment instead of toast spam.
+    const newMissions =
+      date === today ? missionsNow(todayEntries).filter((m) => !m.claimed && !alreadyDone.has(m.id)) : []
+    const missionIds = newMissions.map((m) => m.id)
+
+    const granted = await applyHeroDelta({
+      xp: baseXp * luck + newMissions.length * 10,
+      coins: baseCoins * luck + newMissions.length * COINS.MISSION,
+      tokens: 1 + extras,
+      gear:
+        missionIds.length > 0
+          ? (g) => ({
+              ...g,
+              daily: { ...g.daily, claimed: Array.from(new Set([...g.daily.claimed, ...missionIds])) },
+            })
+          : undefined,
+      sound: isCrit ? sfx.jackpot : () => sfx.combo(todayCount),
+    })
+    if (date === today) keepGrant(today, key, { ...granted, missions: missionIds, crit: isCrit })
+
+    const hero = heroProfileOf(get())
+    if (date === today) {
+      set({
+        celebration: 'confetti',
+        rewardBurst: {
+          id: key,
+          kind: 'meal',
+          meal,
+          xp: baseXp * luck + newMissions.length * 10,
+          coins: baseCoins * luck + newMissions.length * COINS.MISSION,
+          // The wallet is capped, so only celebrate turns that really fit.
+          tokens: granted.tokens,
+          combo: todayCount,
+          isCrit,
+          isSoloHero,
+          newStamp: !hadMealStampBefore ? meal : null,
+          autoClaimedMissions: newMissions.map((m) => m.title),
+          plate: { key, count: rows.length },
+        },
+      })
+
+      // Check if all 4 meal types are now stamped today
+      if (new Set(todayEntries.map((e) => e.meal_type)).size >= 4 && hero) await grantBadge(hero.id, 'diary_day_4')
+    }
+
+    if (hero) {
+      if (isFirstEntry) await grantBadge(hero.id, 'first_mission')
+      if (isCrit) await grantBadge(hero.id, 'lucky_crit')
+      if (me.role === 'sidekick' && hero.id !== me.id) await grantBadge(hero.id, 'sidekick_helper')
+      if (scanned && get().entries.filter((e) => e.source === 'scan').length >= 10) {
+        await grantBadge(hero.id, 'scanner_pro')
+      }
+    }
+    if (date < today) await repairStreak()
+    await checkFruitHero()
+    await checkChallengeCompletion()
+  }
+
+  /** Takes back (-1) or gives back (1) exactly what one log earned. */
+  async function moveGrant(key: string, grant: Grant, way: 1 | -1): Promise<void> {
+    const hero = heroProfileOf(get())
+    if (!hero) return
+    const gear = parseGear(hero)
+    // Missions that already opened the chest stay done, with their pay.
+    const missions = gear.daily.chestOpened ? [] : grant.missions
+    const kept = grant.missions.length - missions.length
+    const coins = way * Math.max(0, grant.coins - kept * COINS.MISSION)
+    const xp = Math.max(0, hero.xp + way * (grant.xp - kept * 10))
+    const claimed = gear.daily.claimed.filter((id) => !missions.includes(id))
+    await safeUpdateProfile(hero.id, {
+      xp,
+      avatar_level: levelForXp(xp),
+      coins: Math.max(0, (hero.coins ?? 0) + coins),
+      game_tokens: Math.min(MAX_TOKENS, Math.max(0, (hero.game_tokens ?? 0) + way * grant.tokens)),
+      gear: {
+        ...gear,
+        daily: { ...gear.daily, claimed: way === 1 ? [...claimed, ...missions] : claimed },
+        stats: { ...gear.stats, coinsEarned: Math.max(0, gear.stats.coinsEarned + coins) },
+      } as unknown as Profile['gear'],
+    })
+    set((s) => ({ rewardBurst: s.rewardBurst?.plate?.key === key ? null : s.rewardBurst, levelUpPending: false }))
+  }
+
+  /** A log was a mistake: what it gave goes with it, once. */
+  async function takeBack(key: string): Promise<void> {
+    const grant = takeGrant(todayISO(), key)
+    if (!grant) return
+    lastTaken = { key, grant }
+    await moveGrant(key, grant, -1)
   }
 
   /**
@@ -423,6 +772,31 @@ export const useAppStore = create<AppState>((set, get) => {
     }
   }
 
+  /** A past day was completed late (filled in or signed off): count it after all. */
+  async function repairStreak(): Promise<void> {
+    const state = get()
+    const hero = heroProfileOf(state)
+    const today = todayISO()
+    // Days that were never evaluated are picked up by evaluateStreaks.
+    if (!hero || hero.streak_last_date !== addDays(today, -1)) return
+    const streak = repairedStreak({
+      entries: state.entries,
+      streak: hero.streak_current,
+      gear: parseGear(hero),
+      today,
+    })
+    if (streak === null) return
+    await safeUpdateProfile(hero.id, {
+      streak_current: streak,
+      streak_best: Math.max(hero.streak_best, streak),
+    })
+    for (let n = hero.streak_current + 1; n <= streak; n++) {
+      const badge = streakBadgeType(n)
+      if (badge) await grantBadge(hero.id, badge)
+    }
+    await checkPerfectWeek()
+  }
+
   async function checkPerfectWeek(): Promise<void> {
     const state = get()
     const hero = heroProfileOf(state)
@@ -433,7 +807,7 @@ export const useAppStore = create<AppState>((set, get) => {
     for (let i = 0; i < 7; i++) {
       const day = addDays(lastWeekStart, i)
       const meta = gear.dailyLog[day]
-      const complete = isCompleteLogDay({
+      const complete = isDayComplete({
         entries: state.entries,
         date: day,
         potionsTaken: meta?.potions ?? 0,
@@ -449,12 +823,9 @@ export const useAppStore = create<AppState>((set, get) => {
     const state = get()
     const hero = heroProfileOf(state)
     if (!hero) return
-    const fruitWords = ['appel', 'banaan', 'aardbei', 'druif', 'sinaasappel', 'meloen', 'peer', 'kiwi', 'mango', 'bes', 'fruit']
     for (let i = 0; i < 5; i++) {
       const day = addDays(todayISO(), -i)
-      const hasFruit = state.entries.some(
-        (e) => e.date === day && fruitWords.some((w) => e.food_name.toLowerCase().includes(w)),
-      )
+      const hasFruit = state.entries.some((e) => e.date === day && isFruit(e.food_name))
       if (!hasFruit) return
     }
     await grantBadge(hero.id, 'fruit_hero')
@@ -491,6 +862,20 @@ export const useAppStore = create<AppState>((set, get) => {
     }
   }
 
+  /** Opens the app with the data of last time. False when there is none. */
+  async function openSnapshot(): Promise<boolean> {
+    if (backend.kind !== 'supabase') return false
+    const saved = await readSnapshot<SnapshotState>()
+    if (!saved?.state.myProfile) return false
+    const lang = (saved.state.myProfile.language as Lang) ?? 'nl'
+    setLang(lang)
+    fromSnapshot = true
+    set({ ...saved.state, session: saved.session, lang, bootStatus: 'ready' })
+    await evaluateStreaks()
+    greetHero()
+    return true
+  }
+
   async function afterSignIn(): Promise<void> {
     const profile = await backend.getMyProfile()
     if (!profile) {
@@ -505,6 +890,7 @@ export const useAppStore = create<AppState>((set, get) => {
       return
     }
     await loadFamilyData(profile)
+    greetHero()
   }
 
   // ---- public state ----
@@ -528,6 +914,7 @@ export const useAppStore = create<AppState>((set, get) => {
     badgeQueue: [],
     celebration: null,
     levelUpPending: false,
+    loot: null,
     rewardBurst: null,
     toasts: [],
     freshFamilyCode: null,
@@ -540,9 +927,17 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ levelUpPending: false })
     },
 
+    dismissLoot() {
+      set({ loot: null })
+    },
+
     pushToast(toast) {
       const id = crypto.randomUUID()
-      set((s) => ({ toasts: [...s.toasts.slice(-2), { ...toast, id }] }))
+      set((s) => {
+        // One undo at a time: two stacked ones hide too much, and only the last matters.
+        const others = toast.action ? s.toasts.filter((t) => !t.action) : s.toasts
+        return { toasts: [...others.slice(-2), { ...toast, id }] }
+      })
     },
 
     dismissToast(id) {
@@ -560,12 +955,29 @@ export const useAppStore = create<AppState>((set, get) => {
 
       window.addEventListener('online', () => {
         set({ online: true })
-        void flush(backend).then(() => get().refreshOutbox())
+        // Send what waited, and pick up what the others logged meanwhile.
+        void get().refresh()
       })
       window.addEventListener('offline', () => set({ online: false }))
 
+      // A tablet that slept has missed realtime updates, and maybe midnight.
+      let hiddenSince: number | null = null
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') hiddenSince = Date.now()
+        else if (hiddenSince !== null && Date.now() - hiddenSince > 60_000) void get().refresh()
+      })
+
+      // "Online" says little on hotel wifi: keep trying while something waits.
+      window.setInterval(() => {
+        if (navigator.onLine && (fromSnapshot || get().outboxPending > 0)) void get().refresh()
+      }, RETRY_MS)
+
       await get().refreshOutbox()
-      if (navigator.onLine) await flush(backend)
+      if (!navigator.onLine && (await openSnapshot())) return
+      const patience = window.setTimeout(() => {
+        if (get().bootStatus === 'booting') void openSnapshot()
+      }, PATIENCE_MS)
+      if (navigator.onLine) await flush(backend).catch(() => undefined)
 
       try {
         const session = await backend.getSession()
@@ -575,8 +987,12 @@ export const useAppStore = create<AppState>((set, get) => {
         }
         set({ session })
         await afterSignIn()
-      } catch {
+      } catch (err) {
+        const signedOut = err instanceof Error && err.message === 'not_authenticated'
+        if (!signedOut && isNetworkError(err) && (fromSnapshot || (await openSnapshot()))) return
         set({ bootStatus: 'signedOut' })
+      } finally {
+        window.clearTimeout(patience)
       }
     },
 
@@ -589,6 +1005,8 @@ export const useAppStore = create<AppState>((set, get) => {
     async signIn(email, password) {
       const session = await backend.signIn(email, password)
       set({ session })
+      await flush(backend).catch(() => undefined) // logs that waited for this sign-in
+      await get().refreshOutbox()
       await afterSignIn()
     },
 
@@ -596,6 +1014,7 @@ export const useAppStore = create<AppState>((set, get) => {
       unsubscribeRealtime?.()
       unsubscribeRealtime = null
       await backend.signOut()
+      profileSync.reset()
       set({
         bootStatus: 'signedOut',
         session: null,
@@ -606,7 +1025,15 @@ export const useAppStore = create<AppState>((set, get) => {
         badges: [],
         challenge: null,
         badgeQueue: [],
+        loot: null,
+        rewardBurst: null,
+        levelUpPending: false,
       })
+      // The next person on this device starts with a clean plate.
+      usePlate.getState().clear()
+      useParentPlate.getState().clear()
+      localStorage.removeItem(SCAN_MEMORY_KEY)
+      await clearSnapshot()
     },
 
     async createFamily() {
@@ -629,197 +1056,122 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     },
 
-    async addEntry(input) {
-      const state = get()
-      const me = state.myProfile
-      if (!me?.family_id) throw new Error('no_family')
-      const today = todayISO()
-      const date = input.date ?? today
-      const clientId = crypto.randomUUID()
-      const nowIso = new Date().toISOString()
-
-      const preHero = heroProfileOf(state)
-      const preGear = parseGear(preHero)
-      const preTodayEntries = state.entries.filter((e) => e.date === today)
-      const hadMealStampBefore = preTodayEntries.some((e) => e.meal_type === input.meal_type)
-      const prevCompletedMissions = new Set(
-        missionStates(today, {
-          entries: preTodayEntries,
-          heroId: preHero?.id ?? null,
-          gear: preGear,
-        })
-          .filter((m) => m.completed)
-          .map((m) => m.id),
-      )
-
-      const optimistic: FoodEntry = {
-        id: clientId,
-        family_id: me.family_id,
-        logged_by: me.id,
-        food_name: input.food_name,
-        protein_grams: input.protein_grams,
-        meal_type: input.meal_type,
-        source: input.source,
-        photo_url: input.photo_url ?? null,
-        date,
-        client_id: clientId,
-        created_at: nowIso,
-        updated_at: nowIso,
-      }
-      const isFirstEntry = state.entries.length === 0
-      set({ entries: [...state.entries, optimistic] })
-
-      const payload: NewFoodEntry = {
-        client_id: clientId,
-        food_name: input.food_name,
-        protein_grams: input.protein_grams,
-        meal_type: input.meal_type,
-        source: input.source,
-        photo_url: input.photo_url ?? null,
-        date,
-      }
-
+    async loadEntries(from, to) {
+      const here = () => get().entries.filter((e) => e.date >= from && e.date <= to)
+      let timer: ReturnType<typeof setTimeout> | undefined
       try {
-        const saved = await backend.addEntry(payload)
-        set((s) => ({
-          entries: s.entries.map((e) => (e.client_id === clientId ? saved : e)),
-        }))
-      } catch (err) {
-        if (isNetworkError(err)) {
-          await enqueue({ kind: 'addEntry', payload })
-          await get().refreshOutbox()
-        } else {
-          set((s) => ({ entries: s.entries.filter((e) => e.client_id !== clientId) }))
-          throw err
-        }
+        const rows = await Promise.race([
+          backend.listEntries(from, to),
+          new Promise<never>((_, no) => {
+            timer = setTimeout(() => no(new Error('timeout')), LOAD_PATIENCE_MS)
+          }),
+        ])
+        // logs that are still on their way to the server belong in it too
+        const waiting = here().filter(
+          (e) => e.client_id !== null && unsavedEntries.has(e.client_id) && !rows.some((r) => r.client_id === e.client_id),
+        )
+        return { entries: [...rows, ...waiting].sort(byTime), live: true }
+      } catch {
+        return { entries: here(), live: false }
+      } finally {
+        clearTimeout(timer)
       }
+    },
 
-      // -- gamification & celebration side effects (hero-centric) --
-      const updatedTodayEntries = get().entries.filter((e) => e.date === today)
-      const todayCount = Math.max(1, updatedTodayEntries.length)
-      const baseXp = input.source === 'scan' ? XP.LOG_MEAL + XP.SCAN_LABEL : XP.LOG_MEAL
-      const comboBonus =
-        todayCount >= 4
-          ? COINS.COMBO_4
-          : todayCount === 3
-            ? COINS.COMBO_3
-            : todayCount === 2
-              ? COINS.COMBO_2
-              : 0
-      const isSoloHero = me.role === 'hero'
-      const soloBonus = isSoloHero ? COINS.SOLO_HERO_BONUS : 0
-      const rawCoins = COINS.LOG_BASE + comboBonus + soloBonus
-      const isCrit = date === today && Math.random() < 0.28
-      const logCoins = isCrit ? rawCoins * 2 : rawCoins
-      const logXp = isCrit ? baseXp * 2 : baseXp
+    async addEntry(input) {
+      const id = crypto.randomUUID()
+      await logRows([{ ...input, client_id: id, photo_url: input.photo_url ?? null, date: input.date ?? todayISO() }])
+    },
 
-      // Auto-claim newly completed daily missions inside the same celebration
-      // so logging produces one calm feast moment instead of toast spam.
-      const newlyCompletedMissions =
-        date === today
-          ? missionStates(today, {
-              entries: updatedTodayEntries,
-              heroId: preHero?.id ?? null,
-              gear: preGear,
-            }).filter(
-              (m) => m.completed && !m.claimed && !prevCompletedMissions.has(m.id),
-            )
-          : []
-      const autoClaimIds = newlyCompletedMissions.map((m) => m.id)
-      const autoClaimTitles = newlyCompletedMissions.map((m) => m.title)
-      const missionCoins = autoClaimIds.length * COINS.MISSION
-      const missionXp = autoClaimIds.length * 10
-      const finalCoins = logCoins + missionCoins
-      const finalXp = logXp + missionXp
-
-      await applyHeroDelta({
-        xp: finalXp,
-        coins: finalCoins,
-        tokens: 1,
-        gear:
-          autoClaimIds.length > 0
-            ? (g) => ({
-                ...g,
-                daily: {
-                  ...g.daily,
-                  claimed: Array.from(new Set([...g.daily.claimed, ...autoClaimIds])),
-                },
-              })
-            : undefined,
-        sound: isCrit ? sfx.jackpot : () => sfx.combo(todayCount),
-      })
-
-      const hero = heroProfileOf(get())
-      if (date === today) {
-        const labelName = input.food_name?.trim() || 'Jouw missie'
-        set({
-          celebration: 'confetti',
-          rewardBurst: {
-            id: clientId,
-            emoji: isCrit ? '💥' : input.source === 'scan' ? '📸' : '⚡',
-            headline: isCrit
-              ? 'GOUDEN VOLTREFFER!'
-              : todayCount >= 3
-                ? `SUPER COMBO ×${todayCount}!`
-                : 'BAM! IN JE DAGBOEK!',
-            subline: `${labelName} staat genoteerd — lekker bezig, held!`,
-            xp: finalXp,
-            coins: finalCoins,
-            tokens: 1,
-            combo: todayCount,
-            isCrit,
-            isSoloHero,
-            newStamp: !hadMealStampBefore ? input.meal_type : null,
-            autoClaimedMissions: autoClaimTitles,
-          },
-        })
-
-        // Check if all 4 meal types are now stamped today
-        const mealTypesStamped = new Set(updatedTodayEntries.map((e) => e.meal_type))
-        if (mealTypesStamped.size >= 4 && hero) {
-          await grantBadge(hero.id, 'diary_day_4')
-        }
-      }
-
-      if (hero) {
-        if (isFirstEntry) await grantBadge(hero.id, 'first_mission')
-        if (isCrit) await grantBadge(hero.id, 'lucky_crit')
-        if (me.role === 'sidekick' && hero.id !== me.id) {
-          await grantBadge(hero.id, 'sidekick_helper')
-        }
-        if (input.source === 'scan') {
-          const scans = get().entries.filter((e) => e.source === 'scan').length
-          if (scans >= 10) await grantBadge(hero.id, 'scanner_pro')
-        }
-      }
-      await checkFruitHero()
-      await checkChallengeCompletion()
+    async logPlate({ items, meal, date }) {
+      if (items.length === 0) return null
+      const rows = toNewEntries(items, meal, date ?? todayISO())
+      await logRows(rows)
+      return plateKey({ id: rows[0].client_id, client_id: rows[0].client_id })
     },
 
     async updateEntry(id, patch) {
+      const before = get().entries.find((e) => e.id === id)
       set((s) => ({
         entries: s.entries.map((e) => (e.id === id ? { ...e, ...patch } : e)),
       }))
       try {
-        await backend.updateEntry(id, patch)
+        await settle(write(backend, { kind: 'updateEntry', id, patch }), () => putBack(before ? [before] : []))
       } catch (err) {
-        if (isNetworkError(err)) {
-          await enqueue({ kind: 'updateEntry', id, patch })
-          await get().refreshOutbox()
-        } else throw err
+        putBack(before ? [before] : [])
+        throw err
       }
     },
 
-    async deleteEntry(id) {
-      set((s) => ({ entries: s.entries.filter((e) => e.id !== id) }))
+    async removeEntries(ids) {
+      const state = get()
+      const gone = state.entries.filter((e) => ids.includes(e.id))
+      if (gone.length === 0) return
+      const left = state.entries.filter((e) => !ids.includes(e.id))
+      set({ entries: left })
       try {
-        await backend.deleteEntry(id)
+        for (const id of ids) {
+          await settle(write(backend, { kind: 'deleteEntry', id }), () => putBack(gone.filter((e) => e.id === id)))
+        }
       } catch (err) {
-        if (isNetworkError(err)) {
-          await enqueue({ kind: 'deleteEntry', id })
-          await get().refreshOutbox()
-        } else throw err
+        putBack(gone)
+        throw err
       }
+      for (const key of new Set(gone.map(plateKey))) {
+        if (!left.some((e) => plateKey(e) === key)) await takeBack(key)
+      }
+    },
+
+    async restoreEntries(rows) {
+      const missing = rows.filter((r) => !get().entries.some((e) => e.id === r.id))
+      if (missing.length === 0) return
+      await storeRows(missing.map((r) => ({
+        client_id: r.client_id ?? r.id,
+        food_name: r.food_name,
+        protein_grams: Number(r.protein_grams),
+        meal_type: r.meal_type,
+        source: r.source,
+        photo_url: r.photo_url,
+        date: r.date,
+      })))
+      const taken = lastTaken
+      if (taken && missing.some((r) => plateKey(r) === taken.key)) {
+        lastTaken = null
+        keepGrant(todayISO(), taken.key, taken.grant)
+        await moveGrant(taken.key, taken.grant, 1)
+      }
+    },
+
+    async planMeal(date, meal, items) {
+      await get().planDay(date, { [meal]: items })
+    },
+
+    async planDay(date, meals) {
+      const me = get().myProfile
+      if (!me) return
+      const gear = parseGear(me)
+      const [at, today] = [new Date().toISOString(), todayISO()]
+      const plan = MEAL_ORDER.reduce((book, meal) => {
+        const items = meals[meal]
+        return items ? writePlan(book, date, meal, items, at, today) : book
+      }, gear.plan ?? {})
+      await safeUpdateProfile(me.id, { gear: { ...gear, plan } as unknown as Profile['gear'] })
+    },
+
+    async saveTeamMeal(name, items) {
+      const me = get().myProfile
+      if (!me || !name.trim()) return
+      const gear = parseGear(me)
+      const meals = writeMeal(gear.meals ?? [], name, items, new Date().toISOString())
+      await safeUpdateProfile(me.id, { gear: { ...gear, meals } as unknown as Profile['gear'] })
+    },
+
+    async markChecked(ids) {
+      const me = get().myProfile
+      if (!me) return
+      const gear = parseGear(me)
+      const checked = [...new Set([...(gear.checked ?? []), ...ids])].slice(-CHECKED_MAX)
+      await safeUpdateProfile(me.id, { gear: { ...gear, checked } as unknown as Profile['gear'] })
     },
 
     async addCustomFood(input) {
@@ -855,8 +1207,8 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ largeText: on })
     },
 
-    popBadge() {
-      set((s) => ({ badgeQueue: s.badgeQueue.slice(1) }))
+    clearBadges() {
+      set({ badgeQueue: [] })
     },
 
     clearCelebration() {
@@ -864,14 +1216,33 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     async refreshOutbox() {
-      set({ outboxPending: await pendingCount() })
+      const outboxPending = await pendingCount()
+      if (outboxPending === 0) {
+        profileSync.releaseQueued()
+        for (const id of queuedEntries) unsavedEntries.delete(id)
+        queuedEntries.clear()
+      }
+      set({ outboxPending })
     },
 
     async refresh() {
-      const profile = await backend.getMyProfile()
-      if (profile?.family_id) {
-        set({ myProfile: profile })
-        await loadFamilyData(profile)
+      if (!get().session || refreshing) return
+      refreshing = true
+      try {
+        await flush(backend)
+        await get().refreshOutbox()
+        if (get().outboxPending > 0) return // still no connection; rows would hide what waits
+        const profile = await backend.getMyProfile()
+        if (profile?.family_id) await loadFamilyData(profile)
+      } catch (err) {
+        if (err instanceof Error && err.message === 'not_authenticated') {
+          set({ bootStatus: 'signedOut', session: null })
+          return
+        }
+        if (!isNetworkError(err)) throw err
+        await evaluateStreaks() // offline: at least close the past days
+      } finally {
+        refreshing = false
       }
     },
 
@@ -928,7 +1299,7 @@ export const useAppStore = create<AppState>((set, get) => {
         }),
         sound: sfx.chest,
       })
-      set({ celebration: 'confetti' })
+      set({ celebration: 'confetti', loot: { kind: 'chest', coins, xp: 0, tokens: 0, item } })
       if (newAllDailies >= 5) await grantBadge(hero.id, 'missions_5')
       return { coins, item }
     },
@@ -963,7 +1334,7 @@ export const useAppStore = create<AppState>((set, get) => {
         }),
         sound: rarity === 'legendarisch' ? sfx.jackpot : sfx.chest,
       })
-      set({ celebration: 'confetti' })
+      set({ celebration: 'confetti', loot: { kind: 'crystal', rarity, coins, xp, tokens, item } })
       await grantBadge(hero.id, 'crystal_opener')
       return { rarity, coins, xp, tokens, item }
     },
@@ -993,12 +1364,11 @@ export const useAppStore = create<AppState>((set, get) => {
         celebration: 'confetti',
         rewardBurst: {
           id: crypto.randomUUID(),
-          emoji: '📓',
-          headline: 'HELE DAGBOEK VOL!',
-          subline: 'Alle 4 missie-momenten afgestempeld vandaag — wát een held!',
+          kind: 'diary',
+          meal: null,
           xp: 30,
           coins: COINS.STAMP_CARD_BONUS,
-          tokens: 1,
+          tokens: (hero.game_tokens ?? 0) < MAX_TOKENS ? 1 : 0,
           combo: 4,
           isCrit: true,
           isSoloHero: true,
@@ -1031,7 +1401,12 @@ export const useAppStore = create<AppState>((set, get) => {
 
     async equipItem(slot, itemId) {
       await applyHeroDelta({
-        gear: (g) => ({ ...g, equipped: { ...g.equipped, [slot]: itemId } }),
+        gear: (g) => {
+          const equipped = { ...g.equipped }
+          if (itemId) equipped[slot] = itemId
+          else delete equipped[slot]
+          return { ...g, equipped }
+        },
         sound: sfx.pop,
       })
     },
@@ -1113,12 +1488,54 @@ export const useAppStore = create<AppState>((set, get) => {
         ...input,
         profile_id: hero.id,
       })
-      set((s) => ({
-        storyProgress: s.storyProgress.some((r) => r.id === saved.id)
-          ? s.storyProgress.map((r) => (r.id === saved.id ? saved : r))
-          : [...s.storyProgress, saved],
-      }))
+      set((s) => ({ storyProgress: mergeStoryRow(s.storyProgress, saved) }))
       return saved
+    },
+
+    async finishFlight({ rows, coins, xp, badges, playSeconds, claim }) {
+      const hero = heroProfileOf(get())
+      if (!hero) return
+      const now = new Date().toISOString()
+      for (const input of rows) {
+        const payload: StoryProgressUpsert = { ...input, profile_id: hero.id }
+        // show the result at once; the network may be slow or gone
+        const old = get().storyProgress.find((r) => sameStoryRow(r, payload))
+        const local: StoryProgress = {
+          id: old?.id ?? crypto.randomUUID(),
+          family_id: hero.family_id ?? '',
+          created_at: old?.created_at ?? now,
+          updated_at: now,
+          ...payload,
+          completed_at: payload.completed_at ?? null,
+          best_time_ms: payload.best_time_ms ?? null,
+        }
+        set((s) => ({ storyProgress: mergeStoryRow(s.storyProgress, local) }))
+        try {
+          const saved = await backend.upsertStoryProgress(payload)
+          set((s) => ({ storyProgress: mergeStoryRow(s.storyProgress, saved) }))
+        } catch (err) {
+          if (isNetworkError(err)) {
+            await enqueue({ kind: 'storyProgress', payload })
+            await get().refreshOutbox()
+          }
+        }
+      }
+      const seconds = Math.max(0, Math.round(playSeconds))
+      if (coins || xp || seconds || claim) {
+        await applyHeroDelta({
+          coins: Math.max(0, Math.round(coins)),
+          xp: Math.max(0, Math.round(xp)),
+          gear: (g) => ({
+            ...g,
+            daily: {
+              ...g.daily,
+              playSecondsToday: g.daily.playSecondsToday + seconds,
+              claimed: claim && !g.daily.claimed.includes(claim) ? [...g.daily.claimed, claim] : g.daily.claimed,
+            },
+          }),
+        })
+      }
+      for (const badge of badges) await grantBadge(hero.id, badge)
     },
 
     async rewardStripLevel(stars, xp, chapterBadgeId) {
@@ -1185,13 +1602,9 @@ export const useAppStore = create<AppState>((set, get) => {
         celebration: 'confetti',
         rewardBurst: {
           id: crypto.randomUUID(),
-          emoji: completedAll ? '🌟' : '🧪',
-          headline: completedAll
-            ? 'ALLE SUPERDRANKJES OP!'
-            : `SUPERDRANKJE ${nextTaken}/${gear.potionTarget}!`,
-          subline: completedAll
-            ? 'Maximale kracht bereikt vandaag — bonusbuit verdiend!'
-            : 'Extra heldenkracht opgeladen (0 g brandstof)!',
+          kind: 'potion',
+          meal: null,
+          potions: { taken: nextTaken, target: gear.potionTarget },
           xp: 10,
           coins,
           tokens: 0,
@@ -1254,6 +1667,7 @@ export const useAppStore = create<AppState>((set, get) => {
         },
         sound: sfx.claim,
       })
+      if (date < todayISO()) await repairStreak()
     },
 
     async startDemoMode(role = 'hero') {
@@ -1269,7 +1683,7 @@ export const useAppStore = create<AppState>((set, get) => {
       }
 
       // 1. Create parent sidekick + family
-      await backend.signUp({
+      const parentSession = await backend.signUp({
         email: 'ouder@demo.nl',
         password: 'demo123',
         displayName: 'Sander (Sidekick)',
@@ -1296,28 +1710,17 @@ export const useAppStore = create<AppState>((set, get) => {
       await backend.joinFamily(familyCode)
 
       const today = todayISO()
-      const sampleDays: Array<{ offset: number; meals: Array<[string, number, MealType]> }> = [
-        { offset: -5, meals: [['Loprofin witbrood met jam', 0.3, 'breakfast'], ['Appel', 0.5, 'snack'], ['Witte rijst + broccoli', 3.1, 'dinner']] },
-        { offset: -4, meals: [['Eiwitarme pannenkoek ×2', 0.6, 'breakfast'], ['Banaan', 1.3, 'lunch'], ['Frietjes met appelmoes', 3.5, 'dinner']] },
-        { offset: -3, meals: [['Loprofin loops met kokosdrink', 0.6, 'breakfast'], ['Aardbeien', 0.9, 'snack'], ['Loprofin pasta met tomatensaus', 1.9, 'dinner']] },
-        { offset: -2, meals: [['Mevalia broodje met vruchtenhagel', 0.3, 'breakfast'], ['Chips naturel (klein zakje)', 1.6, 'snack'], ['Gekookte aardappel + wortel', 2.4, 'dinner']] },
-        { offset: -1, meals: [['Loprofin witbrood ×2 met appelstroop', 0.6, 'breakfast'], ['Watermeloen', 0.9, 'lunch'], ['Gebakken aardappeltjes + komkommer', 2.3, 'dinner']] },
-        { offset: 0, meals: [['Loprofin witbrood met aardbeienjam', 0.3, 'breakfast'], ['Banaan', 1.3, 'snack']] },
-      ]
-
-      for (const day of sampleDays) {
-        const d = addDays(today, day.offset)
-        for (const [foodName, grams, mt] of day.meals) {
-          await backend.addEntry({
-            client_id: crypto.randomUUID(),
-            food_name: foodName,
-            protein_grams: grams,
-            meal_type: mt,
-            source: 'library',
-            date: d,
-          })
+      const handbook = new Map((await backend.listFoods()).map((f) => [f.name, asPlateFood(f)]))
+      const inHandbook = (name: string) => handbook.get(name)
+      for (const { offset, meals } of DEMO_DAYS) {
+        for (const meal of MEAL_ORDER) {
+          const items = demoItems(meals[meal] ?? [], inHandbook)
+          if (items.length > 0) await backend.addEntries(toNewEntries(items, meal, addDays(today, offset)))
         }
       }
+      const supper = demoItems(DEMO_PLAN.items, inHandbook)
+      const plan = writePlan({}, today, DEMO_PLAN.meal, supper, new Date().toISOString(), today)
+      await backend.updateProfile(parentSession.userId, { gear: { plan, meals: DEMO_MEALS.reduce((book, m) => writeMeal(book, m.name, demoItems(m.items, inHandbook), new Date().toISOString()), [] as TeamMeal[]) } as unknown as Profile['gear'] })
 
       const initialGear: Gear = {
         owned: ['suit_paars', 'helm_vizier'],
@@ -1384,3 +1787,23 @@ export const useAppStore = create<AppState>((set, get) => {
     },
   }
 })
+
+if (backend.kind === 'supabase') {
+  let snapshotTimer: ReturnType<typeof setTimeout> | undefined
+  const keep = () => {
+    const now = useAppStore.getState()
+    if (now.bootStatus !== 'ready' || !now.session) return
+    const state = Object.fromEntries(SNAPSHOT_KEYS.map((key) => [key, now[key]])) as unknown as SnapshotState
+    void saveSnapshot({ session: now.session, state })
+  }
+  useAppStore.subscribe((state, before) => {
+    if (state.bootStatus !== 'ready' || !state.session) return
+    if (SNAPSHOT_KEYS.every((key) => state[key] === before[key])) return
+    clearTimeout(snapshotTimer)
+    snapshotTimer = setTimeout(keep, 250)
+  })
+  // Swiping the app away gives no time for the timer.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') keep()
+  })
+}

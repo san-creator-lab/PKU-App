@@ -1,29 +1,20 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ComicBolt } from '@/components/ComicIcons'
-import {
-  heroProfileOf,
-  useAppStore,
-  type CrystalReward,
-} from '@/hooks/useAppStore'
+import { CrystalArt } from '@/components/basis/CrystalArt'
+import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
 import { todayISO } from '@/lib/dates'
 import { parseGear } from '@/lib/economy'
 import { buzz, HAPTIC } from '@/lib/haptics'
 import { sfx } from '@/lib/sfx'
-import { speak } from '@/lib/voice'
 
-const RARITY_STYLES: Record<
-  CrystalReward['rarity'],
-  { label: string; bg: string }
-> = {
-  zeldzaam: { label: '💎 ZELDZAAM KRISTAL!', bg: 'bg-[#BAE6FD]' },
-  episch: { label: '🌌 EPISCH KRISTAL!', bg: 'bg-[#E9D5FF]' },
-  legendarisch: { label: '👑 LEGENDARISCH KRISTAL!', bg: 'bg-comic-yellow' },
-}
+const STAGES = [
+  { bg: 'bg-[#DDD0FF] text-ink', title: 'Energie-kristal klaar!', sub: 'Tik 3 keer om hem te kraken' },
+  { bg: 'bg-blue-soft text-ink', title: 'Kraak! Nog 2 keer!', sub: 'Er zit iets in…' },
+  { bg: 'bg-comic-yellow text-ink', title: 'Bijna open! Nog 1 keer!', sub: 'Hij barst uit elkaar!' },
+] as const
 
+/** Daily surprise after the first log: three taps break it open. */
 export function DailyCrystalCard() {
-  const navigate = useNavigate()
   const entries = useAppStore((s) => s.entries)
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)
@@ -31,166 +22,58 @@ export function DailyCrystalCard() {
 
   const [taps, setTaps] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [reward, setReward] = useState<CrystalReward | null>(null)
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
-  const gear = parseGear(hero)
   const today = todayISO()
-  const hasLoggedToday = entries.some((e) => e.date === today)
+  if (!hero || parseGear(hero).daily.crystalOpened || !entries.some((e) => e.date === today)) return null
 
-  if (!hero) return null
+  const stage = STAGES[Math.min(taps, 2)]
 
-  async function handleCrystalTap() {
-    if (busy || gear.daily.crystalOpened) return
+  async function tap() {
+    if (busy) return
     const next = taps + 1
+    sfx.crack(Math.min(next, 3))
     if (next < 3) {
       setTaps(next)
-      sfx.crack(next)
       buzz()
       return
     }
-    setTaps(3)
     setBusy(true)
-    sfx.crack(3)
     buzz(HAPTIC.big)
     try {
-      const res = await openDailyCrystal()
-      if (res) {
-        setReward(res)
-        speak(`Kristal gekraakt! Plus ${res.coins} sterren!`)
-      }
+      await openDailyCrystal()
     } finally {
       setBusy(false)
+      setTaps(0)
     }
   }
 
-  if (gear.daily.crystalOpened && !reward) return null
-
   return (
-    <>
-      {!hasLoggedToday ? (
-        <section className="comic-panel flex items-center gap-3 p-3.5">
-          <span className="text-3xl" aria-hidden="true">🔮</span>
-          <div className="min-w-0 flex-1">
-            <h2 className="comic-heading text-sm text-ink">Geheim Energie-kristal</h2>
-            <p className="text-xs font-semibold text-stone-600">
-              Log iets en open je verrassing!
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn-hero min-h-[40px] shrink-0 whitespace-nowrap px-3 py-1.5 text-xs"
-            onClick={() => navigate('/add')}
-          >
-            <ComicBolt className="h-3.5 w-3.5 shrink-0" />
-            <span>Log nu</span>
-          </button>
-        </section>
-      ) : (
-        <motion.button
-          type="button"
-          onClick={() => void handleCrystalTap()}
-          whileTap={{ scale: 0.95 }}
-          animate={
-            taps > 0
-              ? { rotate: [-2, 2, -2, 0] }
-              : { y: [0, -2, 0] }
-          }
-          transition={{ duration: taps > 0 ? 0.3 : 1.8, repeat: Infinity }}
-          className={`comic-panel flex w-full items-center gap-3 p-3.5 text-left ${
-            taps === 2
-              ? 'bg-comic-yellow'
-              : taps === 1
-                ? 'bg-[#BAE6FD]'
-                : 'bg-[#E9D5FF]'
-          }`}
-        >
-          <span className="text-4xl" aria-hidden="true">
-            {taps === 0 ? '🔮' : taps === 1 ? '⚡' : '💥'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="comic-heading text-base text-ink">
-              {taps === 0
-                ? 'Energie-kristal klaar!'
-                : taps === 1
-                  ? 'KRAAK! Nog 2× tikken!'
-                  : 'BIJNA OPEN! Nog 1×!'}
-            </div>
-            <div className="text-xs font-bold text-stone-700">
-              Tik 3× om hem te kraken!
-            </div>
-          </div>
-          <span className="shrink-0 rounded-[6px] border-2 border-ink bg-comic-yellow px-2.5 py-1 font-display text-xs font-black text-ink shadow-comic-sm">
-            TIK {taps}/3
-          </span>
-        </motion.button>
-      )}
-
-      <AnimatePresence>
-        {reward && (
-          <motion.div
-            className="fixed inset-0 z-[86] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setReward(null)}
-            role="dialog"
-            aria-label="Energie-kristal beloning"
-          >
-            <motion.div
-              onClick={(e) => e.stopPropagation()}
-              initial={{ scale: 0.5, rotate: -6 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={{ type: 'spring', stiffness: 280, damping: 18 }}
-              className={`w-full max-w-sm rounded-[12px] border-[4px] border-ink p-6 text-center shadow-[6px_6px_0_#141414] ${
-                RARITY_STYLES[reward.rarity].bg
-              }`}
-            >
-              <div className="comic-heading text-base text-ink">
-                {RARITY_STYLES[reward.rarity].label}
-              </div>
-              <div className="my-3 text-7xl" aria-hidden="true">🔮</div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-[8px] border-2 border-ink bg-white p-2 shadow-comic-sm">
-                  <div className="font-display text-xl font-black text-ink">
-                    +{reward.coins} ⭐
-                  </div>
-                  <div className="text-[10px] font-bold text-stone-600">Sterren</div>
-                </div>
-                <div className="rounded-[8px] border-2 border-ink bg-white p-2 shadow-comic-sm">
-                  <div className="font-display text-xl font-black text-ink">
-                    +{reward.xp} XP
-                  </div>
-                  <div className="text-[10px] font-bold text-stone-600">Kracht</div>
-                </div>
-                <div className="rounded-[8px] border-2 border-ink bg-white p-2 shadow-comic-sm">
-                  <div className="font-display text-xl font-black text-ink">
-                    +{reward.tokens} ⚡
-                  </div>
-                  <div className="text-[10px] font-bold text-stone-600">Beurten</div>
-                </div>
-              </div>
-
-              {reward.item && (
-                <div className="mt-3 rounded-[8px] border-2 border-ink bg-white p-3 shadow-comic-sm">
-                  <div className="text-3xl">{reward.item.emoji}</div>
-                  <div className="font-display text-sm font-black text-ink">
-                    NIEUW ITEM: {reward.item.name}!
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                className="btn-gold mt-5 w-full text-lg"
-                onClick={() => setReward(null)}
-              >
-                KA-BOEM! 🎉
-              </button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+    <motion.button
+      type="button"
+      onClick={() => void tap()}
+      whileTap={{ scale: 0.96 }}
+      aria-label={`${stage.title} ${stage.sub}`}
+      className={`flex min-h-[84px] w-full items-center gap-3 rounded-[14px] border-[3px] border-ink px-3.5 py-2 text-left shadow-[5px_5px_0_#141414] ${stage.bg}`}
+    >
+      <motion.span
+        key={taps}
+        className="shrink-0"
+        initial={taps > 0 ? { scale: 1.35, rotate: -10 } : false}
+        animate={{ scale: 1, rotate: [0, -7, 7, -4, 0] }}
+        transition={{ duration: 0.42 }}
+      >
+        <CrystalArt cracks={taps} className="h-[68px] w-[68px]" />
+      </motion.span>
+      <span className="min-w-0 flex-1">
+        <span className="comic-heading block text-[23px] leading-[1.02]">{stage.title}</span>
+        <span className="mt-0.5 block text-[13px] font-extrabold leading-[18px]">{stage.sub}</span>
+      </span>
+      <span className="flex shrink-0 gap-1.5" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={`h-4 w-4 rounded-full border-[2.5px] border-ink ${i < taps ? 'bg-comic-red' : 'bg-white'}`} />
+        ))}
+      </span>
+    </motion.button>
   )
 }

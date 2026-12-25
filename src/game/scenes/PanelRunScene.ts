@@ -225,7 +225,8 @@ export class PanelRunScene extends Phaser.Scene {
 
   preload(): void {
     if (!this.textures.exists('flits')) {
-      this.load.image('flits', this.cfg.flitsSpriteUrl)
+      if (this.cfg.heroImage) this.textures.addImage('flits', this.cfg.heroImage)
+      else this.load.image('flits', this.cfg.heroSpriteUrl)
     }
     const enemyUrls: Partial<Record<EnemyKind, string>> = {
       vonk_kruiper: this.cfg.botSpriteUrl,
@@ -295,7 +296,7 @@ export class PanelRunScene extends Phaser.Scene {
       )
     }
 
-    // Player (Flits with long blonde hair!)
+    // Player: Flits, the child's own hero. Sizes are shares of the picture, so its resolution does not matter.
     const startX = this.panelBounds[0].checkpointX
     this.player = this.physics.add.sprite(startX, GROUND_Y - 48, 'flits')
     this.player.setDisplaySize(54, 84)

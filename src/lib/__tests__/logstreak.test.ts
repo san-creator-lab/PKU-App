@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FoodEntry } from '@/lib/backend/types'
-import { computeStreakEvaluation, isCompleteLogDay } from '@/lib/gamification'
+import { computeStreakEvaluation, isCompleteLogDay, repairedStreak } from '@/lib/gamification'
 
 function makeEntry(date: string, grams: number, idx: number): FoodEntry {
   return {
@@ -206,5 +206,42 @@ describe('Logstreak (M0.1)', () => {
     expect(result.streak).toBe(7)
     expect(result.best).toBe(7)
     expect(result.milestonesHit).toContain('on_fire')
+  })
+})
+
+describe('repairedStreak: a past day completed late', () => {
+  const today = '2026-12-10'
+  const day = (n: number) => `2026-12-${String(10 - n).padStart(2, '0')}`
+  const full = (n: number) => [0, 1, 2].map((i) => makeEntry(day(n), 1, i))
+  const approved = (...days: number[]) => Object.fromEntries(days.map((n) => [day(n), { approved: true }]))
+  const run = (entries: FoodEntry[], streak: number, dailyLog = {}) =>
+    repairedStreak({ entries, streak, gear: { potionTarget: 0, dailyLog }, today })
+
+  it('joins both halves when the gap is signed off', () => {
+    const entries = [...full(1), ...full(2), ...full(4), ...full(5), ...full(6)]
+    expect(run(entries, 2)).toBeNull()
+    expect(run(entries, 2, approved(3))).toBe(6)
+  })
+
+  it('joins them when the gap is filled in', () => {
+    expect(run([...full(1), ...full(2), ...full(3)], 1)).toBe(3)
+  })
+
+  it('keeps days counted across a gap the shield covered', () => {
+    // 1, 2 and 4 count (3 was shielded); day 5 is signed off now.
+    expect(run([...full(1), ...full(2), ...full(4)], 3, approved(5))).toBe(4)
+  })
+
+  it('counts the shielded day itself once it is completed', () => {
+    expect(run([...full(1), ...full(2), ...full(3), ...full(4)], 3)).toBe(4)
+  })
+
+  it('starts a streak from yesterday', () => {
+    expect(run([], 0, approved(1))).toBe(1)
+    expect(run([], 0, approved(2))).toBeNull()
+  })
+
+  it('never lowers a streak that is older than the loaded days', () => {
+    expect(run(full(1), 45)).toBeNull()
   })
 })

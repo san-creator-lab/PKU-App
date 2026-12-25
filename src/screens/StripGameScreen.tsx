@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { artUrl } from '@/assets/manifest'
-import { Art } from '@/components/Art'
-import { ComicBolt, ComicStar } from '@/components/ComicIcons'
+import { useHeroSprite } from '@/components/arcade/useHeroSprite'
+import { ComicArrowLeft, ComicBolt, ComicCheck, ComicSpeaker, ComicStar } from '@/components/ComicIcons'
+import { HeroFigure } from '@/components/HeroFigure'
 import type {
   StripGameHandle,
   StripHudSnapshot,
@@ -65,6 +66,14 @@ export function StripGameScreen() {
 
   const hero = heroProfileOf({ familyProfiles, myProfile })
   const gear = parseGear(hero)
+  const figure = {
+    level: hero?.avatar_level ?? 1,
+    suit: gear.equipped.suit,
+    cape: gear.equipped.cape,
+    helmet: gear.equipped.helmet,
+  }
+  // 84 px high in the game (`PanelRunScene`)
+  const { image: heroImage, holder: heroHolder } = useHeroSprite(figure.level, gear.equipped, 168)
   const today = todayISO()
 
   const loadout = useMemo(
@@ -155,7 +164,8 @@ export function StripGameScreen() {
       panelBg: chapter.panelBg,
       equippedAura: gear.equipped.aura,
       reducedMotion,
-      flitsSpriteUrl: artUrl('flits-hero'),
+      heroImage: heroImage.current,
+      heroSpriteUrl: artUrl('loek-held'),
       botSpriteUrl: artUrl('vonk-kruiper'),
       cloudSpriteUrl: artUrl('knetter-wolk'),
       bossSpriteUrl: artUrl(bossAsset),
@@ -222,6 +232,7 @@ export function StripGameScreen() {
     chapter.panelBg,
     loadout,
     gear.equipped.aura,
+    heroImage,
     existingProgress,
     saveStoryProgress,
     rewardStripLevel,
@@ -259,7 +270,8 @@ export function StripGameScreen() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-paper p-4 pb-6">
+    <main className="relative mx-auto flex min-h-dvh max-w-lg flex-col bg-paper p-4 pb-6">
+      {heroHolder}
       {/* Top bar */}
       <header className="mb-3 flex items-center justify-between gap-2">
         <Link
@@ -267,7 +279,7 @@ export function StripGameScreen() {
           className="flex h-12 w-12 items-center justify-center rounded-[8px] border-[3px] border-ink bg-white font-display text-xl font-black text-ink shadow-comic-sm"
           aria-label="Terug naar stadskaart"
         >
-          ←
+          <ComicArrowLeft className="h-5 w-5" />
         </Link>
         <div className="min-w-0 flex-1 text-center">
           <div className="font-display text-[11px] font-black uppercase tracking-wider text-comic-red">
@@ -284,7 +296,13 @@ export function StripGameScreen() {
             className="flex h-12 w-12 items-center justify-center rounded-[8px] border-[3px] border-ink bg-comic-yellow font-display text-lg font-black text-ink shadow-comic-sm"
             aria-label={phase === 'paused' ? 'Verder spelen' : 'Pauzeer'}
           >
-            {phase === 'paused' ? '▶' : '❚❚'}
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="#141414" aria-hidden="true">
+              {phase === 'paused' ? (
+                <polygon points="7,4 20,12 7,20" />
+              ) : (
+                <path d="M6 4h4v16H6zM14 4h4v16h-4z" />
+              )}
+            </svg>
           </button>
         ) : (
           <div className="rounded-[8px] border-2 border-ink bg-white px-2.5 py-1.5 font-display text-xs font-black text-ink shadow-comic-sm">
@@ -297,7 +315,7 @@ export function StripGameScreen() {
       {phase === 'briefing' && (
         <div className="flex flex-1 flex-col gap-3">
           <section className="comic-panel flex items-center gap-3 bg-white p-3.5">
-            <Art name="flits-hero" className="h-28 w-20 shrink-0" />
+            <HeroFigure {...figure} className="h-28 w-[72px] shrink-0" />
             <div className="min-w-0 flex-1">
               <div className="inline-block rounded border-2 border-ink bg-comic-yellow px-2 py-0.5 font-display text-[11px] font-black uppercase text-ink">
                 Seizoen 1 · Bliksemstad
@@ -310,7 +328,8 @@ export function StripGameScreen() {
               </p>
               {existingProgress?.completed_at && (
                 <div className="mt-1.5 inline-flex items-center gap-1 rounded border-2 border-ink bg-comic-green px-2 py-0.5 font-display text-[11px] font-black text-ink">
-                  <span>✓ Wijklamp aan!</span>
+                  <ComicCheck className="h-3.5 w-3.5" />
+                  <span>Wijklamp aan!</span>
                   <span>({existingProgress.bolts_found.length}/3 munten)</span>
                 </div>
               )}
@@ -334,7 +353,7 @@ export function StripGameScreen() {
                   className={`flex flex-col justify-between rounded-[8px] border-2 border-ink p-2.5 ${
                     card.active
                       ? 'bg-comic-green/30 shadow-comic-sm'
-                      : 'bg-paper/60 opacity-75'
+                      : 'bg-paper/60'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1">
@@ -342,7 +361,7 @@ export function StripGameScreen() {
                       {card.name}
                     </span>
                     <span
-                      className={`shrink-0 rounded border border-ink px-1.5 py-0.5 font-display text-[10px] font-black ${
+                      className={`shrink-0 rounded border border-ink px-1.5 py-0.5 font-display text-[11px] font-black ${
                         card.active
                           ? 'bg-ink text-comic-yellow'
                           : 'bg-white text-stone-600'
@@ -398,16 +417,18 @@ export function StripGameScreen() {
           <div className="flex items-center justify-between gap-1.5 rounded-[8px] border-[3px] border-ink bg-white px-3 py-2 shadow-comic-sm">
             <div className="flex items-center gap-1" aria-label={`Hartjes: ${hud.hearts} van ${hud.maxHearts}`}>
               {Array.from({ length: hud.maxHearts }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className={`text-base ${idx < hud.hearts ? 'opacity-100' : 'opacity-25'}`}
-                  aria-hidden="true"
-                >
-                  ❤️
-                </span>
+                <svg key={idx} viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+                  <path
+                    d="M12 21 C4 15 2 11 2 7.5 C2 4 5 2.5 7.5 2.5 C9.6 2.5 11.2 3.8 12 5.6 C12.8 3.8 14.4 2.5 16.5 2.5 C19 2.5 22 4 22 7.5 C22 11 20 15 12 21 Z"
+                    fill={idx < hud.hearts ? '#E62E2D' : '#FFFFFF'}
+                    stroke="#141414"
+                    strokeWidth="2.4"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               ))}
               {hud.shieldActive && (
-                <span className="ml-0.5 rounded border border-ink bg-comic-blue px-1.5 py-0.5 font-display text-[10px] font-black text-white">
+                <span className="ml-0.5 rounded border border-ink bg-comic-blue px-1.5 py-0.5 font-display text-[11px] font-black text-white">
                   SCHILD
                 </span>
               )}
@@ -436,7 +457,7 @@ export function StripGameScreen() {
             >
               <span className="font-display text-xs font-black uppercase">
                 {hud.bossShield
-                  ? `🛡️ SCHILD! GEBRUIK SUPERKRACHT!`
+                  ? 'SCHILD! GEBRUIK SUPERKRACHT!'
                   : `EINDBAAS: ${hud.bossName} (FASE ${hud.bossPhase ?? 1})`}
               </span>
               <div className="flex items-center gap-1">
@@ -520,7 +541,7 @@ export function StripGameScreen() {
                 <div className="inline-flex items-center gap-1 font-display text-lg font-black text-ink">
                   <ComicStar className="h-5 w-5" />+{result.starsEarned}
                 </div>
-                <div className="text-[10px] font-black uppercase text-stone-600">
+                <div className="text-[11px] font-black uppercase text-stone-600">
                   Sterren
                 </div>
               </div>
@@ -528,7 +549,7 @@ export function StripGameScreen() {
                 <div className="font-display text-lg font-black text-comic-red">
                   {result.boltsFound.length}/3
                 </div>
-                <div className="text-[10px] font-black uppercase text-stone-600">
+                <div className="text-[11px] font-black uppercase text-stone-600">
                   Bliksemmunten
                 </div>
               </div>
@@ -536,7 +557,7 @@ export function StripGameScreen() {
                 <div className="font-display text-lg font-black text-ink">
                   +25 XP
                 </div>
-                <div className="text-[10px] font-black uppercase text-stone-600">
+                <div className="text-[11px] font-black uppercase text-stone-600">
                   Held-kracht
                 </div>
               </div>
@@ -552,14 +573,14 @@ export function StripGameScreen() {
               <button
                 type="button"
                 onClick={handleReadStoryAgain}
-                className="flex h-10 min-w-[40px] items-center justify-center rounded-[6px] border-2 border-ink bg-comic-yellow px-2.5 font-display text-xs font-black text-ink shadow-comic-sm"
-                aria-label="Lees verhaalvakje voor"
+                className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-[6px] border-2 border-ink bg-comic-yellow px-3 font-display text-[13px] font-black text-ink shadow-comic-sm"
               >
-                🔊 Lees voor
+                <ComicSpeaker className="h-5 w-5" />
+                Lees voor
               </button>
             </div>
             <div className="flex items-start gap-3">
-              <Art name="flits-hero" className="h-24 w-16 shrink-0" />
+              <HeroFigure {...figure} className="h-24 w-[62px] shrink-0" />
               <div className="flex flex-1 flex-col gap-1.5">
                 {level.storyCard.lines.map((line, i) => (
                   <p
@@ -598,7 +619,7 @@ export function StripGameScreen() {
                 }}
                 className="btn-hero flex-[2]"
               >
-                Volgende level →
+                Volgende level
               </button>
             ) : (
               <button
@@ -612,6 +633,6 @@ export function StripGameScreen() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   )
 }

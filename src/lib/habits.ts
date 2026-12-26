@@ -1,6 +1,6 @@
 import type { FoodEntry, MealType } from './backend/types'
 import { addDays } from './dates'
-import { byTime, entryToItem, parseEntryName, plateFuel, type Amount, type PlateFood, type PlateItem } from './plate'
+import { byTime, entryToRepeat, parseEntryName, plateFuel, type Amount, type PlateFood, type PlateItem } from './plate'
 
 /**
  * What this child usually eats, learned from the diary itself. With PKU the
@@ -53,13 +53,13 @@ export function usualFoods(
       known.count += 1
       known.score += gain
       if (e.created_at >= known.last) {
-        const item = entryToItem(e, find)
+        const item = entryToRepeat(e, find)
         known.food = strip(item)
         known.amount = item.amount
         known.last = e.created_at
       }
     } else {
-      const item = entryToItem(e, find)
+      const item = entryToRepeat(e, find)
       seen.set(keyOf(name), { food: strip(item), amount: item.amount, count: 1, score: gain, last: e.created_at })
     }
   }
@@ -108,7 +108,7 @@ export function usualPlates(
   if (all.length === 0) return []
   const [latest, ...rest] = all // newest date first by construction
   return [latest, ...rest.sort(([, a], [, b]) => b.score - a.score)].slice(0, max).map(([id, p], i) => {
-    const items = p.rows.map((r) => entryToItem(r, find))
+    const items = p.rows.map((r) => entryToRepeat(r, find))
     return {
       id,
       label: i > 0 && p.count > 1 ? `${p.count}× gegeten` : dayLabel(p.date, today),

@@ -1,5 +1,5 @@
 import type { FoodEntry, MealType, Profile } from './backend/types'
-import { itemFuel, parseEntryName, type Amount, type PlateItem } from './plate'
+import { itemFuel, parseEntryName, renewed, type Amount, type PlateItem } from './plate'
 
 /**
  * Meals a parent has laid out for later. They live on the profile of whoever
@@ -34,7 +34,7 @@ function readItem(raw: unknown, i: number): PlateItem | null {
   const per100 = Number(r?.per100)
   const perServing = Number(r?.perServing)
   if (!r || typeof r.name !== 'string' || !amount || !(per100 >= 0) || !(perServing >= 0)) return null
-  return {
+  return renewed<PlateItem>({
     key: `plan-${i}`,
     name: r.name,
     per100,
@@ -44,7 +44,7 @@ function readItem(raw: unknown, i: number): PlateItem | null {
     emoji: r.emoji ?? null,
     source: r.source === 'manual' || r.source === 'favorite' || r.source === 'scan' ? r.source : 'library',
     amount,
-  }
+  })
 }
 
 /** Products from stored jsonb; broken ones are left out. */

@@ -68,7 +68,8 @@ checks (nr, controle, goed, gevonden) as (
   select 9, 'Logs blijven staan als een account weggaat', count(*) = 1, count(*) || ' regel'
   from pg_constraint where conname = 'food_entries_logged_by_fkey' and confdeltype = 'n'
   union all
-  select 10, 'De productlijst is gevuld', count(*) = 138, count(*) || ' producten' from public.foods
+  select 10, 'De productlijst is gevuld, met de waarden van het RIVM', count(*) = 138 and bool_or(name = 'Beschuit' and protein_per_100g = 14.1),
+    count(*) || ' producten' from public.foods
   union all
   select 11, 'Vijf tabellen gaan live naar de andere apparaten', count(*) = 5, string_agg(tablename::text, ', ' order by tablename)
   from pg_publication_tables

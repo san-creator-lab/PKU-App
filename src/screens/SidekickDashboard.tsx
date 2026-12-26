@@ -50,7 +50,7 @@ export function SidekickDashboard() {
     [entries, hero, limit, today, checked],
   )
 
-  const nameOf = (id: string) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
+  const nameOf = (id: string | null) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
   const openDay = (date: string) => setSheet({ kind: 'day', date })
 
   return (

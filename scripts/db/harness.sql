@@ -24,13 +24,11 @@ $$;
 
 grant usage on schema public to anon, authenticated, service_role;
 
--- Projects made after May 2026 give the client roles no access to new tables
--- by themselves: the migrations have to grant it. The harness does the same,
--- so a table without a grant fails here and not on the family's phone.
+-- As on a project made in December 2026 with "Automatically expose new tables" off:
+-- no reading or writing by itself, so a table without a grant fails here and not on
+-- the family's phone. TRUNCATE and friends are handed out all the same.
 alter default privileges in schema public
-  grant all on tables to service_role;
-alter default privileges in schema public
-  grant all on sequences to service_role;
+  grant truncate, references, trigger on tables to anon, authenticated, service_role;
 
 -- auth schema (GoTrue-managed on Supabase) ------------------------------------
 

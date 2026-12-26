@@ -1,7 +1,8 @@
 // Concatenates supabase/migrations/*.sql into docs/setup/all-migrations.sql
 // so a hosted project can be initialized by pasting ONE file into the
 // Supabase Dashboard SQL editor — no CLI install required.
-// Run: npm run gen:sql (checked-in output; regenerate after schema changes)
+// Run: npm run gen:sql (checked-in output; regenerate after schema changes).
+// --check only says whether the output is up to date (npm run db:test does).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -28,5 +29,12 @@ for (const file of files) {
 
 mkdirSync(path.join(root, 'docs/setup'), { recursive: true })
 const out = path.join(root, 'docs/setup/all-migrations.sql')
-writeFileSync(out, parts.join('\n'))
-console.log(`Wrote ${out} (${files.length} migrations)`)
+if (process.argv.includes('--check')) {
+  if (readFileSync(out, 'utf8') !== parts.join('\n')) {
+    console.error('docs/setup/all-migrations.sql is behind the migrations: run npm run gen:sql')
+    process.exit(1)
+  }
+} else {
+  writeFileSync(out, parts.join('\n'))
+  console.log(`Wrote ${out} (${files.length} migrations)`)
+}

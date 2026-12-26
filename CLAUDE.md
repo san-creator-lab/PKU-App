@@ -26,7 +26,7 @@ PWA for tablet (1194×834) and phone (390×844) that combines a daily PKU fuel d
 - `node scripts/verify-game.mjs` — Playwright end-to-end gamification smoke test (390×844)
 - `node scripts/verify-{flow,log,scanner,hq,flight,screens}.mjs` — onboarding and realtime, logging by child and parent, scanner, parents, 3D game, and every screen on phone and tablet (axe, 48px targets, keyboard, child language)
 - `node scripts/verify-cloud.mjs` — hosted mode on bad networks with a mocked Supabase; `SUPABASE_KEY=… node scripts/verify-family.mjs` — two phones and a tablet on a real local Supabase (`npx supabase start`); `node scripts/verify-pwa.mjs http://localhost:4173` against `npm run preview`
-- `npm run db:test` — apply all migrations to local Postgres under a Supabase-compatible harness and run the RLS proof
+- `npm run db:test` — apply all migrations to local Postgres under a Supabase-compatible harness (both default-rights settings), check them with `docs/setup/check-project.sql` and run the RLS proof
 - `npx supabase db push` — push migrations to the linked hosted project (see README for linking)
 - `npm run icons` — regenerate PWA PNG icons from the SVG source (Playwright)
 

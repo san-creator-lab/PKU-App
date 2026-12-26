@@ -24,6 +24,8 @@ alleen een database bij: Supabase. De gratis versie is genoeg voor een gezin.
    de gegevens in Europa staan.
 3. Laat een wachtwoord maken voor de database en bewaar het in je
    wachtwoordkluis. De app gebruikt het niet.
+4. Zet **Automatically expose new tables** uit. Staat hij al aan, dan is dat geen
+   probleem: stap 2 trekt de rechten recht.
 
 ### Stap 2. Tabellen maken
 
@@ -32,7 +34,11 @@ alleen een database bij: Supabase. De gratis versie is genoeg voor een gezin.
 3. Klik op **Run**. Goed is: `Success. No rows returned`.
 
 Doe dit één keer, op een leeg project. Het bestand regelt ook wie wat mag zien.
-De instelling "Automatically expose new tables" mag aan of uit staan.
+
+Controleer het meteen: open nog een **New query**, plak
+[`docs/setup/check-project.sql`](setup/check-project.sql) en klik op **Run**. Bij alle
+14 regels hoort in de kolom `goed` **true** te staan. Dit bestand leest alleen en
+verandert niets. Staat er ergens *false*, dan zegt de laatste kolom wat er is.
 
 <details>
 <summary>Liever met de Supabase CLI?</summary>
@@ -128,8 +134,9 @@ Een code werkt twee dagen. Daarna is het team op slot en komt er niemand meer bi
 Een ouder maakt een nieuwe code bij **Instellingen → Team**. Wie al in het team zit
 heeft geen code nodig: op een nieuw toestel log je in met je eigen e-mailadres.
 
-Extra slot, als iedereen binnen is: zet in Supabase bij **Authentication → Sign In /
-Providers** de optie **Allow new users to sign up** uit.
+**Laatste stap, als alle drie de apparaten binnen zijn:** zet in Supabase bij
+**Authentication → Sign In / Providers** de optie **Allow new users to sign up** uit.
+Zonder deze stap kan iedereen met het adres van de app een account maken.
 
 ### Controle
 
@@ -156,6 +163,12 @@ Providers** de optie **Allow new users to sign up** uit.
   where email = 'jij@voorbeeld.nl';
   ```
 
+- **Iemand uit het team.** Verwijder het account in Supabase bij
+  **Authentication → Users**. Alle logs blijven staan, met *Onbekend* bij wie het
+  invoerde. Doe dit alleen bij een ouder: bij het account van de held gaan ook level,
+  sterren en kaarten weg.
+- **Eerst uitproberen?** Dat kan met een proefteam. Daarna maak je nieuwe accounts en
+  een nieuw team, en neem je het dagboek gewoon opnieuw mee vanaf het apparaat.
 - **Alles wissen.** Verwijder het project in Supabase. Dan is alles weg wat daar
   stond.
 

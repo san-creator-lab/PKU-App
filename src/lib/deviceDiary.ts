@@ -141,7 +141,7 @@ export async function moveDiary(backend: Backend, diary: DeviceDiary, me: Profil
     for (const e of diary.entries.slice(i, i + ROWS_PER_CALL)) {
       rows.push({
         id: e.id,
-        by: roleOf.get(e.logged_by) ?? 'sidekick',
+        by: (e.logged_by && roleOf.get(e.logged_by)) || 'sidekick',
         food_name: e.food_name,
         protein_grams: Number(e.protein_grams),
         meal_type: e.meal_type,
@@ -151,7 +151,8 @@ export async function moveDiary(backend: Backend, diary: DeviceDiary, me: Profil
         created_at: e.created_at,
       })
     }
-    await backend.importEntries(rows)
+    // Never say "Alles is over!" while a log stayed behind.
+    if ((await backend.importEntries(rows)) < rows.length) throw new Error('logs_missing')
   }
 
   const known = new Set((await backend.listCustomFoods()).map((f) => f.name.toLowerCase()))

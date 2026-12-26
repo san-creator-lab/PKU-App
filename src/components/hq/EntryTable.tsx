@@ -21,7 +21,7 @@ export function EntryTable({
   narrow = false,
 }: {
   entries: FoodEntry[]
-  nameOf: (profileId: string) => string
+  nameOf: (profileId: string | null) => string
   onEdit: (entry: FoodEntry) => void
   caption: string
   totalLabel?: string

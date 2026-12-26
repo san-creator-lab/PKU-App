@@ -117,7 +117,10 @@ export interface Backend {
   addEntries(input: readonly NewFoodEntry[]): Promise<FoodEntry[]>
   updateEntry(id: string, patch: Partial<FoodEntry>): Promise<FoodEntry>
   deleteEntry(id: string): Promise<void>
-  /** Logs kept on a device from before, with who logged them. Safe to repeat. */
+  /**
+   * Logs kept on a device from before, with who logged them. Safe to repeat.
+   * Answers how many of these the family has now.
+   */
   importEntries(rows: readonly ImportedEntry[]): Promise<number>
 
   // -- food library ---------------------------------------------------------

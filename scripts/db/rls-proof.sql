@@ -368,7 +368,9 @@ declare
   n int;
 begin
   if public.import_entries(old) <> 2 then raise exception 'expected 2 imported logs'; end if;
-  if public.import_entries(old) <> 0 then raise exception 'a second try added logs again'; end if;
+  if public.import_entries(old) <> 2 then raise exception 'a second try misses logs'; end if;
+  select count(*) into n from public.food_entries where date = '2026-11-02';
+  if n <> 2 then raise exception 'a second try added logs again (% rows)', n; end if;
   select count(*) into n from public.food_entries e join public.profiles p on p.id = e.logged_by
   where (e.food_name, p.role::text, e.created_at) in
     (('Peer', 'hero', '2026-11-02T10:00:00Z'::timestamptz), ('Soep', 'sidekick', '2026-11-02T18:00:00Z'::timestamptz));
@@ -381,15 +383,38 @@ begin;
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", "role": "authenticated"}';
 do $$
-declare n int;
+declare
+  -- Peer went to family A before; Rijst was on the same plate but is new
+  old jsonb := '[
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1", "by": "hero", "food_name": "Peer", "protein_grams": 0.4,
+     "meal_type": "snack", "source": "library", "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"},
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd7", "by": "sidekick", "food_name": "Rijst", "protein_grams": 1.4,
+     "meal_type": "snack", "source": "library", "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"}
+  ]';
+  n int;
 begin
-  -- the same id again, now from family B: it stays with family A
-  n := public.import_entries('[{"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1", "by": "hero", "food_name": "Gekaapt",
-    "protein_grams": 9, "meal_type": "snack", "source": "manual", "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"}]');
-  if n <> 0 then raise exception 'RLS BREACH: family B took over a log'; end if;
-  raise notice 'OK: an import never touches a log of another family';
+  n := public.import_entries(old);
+  if n <> 2 then raise exception 'family B misses a log (% of 2)', n; end if;
+  n := public.import_entries(old);
+  if n <> 2 then raise exception 'a second try misses logs (% of 2)', n; end if;
+  select count(*) into n from public.food_entries where date = '2026-11-02';
+  if n <> 2 then raise exception 'expected 2 logs in family B, got %', n; end if;
+  select count(distinct left(client_id::text, 34)) into n from public.food_entries where date = '2026-11-02';
+  if n <> 1 then raise exception 'the plate fell apart in % pieces', n; end if;
+  raise notice 'OK: a diary that went to another team before still comes along, plate and all';
 end $$;
 commit;
+
+do $$
+declare n int;
+begin
+  select count(*) into n from public.food_entries
+  where family_id = (select value::uuid from public._test_state where key = 'family_a_family_id')
+    and date = '2026-11-02' and (id, food_name, protein_grams) in (
+      ('dddddddd-dddd-4ddd-8ddd-ddddddddddd1', 'Peer', 0.4), ('dddddddd-dddd-4ddd-8ddd-ddddddddddd2', 'Soep', 1.1));
+  if n <> 2 then raise exception 'RLS BREACH: an import touched the logs of family A'; end if;
+  raise notice 'OK: an import never touches a log of another family';
+end $$;
 
 \echo ''
 \echo '=== 10. Realtime publication + storage policies present ==='
@@ -408,6 +433,45 @@ begin
 
   raise notice 'OK: realtime publication covers food_entries/profiles/badges; storage policies in place';
 end $$;
+
+\echo ''
+\echo '=== 11. An account goes, the diary stays ==='
+
+do $$
+declare
+  a uuid := (select value::uuid from public._test_state where key = 'family_a_family_id');
+  anna uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  before int;
+  hers int;
+  after int;
+begin
+  select count(*), count(*) filter (where logged_by = anna) into before, hers from public.food_entries where family_id = a;
+  if hers = 0 then raise exception 'nothing to prove: Anna logged nothing'; end if;
+  delete from auth.users where id = anna;
+  select count(*) into after from public.food_entries where family_id = a;
+  if after <> before then raise exception 'LOST: % of % logs went with the account', before - after, before; end if;
+  raise notice 'OK: % logs before and after, % of them by the account that is gone', after, hers;
+end $$;
+
+begin;
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", "role": "authenticated"}';
+do $$
+declare n int;
+begin
+  select count(*) into n from public.food_entries where logged_by is null;
+  if n = 0 then raise exception 'the family lost sight of the logs'; end if;
+  update public.food_entries set protein_grams = protein_grams where logged_by is null;
+  raise notice 'OK: the family still sees and edits them';
+  begin
+    insert into public.food_entries (family_id, logged_by, food_name, protein_grams, meal_type)
+    values (public.current_family_id(), null, 'Van niemand', 1, 'snack');
+    raise exception 'BREACH: a log without a name was accepted';
+  exception when insufficient_privilege then
+    raise notice 'OK: a new log always carries who made it -> %', sqlerrm;
+  end;
+end $$;
+commit;
 
 drop table public._test_state;
 

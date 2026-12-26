@@ -110,7 +110,7 @@ export function buildDiary(input: DiaryInput): Diary {
       weight: amount.kind === 'weight' ? amount.grams : null,
       protein,
       phe: gramsToPhe(protein),
-      by: nameOf.get(e.logged_by) ?? 'Onbekend',
+      by: (e.logged_by && nameOf.get(e.logged_by)) || 'Onbekend',
     }
   }
 

@@ -115,7 +115,7 @@ export function ReviewPanel({
   items: readonly ReviewItem[]
   limit: number
   today: string
-  nameOf: (id: string) => string
+  nameOf: (id: string | null) => string
   onEdit: (entry: FoodEntry) => void
 }) {
   const markChecked = useAppStore((s) => s.markChecked)

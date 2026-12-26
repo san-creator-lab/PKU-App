@@ -123,7 +123,7 @@ export type Database = {
           family_id: string
           food_name: string
           id: string
-          logged_by: string
+          logged_by: string | null
           meal_type: Database['public']['Enums']['meal_type']
           photo_url: string | null
           protein_grams: number
@@ -137,7 +137,7 @@ export type Database = {
           family_id: string
           food_name?: string
           id?: string
-          logged_by: string
+          logged_by?: string | null
           meal_type: Database['public']['Enums']['meal_type']
           photo_url?: string | null
           protein_grams: number
@@ -151,7 +151,7 @@ export type Database = {
           family_id?: string
           food_name?: string
           id?: string
-          logged_by?: string
+          logged_by?: string | null
           meal_type?: Database['public']['Enums']['meal_type']
           photo_url?: string | null
           protein_grams?: number

@@ -96,16 +96,19 @@ export type Database = {
       }
       families: {
         Row: {
+          code_expires_at: string | null
           created_at: string
           family_code: string
           id: string
         }
         Insert: {
+          code_expires_at?: string | null
           created_at?: string
           family_code: string
           id?: string
         }
         Update: {
+          code_expires_at?: string | null
           created_at?: string
           family_code?: string
           id?: string
@@ -120,7 +123,7 @@ export type Database = {
           family_id: string
           food_name: string
           id: string
-          logged_by: string
+          logged_by: string | null
           meal_type: Database['public']['Enums']['meal_type']
           photo_url: string | null
           protein_grams: number
@@ -134,7 +137,7 @@ export type Database = {
           family_id: string
           food_name?: string
           id?: string
-          logged_by: string
+          logged_by?: string | null
           meal_type: Database['public']['Enums']['meal_type']
           photo_url?: string | null
           protein_grams: number
@@ -148,7 +151,7 @@ export type Database = {
           family_id?: string
           food_name?: string
           id?: string
-          logged_by?: string
+          logged_by?: string | null
           meal_type?: Database['public']['Enums']['meal_type']
           photo_url?: string | null
           protein_grams?: number
@@ -388,9 +391,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Database['public']['Enums']['user_role']
       }
+      import_entries: {
+        Args: { rows: Json }
+        Returns: number
+      }
       join_family: {
         Args: { code: string }
-        Returns: string
+        /** Null when the code is wrong or no longer valid. */
+        Returns: string | null
+      }
+      renew_family_code: {
+        Args: Record<PropertyKey, never>
+        Returns: Database['public']['Tables']['families']['Row']
       }
     }
     Enums: {

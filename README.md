@@ -82,80 +82,67 @@ node scripts/verify-game.mjs       # missions, chest, stars, arcade, shop buy/eq
 node scripts/verify-flight.mjs     # a whole Bliksemvlucht mission, duel, landscape
 node scripts/verify-screens.mjs    # every screen: axe, targets, keyboard, child language
 node scripts/verify-cloud.mjs      # hosted mode on bad networks (mocked Supabase, own server)
+SUPABASE_KEY=<key> node scripts/verify-family.mjs   # two phones and a tablet on a local Supabase (Docker)
 node scripts/verify-pwa.mjs http://localhost:4173   # PWA/offline (run preview first)
 node scripts/shoot-all.mjs         # screenshot every screen on phone and tablet
 node scripts/render-flight-art.mjs # redraw the comic pages from the 3D models
 node scripts/render-hero-svg.mjs   # rewrite loek-held.svg after changing the hero's face
 ```
 
-## Going live (Supabase + Vercel)
+## Going live with a shared database
 
-**➡️ Follow [`docs/deploy.md`](docs/deploy.md)** — a ±15-minute Dutch
-runbook: create the Supabase project, paste
+**➡️ Follow [`docs/deploy.md`](docs/deploy.md)** (Dutch). In short: create a
+Supabase project, paste
 [`docs/setup/all-migrations.sql`](docs/setup/all-migrations.sql) into the SQL
-editor (no CLI needed), flip one auth toggle, import the repo in Vercel with
-two env vars, and connect the family's phones. `vercel.json` (build, caching
-and service-worker headers) is already in the repo.
+editor, turn off "Confirm email", build with the project URL and publishable key,
+and put `dist/` on `gh-pages`. The family then joins with a team code.
 
 ## Supabase setup
 
-The schema lives **exclusively** in `supabase/migrations/` — tables, RLS
-policies, `join_family`/`create_family` functions, realtime publication,
-storage bucket and the ~57-item Dutch food seed.
+The schema lives **exclusively** in `supabase/migrations/`: tables, grants, RLS
+policies, the functions for creating, joining and locking a family, the realtime
+publication, the storage bucket and the food seed (138 products). Grants are
+explicit, because new projects no longer expose tables by themselves.
 
-### Option A — hosted project (recommended for real families)
-
-1. Create a project at [supabase.com](https://supabase.com) (any region).
-2. Link and push the schema:
-
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
-   ```
-
-3. Copy the project URL + anon key (Project Settings → API) into `.env`:
-
-   ```bash
-   cp .env.example .env
-   # fill VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY
-   ```
-
-4. In Authentication → Providers → Email, disable "Confirm email"
-   (family devices sign in with email + password; the hero's device keeps a
-   persistent session so the child never re-logs).
-5. `npm run dev` — the app now runs on Supabase; sign up, create the family,
-   and join from other devices with the 6-digit code.
-
-### Option B — local stack (Docker)
+### Hosted project
 
 ```bash
-npx supabase start        # boots Postgres/Auth/Realtime/Storage locally
-```
-
-Copy the printed `API URL` and `anon key` into `.env` as above. The CLI
-applies `supabase/migrations/` automatically on start (or `npx supabase db reset`).
-
-### Promoting a local setup to a hosted project
-
-Nothing to migrate by hand — the schema is the migrations directory:
-
-```bash
+npx supabase login
 npx supabase link --project-ref <your-project-ref>
-npx supabase db push      # replays the same migrations on the hosted DB
+npx supabase db push
 ```
 
-Then swap the two values in `.env` from the local keys to the hosted keys and
-rebuild. Regenerate DB types against either target whenever the schema changes:
+Or paste `docs/setup/all-migrations.sql` once. Then copy `.env.example` to `.env`,
+fill in the two `VITE_SUPABASE_…` values and run `npm run dev`.
+
+### Local stack (Docker)
 
 ```bash
-npx supabase gen types typescript --local  > src/lib/database.types.ts   # local
-npx supabase gen types typescript --linked > src/lib/database.types.ts   # hosted
+npx supabase start        # Postgres, Auth, Realtime and Storage on this machine
 ```
 
-(`src/lib/database.types.ts` in this repo was hand-authored in exactly the
-generator's format because the CLI couldn't reach a running stack in the
-build sandbox — regenerating should produce an equivalent file.)
+It prints the API URL and the publishable key, and applies the migrations on
+start (or `npx supabase db reset`). `scripts/verify-family.mjs` runs against it.
+
+After a schema change: `npm run gen:sql`, `npm run db:test`, and
+
+```bash
+npx supabase gen types typescript --local > src/lib/database.types.ts
+```
+
+### Several devices, one hero
+
+- **Every profile write says what it changed.** It carries the row it was based on
+  (`Since`), is stored only when that row is still the latest (`updated_at`), and is
+  otherwise worked out again on the new one (`src/lib/profileMerge.ts`). Stars and
+  drinks add up, choices win per item, a day is closed once, and a retry is not
+  counted twice. Rewards from three devices at the same moment all count.
+- **One live line per family.** It reads everything again whenever it opens, so a
+  phone that slept catches up by itself.
+- **The team code works for two days.** After that a parent makes a new one. Wrong
+  codes are counted, and nobody can move to another family or change their role.
+- **The diary a device already had** can be brought along (`src/lib/deviceDiary.ts`).
+  It is only read, never removed.
 
 ## Row Level Security — proof
 
@@ -254,14 +241,9 @@ scripts/        db harness + RLS proof, OCR assets, icons, verify-* suites
   implementation is the production path and feature-complete (Auth,
   `postgres_changes` realtime scoped to the family, storage uploads,
   SECURITY-DEFINER RPCs).
-- **Build-sandbox constraint, documented honestly:** this repository was
-  built in a sandbox whose egress policy blocks `*.supabase.co`, Docker
-  registries and CDNs. Hosted/local-stack Supabase could therefore not be
-  exercised here; instead the real migrations were proven on a local
-  PostgreSQL 16 (`npm run db:test`, `docs/rls-proof.md`) and every UX flow —
-  including two-session realtime (186 ms) and offline — was verified in the
-  browser on the local backend. First run against a real Supabase project:
-  follow "Supabase setup" above (5 minutes).
+- **Tested against a real Supabase.** `scripts/verify-family.mjs` runs a whole
+  family (two phones, one tablet) on the local stack; `npm run db:test` proves the
+  access rules on plain PostgreSQL (`docs/rls-proof.md`).
 - **Schema extras beyond the brief's model:** `profiles.streak_last_date` and
   `profiles.shields_refilled_on` (deterministic streak/shield bookkeeping),
   `profiles.language`, `food_entries.client_id` (offline idempotency),

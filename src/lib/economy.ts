@@ -99,7 +99,14 @@ export interface Gear {
   checked?: string[]
   /** Named meals of the family (`lib/teamMeals`), on the profile of who saved them. */
   meals?: TeamMeal[]
+  /** Latest writes that are in this row (`lib/profileMerge`): a retry is not added twice. */
+  writes?: string[]
+  /** Device diaries that were brought along to this family (`lib/deviceDiary`). */
+  moved?: string[]
 }
+
+const strings = (raw: unknown): string[] | undefined =>
+  Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : undefined
 
 /** Keep at most the most recent 60 ISO date entries in dailyLog. */
 export function pruneDailyLog(
@@ -188,8 +195,10 @@ export function parseGear(profile: Profile | null): Gear {
       potionsTotal: Number(raw.stats?.potionsTotal) || 0,
     },
     ...(raw.plan ? { plan: readPlan(raw.plan) } : {}),
-    ...(Array.isArray(raw.checked) ? { checked: raw.checked.filter((id) => typeof id === 'string') } : {}),
+    ...(Array.isArray(raw.checked) ? { checked: strings(raw.checked) } : {}),
     ...(Array.isArray(raw.meals) ? { meals: readMeals(raw.meals) } : {}),
+    ...(Array.isArray(raw.writes) ? { writes: strings(raw.writes) } : {}),
+    ...(Array.isArray(raw.moved) ? { moved: strings(raw.moved) } : {}),
   }
 }
 

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Database } from '../database.types'
+import type { Database, Json } from '../database.types'
+import { rebase, type Since } from '../profileMerge'
 import type {
   Backend,
   Badge,
@@ -8,6 +9,7 @@ import type {
   FamilyDataEvent,
   Food,
   FoodEntry,
+  ImportedEntry,
   NewCustomFood,
   NewFoodEntry,
   Profile,
@@ -21,11 +23,21 @@ import type {
 
 /** `max_rows` in supabase/config.toml, also the default of the hosted project. */
 const ROWS_PER_CALL = 1000
+/** So many devices writing the same profile in the same second: try again later. */
+const PROFILE_TRIES = 8
 
 export class SupabaseBackend implements Backend {
   readonly kind = 'supabase' as const
 
+  /** The profile rows as the server last showed them, to build the next write on. */
+  private rows = new Map<string, Profile>()
+
   constructor(private client: SupabaseClient<Database>) {}
+
+  private keep(row: Profile): Profile {
+    this.rows.set(row.id, row)
+    return row
+  }
 
   private async userId(): Promise<string> {
     const { data, error } = await this.client.auth.getSession()
@@ -75,6 +87,7 @@ export class SupabaseBackend implements Backend {
   }
 
   async signOut(): Promise<void> {
+    this.rows.clear()
     await this.client.auth.signOut()
   }
 
@@ -89,6 +102,13 @@ export class SupabaseBackend implements Backend {
 
   async joinFamily(code: string): Promise<string> {
     const { data, error } = await this.client.rpc('join_family', { code })
+    if (error) throw error
+    if (!data) throw new Error('invalid_family_code')
+    return data
+  }
+
+  async renewFamilyCode(): Promise<Family> {
+    const { data, error } = await this.client.rpc('renew_family_code')
     if (error) throw error
     return data
   }
@@ -113,24 +133,39 @@ export class SupabaseBackend implements Backend {
       .eq('id', uid)
       .maybeSingle()
     if (error) throw error
-    return data
+    return data && this.keep(data)
   }
 
   async listFamilyProfiles(): Promise<Profile[]> {
     const { data, error } = await this.client.from('profiles').select()
     if (error) throw error
-    return data
+    return data.map((row) => this.keep(row))
   }
 
-  async updateProfile(id: string, patch: Partial<Profile>): Promise<Profile> {
-    const { data, error } = await this.client
-      .from('profiles')
-      .update(patch)
-      .eq('id', id)
-      .select()
-      .single()
+  private async readProfile(id: string): Promise<Profile> {
+    const { data, error } = await this.client.from('profiles').select().eq('id', id)
     if (error) throw error
-    return data
+    if (!data[0]) throw new Error('profile_missing')
+    return this.keep(data[0])
+  }
+
+  async updateProfile(id: string, patch: Partial<Profile>, since?: Since): Promise<Profile> {
+    let theirs = this.rows.get(id) ?? (await this.readProfile(id))
+    for (let i = 0; i < PROFILE_TRIES; i++) {
+      const next = since ? rebase(theirs, patch, since) : patch
+      if (!next) return theirs
+      // Only on the row it was worked out for: `updated_at` changes with every write.
+      const { data, error } = await this.client
+        .from('profiles')
+        .update(next)
+        .eq('id', id)
+        .eq('updated_at', theirs.updated_at)
+        .select()
+      if (error) throw error
+      if (data[0]) return this.keep(data[0])
+      theirs = await this.readProfile(id)
+    }
+    throw new Error('network: this profile is too busy')
   }
 
   // -- food entries ---------------------------------------------------------
@@ -186,6 +221,12 @@ export class SupabaseBackend implements Backend {
     if (error) throw error
   }
 
+  async importEntries(rows: readonly ImportedEntry[]): Promise<number> {
+    const { data, error } = await this.client.rpc('import_entries', { rows: rows as unknown as Json })
+    if (error) throw error
+    return data
+  }
+
   // -- food library ---------------------------------------------------------
 
   async listFoods(): Promise<Food[]> {
@@ -239,11 +280,11 @@ export class SupabaseBackend implements Backend {
     return data
   }
 
-  async awardBadge(profileId: string, badgeType: string): Promise<Badge | null> {
+  async awardBadge(profileId: string, badgeType: string, earnedAt?: string): Promise<Badge | null> {
     const { data, error } = await this.client
       .from('badges')
       .upsert(
-        { profile_id: profileId, badge_type: badgeType },
+        { profile_id: profileId, badge_type: badgeType, ...(earnedAt ? { earned_at: earnedAt } : {}) },
         { onConflict: 'profile_id,badge_type', ignoreDuplicates: true },
       )
       .select()
@@ -334,7 +375,7 @@ export class SupabaseBackend implements Backend {
 
   // -- realtime -------------------------------------------------------------
 
-  subscribe(familyId: string, onEvent: (e: FamilyDataEvent) => void): Unsubscribe {
+  subscribe(familyId: string, onEvent: (e: FamilyDataEvent) => void, onLive?: () => void): Unsubscribe {
     const channel = this.client
       .channel(`family:${familyId}`)
       .on(
@@ -406,7 +447,27 @@ export class SupabaseBackend implements Backend {
           })
         },
       )
-      .subscribe()
+      .on(
+        'postgres_changes',
+        // No family filter: a removed row only carries its id. RLS keeps the rest out.
+        { event: '*', schema: 'public', table: 'custom_foods' },
+        (payload) => {
+          onEvent({
+            table: 'custom_foods',
+            type: payload.eventType as FamilyDataEvent['type'],
+            row: (payload.eventType === 'DELETE' ? payload.old : payload.new) as CustomFood,
+          })
+        },
+      )
+      // The database joins in later than the line itself, seconds later when nobody
+      // was connected for a while. What was logged in between never comes by.
+      .on('system', {}, (m: { extension?: string; status?: string }) => {
+        if (m.extension === 'postgres_changes' && m.status === 'ok') onLive?.()
+      })
+      .subscribe((status) => {
+        // Also after a phone slept or lost its connection for a while.
+        if (status === 'SUBSCRIBED') onLive?.()
+      })
 
     return () => {
       void this.client.removeChannel(channel)

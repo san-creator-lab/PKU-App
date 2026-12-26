@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { seedFoods } from '../data/seedFoods'
 import { byTime } from '../plate'
+import { rebase, type Since } from '../profileMerge'
 import type {
   Backend,
   Badge,
@@ -9,6 +10,7 @@ import type {
   FamilyDataEvent,
   Food,
   FoodEntry,
+  ImportedEntry,
   NewCustomFood,
   NewFoodEntry,
   Profile,
@@ -203,17 +205,32 @@ export class LocalBackend implements Backend {
 
   // -- family -------------------------------------------------------------
 
+  private async freeCode(): Promise<string> {
+    const db = await this.db()
+    for (;;) {
+      const code = String(Math.floor(Math.random() * 900000) + 100000)
+      if (!(await db.getFromIndex('families', 'by-code', code))) return code
+    }
+  }
+
+  async renewFamilyCode(): Promise<Family> {
+    const db = await this.db()
+    const family = await db.get('families', await this.requireFamilyId())
+    if (!family) throw new Error('no_family')
+    const updated = { ...family, family_code: await this.freeCode() }
+    await db.put('families', updated)
+    return updated
+  }
+
   async createFamily(): Promise<{ familyId: string; familyCode: string }> {
     const db = await this.db()
     const profile = await this.requireProfile()
     if (profile.family_id) throw new Error('already_in_family')
-    let code: string
-    do {
-      code = String(Math.floor(Math.random() * 900000) + 100000)
-    } while (await db.getFromIndex('families', 'by-code', code))
+    const code = await this.freeCode()
     const family: Family = {
       id: crypto.randomUUID(),
       family_code: code,
+      code_expires_at: null, // nobody outside this device can use it
       created_at: now(),
     }
     await db.put('families', family)
@@ -260,15 +277,18 @@ export class LocalBackend implements Backend {
     return all.map((p) => this.withDefaults(p))
   }
 
-  async updateProfile(id: string, patch: Partial<Profile>): Promise<Profile> {
+  async updateProfile(id: string, patch: Partial<Profile>, since?: Since): Promise<Profile> {
     const db = await this.db()
     // Read and write in one transaction, so two quick updates never lose one.
     const tx = db.transaction('profiles', 'readwrite')
     const existing = await tx.store.get(id)
     if (!existing) throw new Error('profile_missing')
+    const current = this.withDefaults(existing)
+    const next = since ? rebase(current, patch, since) : patch
+    if (!next) return current
     const updated = {
-      ...this.withDefaults(existing),
-      ...patch,
+      ...current,
+      ...next,
       id,
       updated_at: nowAfter(existing.updated_at),
     }
@@ -346,6 +366,11 @@ export class LocalBackend implements Backend {
     })
   }
 
+  /** This device is where such logs come from; only a shared database takes them in. */
+  async importEntries(_rows: readonly ImportedEntry[]): Promise<number> {
+    throw new Error('hosted_only')
+  }
+
   // -- food library ---------------------------------------------------------
 
   async listFoods(): Promise<Food[]> {
@@ -413,7 +438,7 @@ export class LocalBackend implements Backend {
     return result
   }
 
-  async awardBadge(profileId: string, badgeType: string): Promise<Badge | null> {
+  async awardBadge(profileId: string, badgeType: string, earnedAt = now()): Promise<Badge | null> {
     const db = await this.db()
     const existing = await db.getAllFromIndex('badges', 'by-profile', profileId)
     if (existing.some((b) => b.badge_type === badgeType)) return null
@@ -421,7 +446,7 @@ export class LocalBackend implements Backend {
       id: crypto.randomUUID(),
       profile_id: profileId,
       badge_type: badgeType,
-      earned_at: now(),
+      earned_at: earnedAt,
     }
     await db.put('badges', badge)
     const profile = await db.get('profiles', profileId)

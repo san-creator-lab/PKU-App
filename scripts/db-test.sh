@@ -12,6 +12,19 @@ cd "$(dirname "$0")/.."
 DB="${HERO_FUEL_TEST_DB:-hero_fuel_rls_test}"
 PSQL_SUPER="${PSQL_SUPER:-sudo -u postgres}"
 
+# docs/setup/check-project.sql is what the setup guide lets people run on their
+# own project: every row has to say true here as well.
+check_project() {
+  local wrong
+  wrong=$($PSQL_SUPER psql -X -A -t -F ' | ' -v ON_ERROR_STOP=1 -d "$1" -f docs/setup/check-project.sql | grep -v ' | t | ' || true)
+  if [ -n "$wrong" ]; then
+    echo "$wrong"
+    echo "==> check-project.sql is not satisfied with '$1'" >&2
+    exit 1
+  fi
+  echo "    -> check-project.sql: every row true"
+}
+
 echo "==> Recreating scratch database '$DB'"
 $PSQL_SUPER dropdb --if-exists "$DB"
 $PSQL_SUPER createdb "$DB"
@@ -24,6 +37,22 @@ for f in supabase/migrations/*.sql; do
   echo "    -> $f"
   $PSQL_SUPER psql -X -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f"
 done
+check_project "$DB"
+
+# The other way in: the combined file pasted in one go, on a project that hands
+# out every right on new tables and functions by itself.
+echo "==> Applying docs/setup/all-migrations.sql with new tables exposed"
+node scripts/combine-migrations.mjs --check
+$PSQL_SUPER dropdb --if-exists "${DB}_open"
+$PSQL_SUPER createdb "${DB}_open"
+$PSQL_SUPER psql -X -q -v ON_ERROR_STOP=1 -d "${DB}_open" -f scripts/db/harness.sql
+$PSQL_SUPER psql -X -q -v ON_ERROR_STOP=1 -d "${DB}_open" -c "
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on sequences to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;"
+$PSQL_SUPER psql -X -q -1 -v ON_ERROR_STOP=1 -d "${DB}_open" -f docs/setup/all-migrations.sql
+check_project "${DB}_open"
+$PSQL_SUPER dropdb "${DB}_open"
 
 echo "==> Running RLS proof"
 mkdir -p docs

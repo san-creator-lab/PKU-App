@@ -10,7 +10,7 @@ export function Heading({ title, text }: { title: string; text: string }) {
   )
 }
 
-export function Field({ label, id, ...input }: { label: string; id: string } & InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ label, id, hint, ...input }: { label: string; id: string; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <div>
       <label className="log-label block" htmlFor={id}>
@@ -18,9 +18,15 @@ export function Field({ label, id, ...input }: { label: string; id: string } & I
       </label>
       <input
         id={id}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         className="mt-1.5 h-14 w-full rounded-[10px] border-[3px] border-ink bg-white px-4 text-lg font-extrabold text-ink placeholder:font-bold placeholder:text-muted lg:text-xl"
         {...input}
       />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1.5 text-[13px] font-bold leading-[18px] text-muted">
+          {hint}
+        </p>
+      )}
     </div>
   )
 }

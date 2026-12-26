@@ -187,13 +187,12 @@ set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2"
 SET
 do $$
 begin
-  perform public.join_family('000000');
-  raise exception 'join_family accepted an invalid code';
-exception when raise_exception then
-  if sqlerrm <> 'invalid_family_code' then raise; end if;
-  raise notice 'OK: invalid code rejected -> %', sqlerrm;
+  if public.join_family('000000') is not null then
+    raise exception 'join_family accepted an invalid code';
+  end if;
+  raise notice 'OK: invalid code answers null, and is counted';
 end $$;
-psql:scripts/db/rls-proof.sql:184: NOTICE:  OK: invalid code rejected -> invalid_family_code
+psql:scripts/db/rls-proof.sql:183: NOTICE:  OK: invalid code answers null, and is counted
 DO
 select public.join_family((select value from public._test_state where key = 'family_a_family_code'))
        is not null as joined_family_a;
@@ -211,7 +210,7 @@ begin
   if n <> 2 then raise exception 'hero should see 2 family-A profiles, got %', n; end if;
   raise notice 'OK: after join the hero device sees family A''s data';
 end $$;
-psql:scripts/db/rls-proof.sql:197: NOTICE:  OK: after join the hero device sees family A's data
+psql:scripts/db/rls-proof.sql:196: NOTICE:  OK: after join the hero device sees family A's data
 DO
 commit;
 COMMIT
@@ -230,7 +229,7 @@ begin
   if n < 50 then raise exception 'expected >= 50 seeded foods, got %', n; end if;
   raise notice 'OK: % seeded foods readable by authenticated users', n;
 end $$;
-psql:scripts/db/rls-proof.sql:214: NOTICE:  OK: 138 seeded foods readable by authenticated users
+psql:scripts/db/rls-proof.sql:213: NOTICE:  OK: 138 seeded foods readable by authenticated users
 DO
 do $$
 begin
@@ -240,7 +239,7 @@ begin
 exception when insufficient_privilege then
   raise notice 'OK: client INSERT into foods denied -> %', sqlerrm;
 end $$;
-psql:scripts/db/rls-proof.sql:223: NOTICE:  OK: client INSERT into foods denied -> new row violates row-level security policy for table "foods"
+psql:scripts/db/rls-proof.sql:222: NOTICE:  OK: client INSERT into foods denied -> permission denied for table foods
 DO
 commit;
 COMMIT
@@ -251,15 +250,19 @@ BEGIN
 set local role anon;
 SET
 do $$
-declare n int;
+declare t text;
 begin
-  select count(*) into n from public.food_entries;
-  if n <> 0 then raise exception 'RLS BREACH: anon sees % food entries', n; end if;
-  select count(*) into n from public.foods;
-  if n <> 0 then raise exception 'RLS BREACH: anon sees the foods library'; end if;
-  raise notice 'OK: anon sees 0 rows everywhere';
+  foreach t in array array['families', 'profiles', 'food_entries', 'custom_foods', 'foods',
+                           'badges', 'weekly_challenges', 'story_progress', 'join_attempts'] loop
+    begin
+      execute format('select 1 from public.%I limit 1', t);
+      raise exception 'RLS BREACH: anon may read %', t;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+  raise notice 'OK: anon may not read any table';
 end $$;
-psql:scripts/db/rls-proof.sql:241: NOTICE:  OK: anon sees 0 rows everywhere
+psql:scripts/db/rls-proof.sql:244: NOTICE:  OK: anon may not read any table
 DO
 do $$
 begin
@@ -268,12 +271,214 @@ begin
 exception when insufficient_privilege then
   raise notice 'OK: anon cannot execute join_family -> %', sqlerrm;
 end $$;
-psql:scripts/db/rls-proof.sql:249: NOTICE:  OK: anon cannot execute join_family -> permission denied for function join_family
+psql:scripts/db/rls-proof.sql:252: NOTICE:  OK: anon cannot execute join_family -> permission denied for function join_family
 DO
 commit;
 COMMIT
 
-=== 7. Realtime publication + storage policies present ===
+=== 7. Family and role are fixed ===
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", "role": "authenticated"}';
+SET
+do $$
+begin
+  update public.profiles
+  set family_id = (select value::uuid from public._test_state where key = 'family_a_family_id')
+  where id = auth.uid();
+  raise exception 'RLS BREACH: Bram moved himself into family A';
+exception when insufficient_privilege then
+  raise notice 'OK: moving to another family denied -> %', sqlerrm;
+end $$;
+psql:scripts/db/rls-proof.sql:271: NOTICE:  OK: moving to another family denied -> family_and_role_are_fixed
+DO
+commit;
+COMMIT
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", "role": "authenticated"}';
+SET
+do $$
+begin
+  update public.profiles set role = 'sidekick' where id = auth.uid();
+  raise exception 'BREACH: the hero made themselves a parent';
+exception when insufficient_privilege then
+  raise notice 'OK: changing role denied -> %', sqlerrm;
+end $$;
+psql:scripts/db/rls-proof.sql:285: NOTICE:  OK: changing role denied -> family_and_role_are_fixed
+DO
+update public.profiles set coins = coins + 5 where id = auth.uid() returning coins;
+ coins 
+-------
+     5
+(1 row)
+
+UPDATE 1
+do $$
+begin
+  perform public.renew_family_code();
+  raise exception 'BREACH: the hero renewed the team code';
+exception when raise_exception then
+  if sqlerrm <> 'parents_only' then raise; end if;
+  raise notice 'OK: only a parent renews the team code';
+end $$;
+psql:scripts/db/rls-proof.sql:296: NOTICE:  OK: only a parent renews the team code
+DO
+commit;
+COMMIT
+
+=== 8. The team code expires, is renewed, and cannot be guessed at speed ===
+update public.families set code_expires_at = now() - interval '1 minute'
+where id = (select value::uuid from public._test_state where key = 'family_a_family_id');
+UPDATE 1
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1', 'chris@example.com', '{"display_name": "Chris", "role": "sidekick"}'),
+  ('cccccccc-cccc-4ccc-8ccc-ccccccccccc2', 'gokker@example.com', '{"display_name": "Gokker", "role": "sidekick"}');
+INSERT 0 2
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", "role": "authenticated"}';
+SET
+do $$
+begin
+  if public.join_family((select value from public._test_state where key = 'family_a_family_code')) is not null then
+    raise exception 'BREACH: an expired code still opens the family';
+  end if;
+  raise notice 'OK: an expired code opens nothing';
+end $$;
+psql:scripts/db/rls-proof.sql:319: NOTICE:  OK: an expired code opens nothing
+DO
+commit;
+COMMIT
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1", "role": "authenticated"}';
+SET
+update public._test_state set value = (public.renew_family_code()).family_code where key = 'family_a_family_code';
+UPDATE 1
+commit;
+COMMIT
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "cccccccc-cccc-4ccc-8ccc-ccccccccccc1", "role": "authenticated"}';
+SET
+do $$
+begin
+  if public.join_family((select value from public._test_state where key = 'family_a_family_code')) is null then
+    raise exception 'the renewed code does not work';
+  end if;
+  raise notice 'OK: the renewed code lets the second parent in';
+end $$;
+psql:scripts/db/rls-proof.sql:337: NOTICE:  OK: the renewed code lets the second parent in
+DO
+commit;
+COMMIT
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "cccccccc-cccc-4ccc-8ccc-ccccccccccc2", "role": "authenticated"}';
+SET
+do $$
+begin
+  for i in 1..8 loop perform public.join_family('00000' || i); end loop;
+  perform public.join_family((select value from public._test_state where key = 'family_a_family_code'));
+  raise exception 'BREACH: guessing goes on without end';
+exception when raise_exception then
+  if sqlerrm <> 'too_many_attempts' then raise; end if;
+  raise notice 'OK: after 8 wrong codes even the right one has to wait';
+end $$;
+psql:scripts/db/rls-proof.sql:351: NOTICE:  OK: after 8 wrong codes even the right one has to wait
+DO
+commit;
+COMMIT
+
+=== 9. Bringing earlier logs along ===
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", "role": "authenticated"}';
+SET
+do $$
+declare
+  old jsonb := '[
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1", "by": "hero", "food_name": "Peer", "protein_grams": 0.4,
+     "meal_type": "snack", "source": "library", "photo_url": null, "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"},
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd2", "by": "sidekick", "food_name": "Soep", "protein_grams": 1.1,
+     "meal_type": "dinner", "source": "manual", "photo_url": null, "date": "2026-11-02", "created_at": "2026-11-02T18:00:00Z"}
+  ]';
+  n int;
+begin
+  if public.import_entries(old) <> 2 then raise exception 'expected 2 imported logs'; end if;
+  if public.import_entries(old) <> 2 then raise exception 'a second try misses logs'; end if;
+  select count(*) into n from public.food_entries where date = '2026-11-02';
+  if n <> 2 then raise exception 'a second try added logs again (% rows)', n; end if;
+  select count(*) into n from public.food_entries e join public.profiles p on p.id = e.logged_by
+  where (e.food_name, p.role::text, e.created_at) in
+    (('Peer', 'hero', '2026-11-02T10:00:00Z'::timestamptz), ('Soep', 'sidekick', '2026-11-02T18:00:00Z'::timestamptz));
+  if n <> 2 then raise exception 'imported logs lost who logged them, or when (% right)', n; end if;
+  raise notice 'OK: 2 logs brought along once, with who and when';
+end $$;
+psql:scripts/db/rls-proof.sql:379: NOTICE:  OK: 2 logs brought along once, with who and when
+DO
+commit;
+COMMIT
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1", "role": "authenticated"}';
+SET
+do $$
+declare
+  -- Peer went to family A before; Rijst was on the same plate but is new
+  old jsonb := '[
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd1", "by": "hero", "food_name": "Peer", "protein_grams": 0.4,
+     "meal_type": "snack", "source": "library", "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"},
+    {"id": "dddddddd-dddd-4ddd-8ddd-ddddddddddd7", "by": "sidekick", "food_name": "Rijst", "protein_grams": 1.4,
+     "meal_type": "snack", "source": "library", "date": "2026-11-02", "created_at": "2026-11-02T10:00:00Z"}
+  ]';
+  n int;
+begin
+  n := public.import_entries(old);
+  if n <> 2 then raise exception 'family B misses a log (% of 2)', n; end if;
+  n := public.import_entries(old);
+  if n <> 2 then raise exception 'a second try misses logs (% of 2)', n; end if;
+  select count(*) into n from public.food_entries where date = '2026-11-02';
+  if n <> 2 then raise exception 'expected 2 logs in family B, got %', n; end if;
+  select count(distinct left(client_id::text, 34)) into n from public.food_entries where date = '2026-11-02';
+  if n <> 1 then raise exception 'the plate fell apart in % pieces', n; end if;
+  raise notice 'OK: a diary that went to another team before still comes along, plate and all';
+end $$;
+psql:scripts/db/rls-proof.sql:405: NOTICE:  OK: a diary that went to another team before still comes along, plate and all
+DO
+commit;
+COMMIT
+do $$
+declare n int;
+begin
+  select count(*) into n from public.food_entries
+  where family_id = (select value::uuid from public._test_state where key = 'family_a_family_id')
+    and date = '2026-11-02' and (id, food_name, protein_grams) in (
+      ('dddddddd-dddd-4ddd-8ddd-ddddddddddd1', 'Peer', 0.4), ('dddddddd-dddd-4ddd-8ddd-ddddddddddd2', 'Soep', 1.1));
+  if n <> 2 then raise exception 'RLS BREACH: an import touched the logs of family A'; end if;
+  raise notice 'OK: an import never touches a log of another family';
+end $$;
+psql:scripts/db/rls-proof.sql:417: NOTICE:  OK: an import never touches a log of another family
+DO
+
+=== 10. Realtime publication + storage policies present ===
 do $$
 declare n int;
 begin
@@ -288,8 +493,53 @@ begin
 
   raise notice 'OK: realtime publication covers food_entries/profiles/badges; storage policies in place';
 end $$;
-psql:scripts/db/rls-proof.sql:269: NOTICE:  OK: realtime publication covers food_entries/profiles/badges; storage policies in place
+psql:scripts/db/rls-proof.sql:435: NOTICE:  OK: realtime publication covers food_entries/profiles/badges; storage policies in place
 DO
+
+=== 11. An account goes, the diary stays ===
+do $$
+declare
+  a uuid := (select value::uuid from public._test_state where key = 'family_a_family_id');
+  anna uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  before int;
+  hers int;
+  after int;
+begin
+  select count(*), count(*) filter (where logged_by = anna) into before, hers from public.food_entries where family_id = a;
+  if hers = 0 then raise exception 'nothing to prove: Anna logged nothing'; end if;
+  delete from auth.users where id = anna;
+  select count(*) into after from public.food_entries where family_id = a;
+  if after <> before then raise exception 'LOST: % of % logs went with the account', before - after, before; end if;
+  raise notice 'OK: % logs before and after, % of them by the account that is gone', after, hers;
+end $$;
+psql:scripts/db/rls-proof.sql:454: NOTICE:  OK: 4 logs before and after, 3 of them by the account that is gone
+DO
+begin;
+BEGIN
+set local role authenticated;
+SET
+set local "request.jwt.claims" = '{"sub": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2", "role": "authenticated"}';
+SET
+do $$
+declare n int;
+begin
+  select count(*) into n from public.food_entries where logged_by is null;
+  if n = 0 then raise exception 'the family lost sight of the logs'; end if;
+  update public.food_entries set protein_grams = protein_grams where logged_by is null;
+  raise notice 'OK: the family still sees and edits them';
+  begin
+    insert into public.food_entries (family_id, logged_by, food_name, protein_grams, meal_type)
+    values (public.current_family_id(), null, 'Van niemand', 1, 'snack');
+    raise exception 'BREACH: a log without a name was accepted';
+  exception when insufficient_privilege then
+    raise notice 'OK: a new log always carries who made it -> %', sqlerrm;
+  end;
+end $$;
+psql:scripts/db/rls-proof.sql:473: NOTICE:  OK: the family still sees and edits them
+psql:scripts/db/rls-proof.sql:473: NOTICE:  OK: a new log always carries who made it -> new row violates row-level security policy for table "food_entries"
+DO
+commit;
+COMMIT
 drop table public._test_state;
 DROP TABLE
 

@@ -2,6 +2,7 @@ import { MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import { BringDiary } from '@/components/start/BringDiary'
 import { useAppStore } from '@/hooks/useAppStore'
 import { AddFoodScreen } from '@/screens/AddFoodScreen'
 import { AvatarRoomScreen } from '@/screens/AvatarRoomScreen'
@@ -64,6 +65,7 @@ function Splash() {
 export default function App() {
   const bootStatus = useAppStore((s) => s.bootStatus)
   const freshFamilyCode = useAppStore((s) => s.freshFamilyCode)
+  const askDiary = useAppStore((s) => s.askDiary)
   const boot = useAppStore((s) => s.boot)
 
   useEffect(() => {
@@ -72,6 +74,7 @@ export default function App() {
 
   if (bootStatus === 'booting') return <Splash />
   if (bootStatus !== 'ready' || freshFamilyCode) return <OnboardingScreen />
+  if (askDiary) return <BringDiary />
 
   return (
     <MotionConfig reducedMotion="user">

@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { Backend, FoodEntry, NewFoodEntry, Profile, StoryProgressUpsert } from './backend/types'
+import type { Since } from './profileMerge'
 
 /**
  * Offline outbox: writes kept in IndexedDB until the server has them, sent
@@ -14,7 +15,7 @@ export type OutboxOp =
   | { kind: 'addEntries'; payload: NewFoodEntry[] }
   | { kind: 'updateEntry'; id: string; patch: Partial<FoodEntry> }
   | { kind: 'deleteEntry'; id: string }
-  | { kind: 'updateProfile'; id: string; patch: Partial<Profile> }
+  | { kind: 'updateProfile'; id: string; patch: Partial<Profile>; since?: Since }
   | { kind: 'storyProgress'; payload: StoryProgressUpsert }
 
 interface OutboxDB extends DBSchema {
@@ -44,7 +45,9 @@ export async function pendingCount(): Promise<number> {
  * True for errors that mean "try again later" rather than "bad request".
  * Supabase hands back plain objects instead of Errors, so this reads the
  * message whatever the shape. Not being signed in (any more) counts too: a log
- * waits for the next sign-in, it is never thrown away.
+ * waits for the next sign-in, it is never thrown away. Visitors have no rights at
+ * all on the tables, so that is what "permission denied for table" means here; a
+ * refusal for somebody who is signed in names the row-level security policy.
  */
 export function isNetworkError(err: unknown): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
@@ -53,7 +56,7 @@ export function isNetworkError(err: unknown): boolean {
   if (typeof status === 'number' && (status === 0 || status === 429 || status >= 500)) return true
   if (code === 'PGRST301' || code === 'PGRST303') return true // expired token
   const msg = typeof message === 'string' ? message.toLowerCase() : ''
-  return /fetch|network|timeout|timed out|abort|load failed|not_authenticated|jwt expired|service unavailable|bad gateway/.test(msg)
+  return /fetch|network|timeout|timed out|abort|load failed|not_authenticated|permission denied for|jwt expired|service unavailable|bad gateway/.test(msg)
 }
 
 interface FlushResult {
@@ -65,6 +68,10 @@ interface FlushResult {
 let flushing: Promise<FlushResult> | null = null
 /** Answers of the server that were a definite no, for whoever waits for that op. */
 const refused = new Map<number, unknown>()
+/** Rows the server gave back, for whoever waits for that op. */
+const answers = new Map<number, unknown>()
+/** Ops somebody waits for; the rest needs no answer. */
+const awaited = new Set<number>()
 
 /**
  * Sends what is queued, in order. Stops (keeping the rest) on the first
@@ -89,7 +96,7 @@ function send(backend: Backend, op: OutboxOp): Promise<unknown> {
     case 'deleteEntry':
       return backend.deleteEntry(op.id)
     case 'updateProfile':
-      return backend.updateProfile(op.id, op.patch)
+      return backend.updateProfile(op.id, op.patch, op.since)
     case 'storyProgress':
       return backend.upsertStoryProgress(op.payload)
   }
@@ -104,14 +111,22 @@ async function sendAll(backend: Backend): Promise<FlushResult> {
     if (!cursor) return { sent, blocked: false }
     const { key, value: op } = cursor
     try {
-      await send(backend, op)
+      const answer = await send(backend, op)
+      if (awaited.has(key)) answers.set(key, answer)
       sent++
     } catch (err) {
       if (isNetworkError(err)) return { sent, blocked: true }
-      refused.set(key, err)
+      if (awaited.has(key)) refused.set(key, err)
     }
     await database.delete('ops', key)
   }
+}
+
+export interface Written {
+  /** False: it waits on this device for a connection. */
+  sent: boolean
+  /** What the server gave back; missing when another tab sent it. */
+  answer?: unknown
 }
 
 /**
@@ -119,22 +134,25 @@ async function sendAll(backend: Backend): Promise<FlushResult> {
  * that already waits. Closing the app halfway loses nothing, and an edit can
  * never overtake the log it belongs to. Throws when the server refuses it.
  */
-export async function write(backend: Backend, op: OutboxOp): Promise<'sent' | 'queued'> {
+export async function write(backend: Backend, op: OutboxOp): Promise<Written> {
   let key: number
   try {
     key = await enqueue(op)
   } catch {
-    await send(backend, op) // no storage on this device: straight to the server
-    return 'sent'
+    // no storage on this device: straight to the server
+    return { sent: true, answer: await send(backend, op) }
   }
-  for (;;) {
-    const { blocked } = await flush(backend)
-    if (refused.has(key)) {
-      const err = refused.get(key)
-      refused.delete(key)
-      throw err
+  awaited.add(key)
+  try {
+    for (;;) {
+      const { blocked } = await flush(backend)
+      if (refused.has(key)) throw refused.get(key)
+      if ((await (await db()).getKey('ops', key)) === undefined) return { sent: true, answer: answers.get(key) }
+      if (blocked) return { sent: false }
     }
-    if ((await (await db()).getKey('ops', key)) === undefined) return 'sent'
-    if (blocked) return 'queued'
+  } finally {
+    awaited.delete(key)
+    refused.delete(key)
+    answers.delete(key)
   }
 }

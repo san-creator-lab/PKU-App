@@ -1,7 +1,8 @@
 // Verifies a whole family on a REAL Supabase: two parents on their phones and
 // the child on a tablet that already kept its own diary. Covers signing up,
-// the team code, bringing the old diary along, live updates, writing at the
-// same moment, logging offline and closing the team.
+// the team code, bringing the old diary along (also when it went to a trial team
+// before), live updates, writing at the same moment, logging offline, closing the
+// team, and an account that is removed.
 //
 // Needs a local Supabase (Docker): npx supabase start
 // Usage: SUPABASE_KEY=<publishable key> node scripts/verify-family.mjs
@@ -112,6 +113,8 @@ const day = (back) => new Date(Date.now() - back * 864e5).toLocaleDateString('sv
 const mail = (who) => `${who}.${Date.now()}@gezin-test.nl`
 
 // --- 0. The tablet as it is now: its own diary, no shared database -----------
+// Live updates start cold, as after a night without anybody in the app.
+execFileSync('docker', ['restart', 'supabase_realtime_hero-fuel'], { stdio: 'ignore' })
 await serve({})
 const ipad = await device('ipad', 1194, 834)
 await open(ipad)
@@ -137,6 +140,14 @@ await ipad.evaluate(async (days) => {
 }, [day(40), day(12), day(3), day(1), day(0)])
 const old = await state(ipad)
 ok('the tablet has its own diary', old.names.length === 6 && old.hero.coins > 0, `${old.names.length} logs, ${old.hero.xp} xp, ${old.hero.coins} stars`)
+
+// Half of it went to a team that somebody made to try things out.
+const trial = createClient(API, KEY, { auth: { persistSession: false } })
+await trial.auth.signUp({ email: mail('proef'), password: 'geheim123', options: { data: { display_name: 'Proef', role: 'sidekick' } } })
+await trial.rpc('create_family')
+const half = (await ipad.evaluate(() => window.__appStore.getState().entries)).slice(0, 3).map((e) => ({ ...e, by: 'hero' }))
+const tested = await trial.rpc('import_entries', { rows: half })
+ok('a trial team already has half of that diary', tested.data === 3, tested.error?.message ?? `${tested.data} logs`)
 
 // One parent had tried it on a phone as well: a diary without a child in it.
 const papa = await device('papa', 390, 844)
@@ -194,6 +205,8 @@ await button(ipad, /naar jullie basis/i).click()
 await ipad.waitForSelector('text=/brandstof vandaag/i')
 const moved = await state(ipad)
 ok('every old log is in the family, the example stays out', moved.names.join() === old.names.join(), moved.names.join(', '))
+const trialNow = (await trial.from('food_entries').select('id, food_name')).data ?? []
+ok('the trial team keeps its own copy', trialNow.length === 3 && half.every((e) => trialNow.some((t) => t.id === e.id && t.food_name === e.food_name)), `${trialNow.length} logs`)
 ok('stars, level, budget and gear came along',
   moved.hero.xp >= old.hero.xp && moved.hero.coins >= old.hero.coins && moved.hero.limit === 7.5 && moved.hero.gear.owned.includes('pet_draak') && moved.hero.gear.equipped.pet === 'pet_draak',
   `${old.hero.xp} → ${moved.hero.xp} xp, ${old.hero.coins} → ${moved.hero.coins} stars, budget ${moved.hero.limit}`)
@@ -378,6 +391,24 @@ ok('an expired sign-in never costs a log', waiting.pending > 0 && kept.pending >
 await phone2.evaluate((email) => window.__appStore.getState().signIn(email, 'geheim123'), papaMail)
 r = await seenBy([mama, ipad], 'Wacht op inloggen')
 ok('after signing in again it arrives', r.seen, `${r.ms} ms`)
+
+// --- 12. An account is removed: what it logged stays ----------------------------------------------
+await log(mama, 'Laatste van mama')
+await seenBy([papa, ipad], 'Laatste van mama')
+const mamaId = await mama.evaluate(() => window.__appStore.getState().myProfile.id)
+await mama.goto('about:blank')
+const had = (await state(ipad)).names
+const hers = Number(sql(`select count(*) from food_entries where logged_by = '${mamaId}'`))
+sql(`delete from auth.users where id = '${mamaId}'`)
+for (const page of [papa, ipad]) await open(page)
+const left = await Promise.all([papa, ipad].map(state))
+ok('a removed account takes no log with it', hers > 0 && left.every((s) => s.names.join() === had.join()), `${hers} logs of that account, ${had.length} before, ${left.map((s) => s.names.length).join(' and ')} after`)
+ok('and the team is one smaller', left.every((s) => s.team === 'Held,Papa'), left[0].team)
+await papa.evaluate(() => (location.hash = '#/hq'))
+ok('parents still see it in the list of today', await until(() => papa.getByText('Laatste van mama').first().isVisible()))
+await papa.getByText('Laatste van mama').first().scrollIntoViewIfNeeded()
+await papa.screenshot({ path: 'test-results/76-family-account-gone.png' })
+await usable(papa, 'HQ after that')
 
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()

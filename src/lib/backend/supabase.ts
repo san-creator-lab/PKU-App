@@ -459,6 +459,11 @@ export class SupabaseBackend implements Backend {
           })
         },
       )
+      // The database joins in later than the line itself, seconds later when nobody
+      // was connected for a while. What was logged in between never comes by.
+      .on('system', {}, (m: { extension?: string; status?: string }) => {
+        if (m.extension === 'postgres_changes' && m.status === 'ok') onLive?.()
+      })
       .subscribe((status) => {
         // Also after a phone slept or lost its connection for a while.
         if (status === 'SUBSCRIBED') onLive?.()

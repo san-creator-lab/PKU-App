@@ -60,7 +60,7 @@ export function Segments<T extends string | number>({
           aria-checked={o.value === value}
           disabled={disabled}
           onClick={() => onChange(o.value)}
-          className={`min-h-[48px] min-w-[44px] flex-1 rounded-[5px] px-2 text-[13px] font-black transition-colors ${
+          className={`min-h-[48px] min-w-[48px] flex-1 rounded-[5px] px-2 text-[13px] font-black transition-colors ${
             o.value === value ? 'bg-ink text-white' : 'text-ink'
           }`}
         >

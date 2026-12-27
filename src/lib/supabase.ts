@@ -9,13 +9,23 @@ export const supabaseConfigured = Boolean(url && anonKey)
 /** A connection that hangs is no connection: after this long the outbox takes over. */
 const REQUEST_TIMEOUT_MS = 20_000
 
-const patientFetch: typeof fetch = (input, init) => {
+/** Busy, restarting or out of reach: says nothing about the request itself. */
+const isAway = (status: number) => status === 429 || (status > 500 && status !== 501)
+
+const patientFetch: typeof fetch = async (input, init) => {
   const target = input instanceof Request ? input.url : String(input)
-  // Photos and label reading may take their time.
-  if (!target.includes('/rest/v1/') || init?.signal || typeof AbortSignal.timeout !== 'function') {
-    return fetch(input, init)
+  if (target.includes('/auth/v1/token?grant_type=refresh_token')) {
+    const answer = await fetch(input, init)
+    // The auth client throws the sign-in away on a 429, but keeps it on a 503.
+    return answer.status === 429 ? new Response(null, { status: 503 }) : answer
   }
-  return fetch(input, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+  // Photos and label reading may take their time.
+  if (!target.includes('/rest/v1/')) return fetch(input, init)
+  const patient = !init?.signal && typeof AbortSignal.timeout === 'function'
+  const answer = await fetch(input, patient ? { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) } : init)
+  // For the outbox and the start screen this is the same as no connection.
+  if (isAway(answer.status)) throw new TypeError(`network: server answered ${answer.status}`)
+  return answer
 }
 
 /**

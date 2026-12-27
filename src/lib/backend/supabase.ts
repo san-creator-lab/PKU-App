@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '../database.types'
 import { rebase, type Since } from '../profileMerge'
 import type {
@@ -51,7 +51,7 @@ export class SupabaseBackend implements Backend {
   async getSession(): Promise<SessionInfo | null> {
     const { data, error } = await this.client.auth.getSession()
     // No network to refresh an old token is not the same as being signed out.
-    if (!data.session && error) throw error
+    if (!data.session && isAuthRetryableFetchError(error)) throw error
     if (!data.session) return null
     return { userId: data.session.user.id, email: data.session.user.email ?? null }
   }
@@ -88,7 +88,12 @@ export class SupabaseBackend implements Backend {
 
   async signOut(): Promise<void> {
     this.rows.clear()
-    await this.client.auth.signOut()
+    // Only this device: the same account may be in use on another one.
+    const { error } = await this.client.auth.signOut({ scope: 'local' })
+    // Without a connection the client keeps the key; signed out is signed out.
+    if (error) {
+      for (const key of Object.keys(localStorage)) if (/^sb-.+-auth-token$/.test(key)) localStorage.removeItem(key)
+    }
   }
 
   // -- family -------------------------------------------------------------

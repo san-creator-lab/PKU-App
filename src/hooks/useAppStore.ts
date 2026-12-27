@@ -65,7 +65,8 @@ import { clearSnapshot, readSnapshot, saveSnapshot } from '@/lib/snapshot'
 const ENTRY_WINDOW_DAYS = 60
 const MAX_CATCHUP_DAYS = 30
 
-export type BootStatus = 'booting' | 'signedOut' | 'needsFamily' | 'ready'
+/** `waiting`: signed in, but the family cannot be reached and there is no copy on this device. */
+export type BootStatus = 'booting' | 'waiting' | 'signedOut' | 'needsFamily' | 'ready'
 export type Celebration = 'confetti' | 'levelup' | null
 
 /** What was really granted, as data; the celebration screen writes the words. */
@@ -171,6 +172,8 @@ interface AppState {
   boot(): Promise<void>
   signUp(input: SignUpInput): Promise<void>
   signIn(email: string, password: string): Promise<void>
+  /** Tries again to open the family of whoever is signed in. */
+  retryStart(): Promise<void>
   signOut(): Promise<void>
   createFamily(): Promise<string>
   joinFamily(code: string): Promise<void>
@@ -947,6 +950,33 @@ export const useAppStore = create<AppState>((set, get) => {
     }
     await loadFamilyData(profile)
     greetHero()
+    // Ask the browser not to clear the sign-in and waiting logs when space runs low.
+    if (backend.kind === 'supabase') void navigator.storage?.persist?.().catch(() => undefined)
+  }
+
+  let entering = false
+  /**
+   * Opens the family of whoever is signed in. Only a missing or withdrawn key
+   * leads to the sign-in screen; a server or network that fails never does.
+   */
+  async function enter(): Promise<void> {
+    if (entering) return
+    entering = true
+    try {
+      const session = await backend.getSession()
+      if (!session) {
+        set({ bootStatus: 'signedOut', session: null })
+        return
+      }
+      set({ session })
+      await afterSignIn()
+    } catch (err) {
+      const signedOut = err instanceof Error && err.message === 'not_authenticated'
+      if (signedOut || backend.kind !== 'supabase') set({ bootStatus: 'signedOut', session: null })
+      else if (get().bootStatus !== 'ready' && !(await openSnapshot())) set({ bootStatus: 'waiting' })
+    } finally {
+      entering = false
+    }
   }
 
   // ---- public state ----
@@ -1014,7 +1044,8 @@ export const useAppStore = create<AppState>((set, get) => {
       window.addEventListener('online', () => {
         set({ online: true })
         // Send what waited, and pick up what the others logged meanwhile.
-        void get().refresh()
+        if (get().bootStatus === 'waiting') void enter()
+        else void get().refresh()
       })
       window.addEventListener('offline', () => set({ online: false }))
 
@@ -1027,33 +1058,26 @@ export const useAppStore = create<AppState>((set, get) => {
 
       // "Online" says little on hotel wifi: keep trying while something waits.
       window.setInterval(() => {
-        if (navigator.onLine && (fromSnapshot || get().outboxPending > 0)) void get().refresh()
+        if (get().bootStatus === 'waiting') void enter()
+        else if (navigator.onLine && (fromSnapshot || get().outboxPending > 0)) void get().refresh()
       }, RETRY_MS)
 
       await get().refreshOutbox()
       if (backend.kind === 'supabase') set({ deviceDiaries: await readDeviceDiaries() })
       if (!navigator.onLine && (await openSnapshot())) return
       const patience = window.setTimeout(() => {
-        if (get().bootStatus === 'booting') void openSnapshot()
+        if (get().bootStatus !== 'booting') return
+        void openSnapshot().then((opened) => {
+          if (!opened && get().bootStatus === 'booting') set({ bootStatus: 'waiting' })
+        })
       }, PATIENCE_MS)
       if (navigator.onLine) await flush(backend).catch(() => undefined)
 
-      try {
-        const session = await backend.getSession()
-        if (!session) {
-          set({ bootStatus: 'signedOut' })
-          return
-        }
-        set({ session })
-        await afterSignIn()
-      } catch (err) {
-        const signedOut = err instanceof Error && err.message === 'not_authenticated'
-        if (!signedOut && isNetworkError(err) && (fromSnapshot || (await openSnapshot()))) return
-        set({ bootStatus: 'signedOut' })
-      } finally {
-        window.clearTimeout(patience)
-      }
+      await enter()
+      window.clearTimeout(patience)
     },
+
+    retryStart: enter,
 
     async signUp(input) {
       const session = await backend.signUp(input)
@@ -1330,7 +1354,7 @@ export const useAppStore = create<AppState>((set, get) => {
           set({ bootStatus: 'signedOut', session: null })
           return
         }
-        if (!isNetworkError(err)) throw err
+        if (!isNetworkError(err) && !fromSnapshot) throw err
         await evaluateStreaks() // offline: at least close the past days
         return
       } finally {

@@ -1,9 +1,11 @@
 import { MotionConfig } from 'framer-motion'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { BringDiary } from '@/components/start/BringDiary'
+import { BigButton, Heading, TextButton } from '@/components/start/fields'
 import { useAppStore } from '@/hooks/useAppStore'
+import { t } from '@/lib/i18n'
 import { AddFoodScreen } from '@/screens/AddFoodScreen'
 import { AvatarRoomScreen } from '@/screens/AvatarRoomScreen'
 import { BadgeHallScreen } from '@/screens/BadgeHallScreen'
@@ -54,11 +56,37 @@ const NotebookScreen = lazy(() =>
 
 function Splash() {
   return (
-    <div className="flex min-h-dvh items-center justify-center">
-      <div className="comic-heading animate-pulse text-4xl text-comic-red">
+    <main className="flex min-h-dvh items-center justify-center">
+      <h1 className="comic-heading animate-pulse text-4xl text-comic-red">
         Hero Fuel
+      </h1>
+    </main>
+  )
+}
+
+/** Signed in, but no connection and nothing on this device to show yet. */
+function Waiting() {
+  const retry = useAppStore((s) => s.retryStart)
+  const signOut = useAppStore((s) => s.signOut)
+  const [busy, setBusy] = useState(false)
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[434px] flex-col justify-center px-5 py-7">
+      <Heading title="Even geen verbinding" text="Je bent nog gewoon aangemeld. We blijven het proberen." />
+      <div className="mt-7">
+        <BigButton
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            void retry().finally(() => setBusy(false))
+          }}
+        >
+          {busy ? 'Even kijken…' : 'Probeer nu'}
+        </BigButton>
       </div>
-    </div>
+      <div className="mt-3 text-center">
+        <TextButton onClick={() => void signOut()}>{t('settings.logout')}</TextButton>
+      </div>
+    </main>
   )
 }
 
@@ -73,6 +101,7 @@ export default function App() {
   }, [boot])
 
   if (bootStatus === 'booting') return <Splash />
+  if (bootStatus === 'waiting') return <Waiting />
   if (bootStatus !== 'ready' || freshFamilyCode) return <OnboardingScreen />
   if (askDiary) return <BringDiary />
 

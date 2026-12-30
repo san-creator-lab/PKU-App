@@ -47,7 +47,7 @@ export function TodayPanel({
   approved: boolean
   onApprove: () => void
   onEdit: (entry: FoodEntry) => void
-  nameOf: (id: string) => string
+  nameOf: (id: string | null) => string
 }) {
   const rows = useMemo(
     () => entries.filter((e) => e.date === today).sort(byTime),
@@ -151,7 +151,7 @@ export function SelfLoggedPanel({
   entries: FoodEntry[]
   hero: Profile | null
   today: string
-  nameOf: (id: string) => string
+  nameOf: (id: string | null) => string
 }) {
   const own = hero?.role === 'hero'
   const share = selfLogged(entries, own ? hero.id : '', today)

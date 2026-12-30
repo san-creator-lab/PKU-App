@@ -57,7 +57,8 @@ describe('a stand-in is never taken for the ordinary food', () => {
     const [item] = read(text)
     expect(item.status).toBe('choose')
     expect(item.options.some((f) => ordinary.test(f.name) && f.per100 > 3)).toBe(true)
-    expect(item.options.some((f) => f.per100 < 1)).toBe(true)
+    // Coconut yoghurt is 1.5 in the national table; the ordinary kinds start above 3.
+    expect(item.options.some((f) => f.per100 < 2)).toBe(true)
   })
 
   it('also when the table could not be loaded', () => {

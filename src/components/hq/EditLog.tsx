@@ -21,7 +21,7 @@ const typed = (grams: number) => nl2(grams).replace(/,0$/, '')
  * the exact protein, the name, the moment and the day. Saving and removing can
  * both be undone, so nothing here has to ask "are you sure?".
  */
-export function EditLog({ entry, nameOf, onDone }: { entry: FoodEntry; nameOf: (id: string) => string; onDone: () => void }) {
+export function EditLog({ entry, nameOf, onDone }: { entry: FoodEntry; nameOf: (id: string | null) => string; onDone: () => void }) {
   const updateEntry = useAppStore((s) => s.updateEntry)
   const removeEntries = useAppStore((s) => s.removeEntries)
   const restoreEntries = useAppStore((s) => s.restoreEntries)

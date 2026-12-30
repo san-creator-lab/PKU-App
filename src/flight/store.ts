@@ -141,3 +141,19 @@ export async function deletePhoto(id: string): Promise<void> {
     // nothing to clean up
   }
 }
+
+/** The same child under a new account: photos and ghosts move along on this device. */
+export async function adopt(fromHero: string, toHero: string): Promise<void> {
+  try {
+    const d = await getDb()
+    for (const photo of await d.getAllFromIndex('photos', 'byProfile', fromHero)) {
+      await d.put('photos', { ...photo, profileId: toHero })
+    }
+    for (const ghost of await d.getAll('ghosts')) {
+      if (!ghost.key.startsWith(`${fromHero}:`)) continue
+      await saveGhost({ ...ghost, key: `${toHero}:${ghost.key.slice(fromHero.length + 1)}` })
+    }
+  } catch {
+    // only souvenirs: the diary itself has already moved
+  }
+}

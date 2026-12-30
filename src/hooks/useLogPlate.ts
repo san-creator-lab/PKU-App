@@ -5,7 +5,7 @@ import { plateOf } from '@/hooks/usePlate'
 import type { FoodEntry, MealType } from '@/lib/backend'
 import { todayISO } from '@/lib/dates'
 import { doubtAbout, usualInstead, type Doubt } from '@/lib/logCheck'
-import { asPlateFood, entryToItem, parseEntryName, type PlateItem } from '@/lib/plate'
+import { asPlateFood, entryToRepeat, parseEntryName, type PlateItem } from '@/lib/plate'
 
 export interface DoubtItem {
   item: PlateItem
@@ -21,7 +21,7 @@ function findUsual(item: PlateItem, history: readonly FoodEntry[]): PlateItem | 
   if (!last) return undefined
   const { customFoods, foods } = useAppStore.getState()
   const row = [...customFoods, ...foods].find((f) => f.name.toLowerCase() === name)
-  const food = entryToItem(last, () => (row ? asPlateFood(row) : undefined))
+  const food = entryToRepeat(last, () => (row ? asPlateFood(row) : undefined))
   // Two slices stay two slices.
   return item.amount.kind === food.amount.kind ? { ...food, amount: item.amount } : food
 }

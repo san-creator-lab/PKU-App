@@ -12,7 +12,7 @@ const STEPS = ['Welkom', 'Wie ben jij?', 'Klaar voor de start']
  */
 export function StartFrame({ step, big = false, children }: { step: 1 | 2 | 3; big?: boolean; children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(380px,520px)_minmax(0,1fr)]">
+    <main className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(380px,520px)_minmax(0,1fr)]">
       <div
         className={`relative shrink-0 overflow-hidden border-ink bg-night max-lg:border-b-[3px] lg:sticky lg:top-0 lg:h-dvh lg:border-r-[3px] ${
           big ? 'h-[54dvh] min-h-[330px]' : 'h-[132px]'
@@ -78,6 +78,6 @@ export function StartFrame({ step, big = false, children }: { step: 1 | 2 | 3; b
         </ol>
         <div className="mx-auto flex w-full max-w-[620px] flex-1 flex-col lg:mx-0">{children}</div>
       </div>
-    </div>
+    </main>
   )
 }

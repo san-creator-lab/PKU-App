@@ -17,7 +17,7 @@ Lees vóór elk UI-werk, in deze volgorde:
 Werkwijze:
 
 - Eén fase per taak. Maak eerst een implementatieplan voor die fase en wacht op akkoord voordat je code wijzigt.
-- Elke push naar `main` zet de app direct live voor het gezin. Werk daarom op een eigen branch per fase, afgesplitst van de verzamelbranch `redesign/tablet` (die zelf van `main` komt, niet van de standaardbranch van de repo: die loopt achter).
+- De app staat live vanaf de branch `gh-pages`. Een push naar `main` start alleen een Action die niets live mag zetten (zie `docs/deploy.md`). Werk op een eigen branch per fase, afgesplitst van de verzamelbranch `redesign/tablet` (die zelf van `main` komt, niet van de standaardbranch van de repo: die loopt achter).
 - Na elke fase: `npm run lint`, `npm run build` en `npm test` zonder fouten. Draai daarna de verify-scripts die bij de fase horen (staan in het bouwplan).
 - Controleer elk scherm in de browser op twee formaten: 1194×834 (tablet liggend) en 390×844 (telefoon). Leg van beide een schermafbeelding vast en vergelijk de tablet met het referentiebestand.
 - Commit-berichten, code en commentaar in het Engels. Tekst in de app in het Nederlands, je-vorm.
@@ -62,6 +62,7 @@ De waarheid is de code, `tailwind.config.js` en `docs/redesign/ONTWERP.md`. Houd
 - `npm test` — Vitest (logstreak, outbox, sync, meldingen, spelregels)
 - `node scripts/verify-flow.mjs`, `verify-game.mjs`, `verify-hq.mjs`, `verify-scanner.mjs`, `verify-flight.mjs`, `verify-screens.mjs` — Playwright-controles tegen de draaiende dev-server
 - `node scripts/verify-cloud.mjs` — loggen met Supabase op slecht internet (nagebootst, start een eigen server)
+- `SUPABASE_KEY=… node scripts/verify-family.mjs` — een heel gezin op een echte, lokale Supabase (Docker): twee telefoons en een tablet
 - `node scripts/verify-pwa.mjs http://localhost:4173` — offline, tegen `npm run preview`
 - `node scripts/shoot-all.mjs` — schermafbeeldingen van elk scherm
 

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAlerts } from '@/hooks/useAlerts'
 import { heroProfileOf, useAppStore } from '@/hooks/useAppStore'
@@ -154,7 +154,11 @@ export function AppShell() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.16, ease: 'easeOut' }}
           >
-            <Outlet />
+            {/* Loading a screen must not take the shell away: a dialog that was on its
+                way out would stay over the app for good. */}
+            <Suspense fallback={<div className="min-h-[60dvh]" aria-busy="true" />}>
+              <Outlet />
+            </Suspense>
           </motion.div>
         </main>
       </div>

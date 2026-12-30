@@ -38,7 +38,7 @@ export function ParentSheet({
   onChanged?: () => void
 }) {
   const familyProfiles = useAppStore((s) => s.familyProfiles)
-  const nameOf = (id: string) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
+  const nameOf = (id: string | null) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
 
   // Keep the last content while the sheet slides away.
   const last = useRef(view)
@@ -68,7 +68,7 @@ export function ParentSheet({
   )
 }
 
-function DayView({ date, nameOf, onView }: { date: string; nameOf: (id: string) => string; onView: (view: SheetView) => void }) {
+function DayView({ date, nameOf, onView }: { date: string; nameOf: (id: string | null) => string; onView: (view: SheetView) => void }) {
   const entries = useAppStore((s) => s.entries)
   const myProfile = useAppStore((s) => s.myProfile)
   const familyProfiles = useAppStore((s) => s.familyProfiles)

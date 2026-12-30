@@ -6,11 +6,14 @@ import { StartFrame } from '@/components/start/StartFrame'
 import { useAppStore } from '@/hooks/useAppStore'
 import { backend, type UserRole } from '@/lib/backend'
 import { t } from '@/lib/i18n'
+import { isNetworkError } from '@/lib/outbox'
 
 type Step = 'splash' | 'choice' | 'signup' | 'join' | 'login'
 
 const ERROR_TEXT: Record<string, string> = {
-  invalid_family_code: 'Die teamcode klopt niet. Check de 6 cijfers en probeer opnieuw!',
+  invalid_family_code: 'Die teamcode klopt niet. Check de 6 cijfers, of maak een nieuwe code bij Instellingen.',
+  too_many_attempts: 'Dat was te vaak een foute code. Wacht een uur en probeer het dan opnieuw.',
+  email_confirmation_required: 'Aanmelden staat nog niet goed. Zet "Confirm email" uit in Supabase.',
   already_in_family: 'Dit account zit al in een team.',
   email_in_use: 'Er bestaat al een account met dit e-mailadres.',
   invalid_credentials: 'E-mailadres of wachtwoord klopt niet.',
@@ -22,9 +25,11 @@ function friendlyError(err: unknown): string {
   for (const [key, text] of Object.entries(ERROR_TEXT)) {
     if (msg.includes(key)) return text
   }
+  if (isNetworkError(err)) return 'Geen verbinding. Kijk of je internet hebt en probeer het nog eens.'
   if (msg.toLowerCase().includes('password')) return ERROR_TEXT.weak_password
   if (msg.toLowerCase().includes('already registered')) return ERROR_TEXT.email_in_use
   if (msg.toLowerCase().includes('invalid login')) return ERROR_TEXT.invalid_credentials
+  if (/email.*invalid|validate email/i.test(msg)) return 'Dit e-mailadres klopt niet. Kijk het nog eens na.'
   return 'Er ging iets mis. Probeer het nog eens!'
 }
 
@@ -38,6 +43,7 @@ export function OnboardingScreen() {
   const joinFamily = useAppStore((s) => s.joinFamily)
   const signOut = useAppStore((s) => s.signOut)
   const startDemoMode = useAppStore((s) => s.startDemoMode)
+  const hasDiary = useAppStore((s) => s.deviceDiaries.length > 0)
 
   const [step, setStep] = useState<Step>('splash')
   const [role, setRole] = useState<UserRole>('sidekick')
@@ -113,7 +119,13 @@ export function OnboardingScreen() {
         </motion.div>
         <p className="mt-5 text-[15px] font-bold leading-5 text-muted">
           Kwijt? Geen probleem. De code staat ook bij Instellingen.
+          {backend.kind === 'supabase' && ' Hij werkt twee dagen.'}
         </p>
+        {hasDiary && (
+          <p className="mt-4 max-w-[434px] rounded-[10px] border-[2.5px] border-ink bg-white px-3.5 py-2.5 text-[15px] font-extrabold leading-5">
+            Je oude dagboek nemen we mee zodra je held erbij is.
+          </p>
+        )}
         <div className="mt-auto pt-8">
           <BigButton bolt onClick={clearFreshFamilyCode}>
             Naar jullie basis!
@@ -162,6 +174,11 @@ export function OnboardingScreen() {
           <p className="mt-2 max-w-[460px] text-base font-bold leading-[22px] text-muted">
             Log wat je eet, verdien krachten en red Bliksemstad.
           </p>
+          {hasDiary && (
+            <p className="mt-4 max-w-[460px] rounded-[10px] border-[2.5px] border-ink bg-comic-yellow px-3.5 py-2.5 text-[15px] font-extrabold leading-5 text-ink">
+              Je dagboek is er nog! Ga eerst bij jullie team. Daarna neem je alles mee.
+            </p>
+          )}
         </div>
         <figure className="relative mt-6 hidden max-h-[340px] min-h-[180px] flex-1 overflow-hidden rounded-[14px] border-[3px] border-ink bg-comic-blue shadow-[5px_5px_0_#141414] lg:block">
           <img
@@ -278,7 +295,8 @@ export function OnboardingScreen() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Field id="j-email" label={t('auth.email')} type="email" required value={email}
               onChange={(e) => setEmail(e.target.value)} autoComplete="email"
-              placeholder={role === 'hero' ? 'held@voorbeeld.nl' : 'jij@voorbeeld.nl'} />
+              placeholder={role === 'hero' ? 'held@voorbeeld.nl' : 'jij@voorbeeld.nl'}
+              hint={role === 'hero' ? 'Geen eigen adres? Zet +held in dat van je ouder, zoals sanne+held@voorbeeld.nl' : undefined} />
             <Field id="j-pass" label={t('auth.password')} type="password" required minLength={6} value={password}
               onChange={(e) => setPassword(e.target.value)} placeholder="Minstens 6 tekens" autoComplete="new-password" />
           </div>

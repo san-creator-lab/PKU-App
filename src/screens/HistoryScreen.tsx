@@ -71,7 +71,7 @@ export function HistoryScreen() {
       }))
   }, [entries, search])
 
-  const nameOf = (id: string) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
+  const nameOf = (id: string | null) => familyProfiles.find((p) => p.id === id)?.display_name ?? 'Onbekend'
   const preset = to === today ? (PRESETS.find((p) => from === lastDays(p.value, today).from)?.value ?? 0) : 0
   const field = 'mt-1.5 h-12 w-full rounded-[8px] border-2 border-ink bg-white px-3 text-base font-extrabold text-ink'
 

@@ -57,12 +57,16 @@ import { useParentPlate, usePlate } from '@/hooks/usePlate'
 import { SCAN_MEMORY_KEY } from '@/lib/scanMemory'
 import { sfx } from '@/lib/sfx'
 import { writeMeal, type TeamMeal } from '@/lib/teamMeals'
+import { adoptFlights } from '@/lib/flightAlbum'
+import { diaryToMove, isForLater, keepForLater, moveDiary, readDeviceDiaries, type DeviceDiary } from '@/lib/deviceDiary'
+import type { Since } from '@/lib/profileMerge'
 import { clearSnapshot, readSnapshot, saveSnapshot } from '@/lib/snapshot'
 
 const ENTRY_WINDOW_DAYS = 60
 const MAX_CATCHUP_DAYS = 30
 
-export type BootStatus = 'booting' | 'signedOut' | 'needsFamily' | 'ready'
+/** `waiting`: signed in, but the family cannot be reached and there is no copy on this device. */
+export type BootStatus = 'booting' | 'waiting' | 'signedOut' | 'needsFamily' | 'ready'
 export type Celebration = 'confetti' | 'levelup' | null
 
 /** What was really granted, as data; the celebration screen writes the words. */
@@ -157,12 +161,24 @@ interface AppState {
   freshFamilyCode: string | null
   clearFreshFamilyCode(): void
 
+  // -- diary this device kept before the family shared one ----------------
+  deviceDiaries: DeviceDiary[]
+  /** Shows the screen that offers to bring it along. */
+  askDiary: boolean
+  bringDiary(): Promise<void>
+  openDiary(): void
+  leaveDiary(): void
+
   boot(): Promise<void>
   signUp(input: SignUpInput): Promise<void>
   signIn(email: string, password: string): Promise<void>
+  /** Tries again to open the family of whoever is signed in. */
+  retryStart(): Promise<void>
   signOut(): Promise<void>
   createFamily(): Promise<string>
   joinFamily(code: string): Promise<void>
+  /** Opens the team for new devices again, with a fresh code. */
+  renewFamilyCode(): Promise<void>
 
   addEntry(input: {
     food_name: string
@@ -248,6 +264,15 @@ interface AppState {
   switchDemoRole(): Promise<void>
 }
 
+const asksForDiary = (diaries: readonly DeviceDiary[], profiles: readonly Profile[]): boolean => {
+  const diary = diaryToMove(diaries, profiles)
+  return diary !== null && !isForLater(diary.id)
+}
+
+/** The old diary of a parent's phone has to wait for the child: it goes to their hero. */
+const heroArrives = (before: readonly Profile[], after: readonly Profile[]): boolean =>
+  after.some((p) => p.role === 'hero') && !before.some((p) => p.role === 'hero')
+
 const sameStoryRow = (a: StoryProgressUpsert | StoryProgress, b: StoryProgressUpsert | StoryProgress): boolean =>
   a.profile_id === b.profile_id && a.season_id === b.season_id && a.chapter_id === b.chapter_id && a.level_id === b.level_id
 
@@ -256,6 +281,8 @@ const mergeStoryRow = (rows: StoryProgress[], row: StoryProgress): StoryProgress
   rows.some((r) => sameStoryRow(r, row)) ? rows.map((r) => (sameStoryRow(r, row) ? row : r)) : [...rows, row]
 
 let unsubscribeRealtime: (() => void) | null = null
+/** The family that line is open for. */
+let liveFamily: string | null = null
 
 /** The profile that carries XP/streak/limit: the family hero, else viewer. */
 export function heroProfileOf(state: {
@@ -283,6 +310,7 @@ const profileSync = new ProfileSync()
 /** Slow server: celebrate after this long, the log is already safe on this device. */
 const SEND_PATIENCE_MS = 900
 const CRIT_CHANCE = 0.28
+const NEWS_MS = 60 * 60_000
 /** Checked logs to remember; older ones are out of the review window anyway. */
 const CHECKED_MAX = 80
 /** Logs that are on screen but not confirmed yet, and those in the outbox. */
@@ -299,6 +327,8 @@ const LOAD_PATIENCE_MS = 12_000
 let lastTaken: { key: string; grant: Grant } | null = null
 let greeted = false
 let refreshing = false
+/** Asked while one was under way: its rows may be too old. */
+let refreshAgain = false
 
 export const useAppStore = create<AppState>((set, get) => {
   // ---- internal helpers (closure-scoped, not part of the public state) ----
@@ -339,11 +369,20 @@ export const useAppStore = create<AppState>((set, get) => {
         badges,
         storyProgress,
         bootStatus: 'ready' as const,
+        // Coming in on a device that still has its own diary: bring it along first?
+        ...((s.bootStatus !== 'ready' || heroArrives(s.familyProfiles, profiles)) && {
+          askDiary: asksForDiary(s.deviceDiaries, profiles),
+        }),
       }
     })
 
-    unsubscribeRealtime?.()
-    unsubscribeRealtime = backend.subscribe(familyId, applyRealtimeEvent)
+    if (liveFamily !== familyId) {
+      unsubscribeRealtime?.()
+      liveFamily = familyId
+      // Read again as soon as the line is open, also after it was broken: what
+      // the others logged in between did not come by.
+      unsubscribeRealtime = backend.subscribe(familyId, applyRealtimeEvent, () => void get().refresh())
+    }
 
     await ensureWeeklyChallenge()
     await evaluateStreaks()
@@ -387,6 +426,7 @@ export const useAppStore = create<AppState>((set, get) => {
       set({
         familyProfiles,
         myProfile: state.myProfile?.id === row.id ? row : state.myProfile,
+        ...(heroArrives(state.familyProfiles, familyProfiles) && { askDiary: asksForDiary(state.deviceDiaries, familyProfiles) }),
       })
     } else if (event.table === 'badges') {
       if (event.type !== 'INSERT') return
@@ -394,12 +434,20 @@ export const useAppStore = create<AppState>((set, get) => {
       if (state.badges.some((b) => b.id === row.id)) return
       set({ badges: [...state.badges, row] })
       const hero = heroProfileOf(state)
-      if (row.profile_id === hero?.id) {
+      // A card of long ago, brought along from another device, is no news.
+      const news = Date.now() - Date.parse(row.earned_at) < NEWS_MS
+      if (news && row.profile_id === hero?.id) {
         set((s) => ({ badgeQueue: [...s.badgeQueue, badgeDef(row.badge_type)] }))
       }
     } else if (event.table === 'story_progress') {
       const row = event.row
       set({ storyProgress: mergeStoryRow(state.storyProgress, row) })
+    } else {
+      const others = state.customFoods.filter((f) => f.id !== event.row.id)
+      set({
+        customFoods:
+          event.type === 'DELETE' ? others : [...others, event.row].sort((a, b) => a.name.localeCompare(b.name)),
+      })
     }
   }
 
@@ -500,24 +548,36 @@ export const useAppStore = create<AppState>((set, get) => {
     }
   }
 
-  /** Profile update with optimistic local state and offline outbox fallback. */
+  /**
+   * Profile update, on screen at once. It waits in the outbox until the server
+   * has it, and travels with the row it was based on: another device may have
+   * changed the same hero meanwhile, and both changes count.
+   */
   async function safeUpdateProfile(id: string, patch: Partial<Profile>): Promise<void> {
-    set((s) => ({
-      familyProfiles: s.familyProfiles.map((p) => (p.id === id ? { ...p, ...patch } : p)),
-      myProfile: s.myProfile?.id === id ? { ...s.myProfile, ...patch } : s.myProfile,
-    }))
-    const ticket = profileSync.begin(id, patch)
-    try {
-      profileSync.settle(id, ticket, await backend.updateProfile(id, patch))
-    } catch (err) {
-      if (isNetworkError(err)) {
-        profileSync.queue(id, ticket)
-        await enqueue({ kind: 'updateProfile', id, patch })
-        await get().refreshOutbox()
-      } else {
-        profileSync.settle(id, ticket)
-      }
-    }
+    const { familyProfiles, myProfile } = get()
+    const base = familyProfiles.find((p) => p.id === id) ?? (myProfile?.id === id ? myProfile : null)
+    if (!base) return
+    const show = (row: Partial<Profile>) =>
+      set((s) => ({
+        familyProfiles: s.familyProfiles.map((p) => (p.id === id ? { ...p, ...row } : p)),
+        myProfile: s.myProfile?.id === id ? { ...s.myProfile, ...row } : s.myProfile,
+      }))
+    show(patch)
+    const since: Since = { op: crypto.randomUUID(), base }
+    const ticket = profileSync.begin(id, patch, since)
+    const sending = write(backend, { kind: 'updateProfile', id, patch, since })
+      .then(
+        ({ sent, answer }) => {
+          if (!sent) return profileSync.queue(id, ticket)
+          const row = profileSync.settle(id, ticket, answer as Profile | undefined)
+          if (row) show(row)
+        },
+        () => void profileSync.settle(id, ticket),
+      )
+      .then(() => get().refreshOutbox())
+    // Safe on this device already: a slow server never holds up the party.
+    await Promise.race([sending, new Promise((resolve) => window.setTimeout(resolve, SEND_PATIENCE_MS))])
+    if (get().outboxPending === 0) await get().refreshOutbox()
   }
 
   /** Shows rows again (or as they were) after the server refused a change. */
@@ -533,7 +593,7 @@ export const useAppStore = create<AppState>((set, get) => {
    * already stored on this device, so a slow answer never blocks the screen;
    * a late refusal calls `onRefused`.
    */
-  async function settle(sending: Promise<'sent' | 'queued'>, onRefused: (err: unknown) => void): Promise<void> {
+  async function settle(sending: Promise<unknown>, onRefused: (err: unknown) => void): Promise<void> {
     let late = false
     const answer = sending.then(
       async () => {
@@ -584,12 +644,11 @@ export const useAppStore = create<AppState>((set, get) => {
       for (const id of ids) unsavedEntries.delete(id)
       set((s) => ({ entries: s.entries.filter((e) => !ids.includes(e.id)) }))
     }
-    const sending = write(backend, { kind: 'addEntries', payload: [...rows] }).then((result) => {
+    const sending = write(backend, { kind: 'addEntries', payload: [...rows] }).then(({ sent }) => {
       for (const id of ids) {
-        if (result === 'queued') queuedEntries.add(id)
-        else unsavedEntries.delete(id)
+        if (sent) unsavedEntries.delete(id)
+        else queuedEntries.add(id)
       }
-      return result
     })
     try {
       await settle(sending, () => {
@@ -891,6 +950,33 @@ export const useAppStore = create<AppState>((set, get) => {
     }
     await loadFamilyData(profile)
     greetHero()
+    // Ask the browser not to clear the sign-in and waiting logs when space runs low.
+    if (backend.kind === 'supabase') void navigator.storage?.persist?.().catch(() => undefined)
+  }
+
+  let entering = false
+  /**
+   * Opens the family of whoever is signed in. Only a missing or withdrawn key
+   * leads to the sign-in screen; a server or network that fails never does.
+   */
+  async function enter(): Promise<void> {
+    if (entering) return
+    entering = true
+    try {
+      const session = await backend.getSession()
+      if (!session) {
+        set({ bootStatus: 'signedOut', session: null })
+        return
+      }
+      set({ session })
+      await afterSignIn()
+    } catch (err) {
+      const signedOut = err instanceof Error && err.message === 'not_authenticated'
+      if (signedOut || backend.kind !== 'supabase') set({ bootStatus: 'signedOut', session: null })
+      else if (get().bootStatus !== 'ready' && !(await openSnapshot())) set({ bootStatus: 'waiting' })
+    } finally {
+      entering = false
+    }
   }
 
   // ---- public state ----
@@ -918,6 +1004,8 @@ export const useAppStore = create<AppState>((set, get) => {
     rewardBurst: null,
     toasts: [],
     freshFamilyCode: null,
+    deviceDiaries: [],
+    askDiary: false,
 
     dismissRewardBurst() {
       set({ rewardBurst: null })
@@ -956,7 +1044,8 @@ export const useAppStore = create<AppState>((set, get) => {
       window.addEventListener('online', () => {
         set({ online: true })
         // Send what waited, and pick up what the others logged meanwhile.
-        void get().refresh()
+        if (get().bootStatus === 'waiting') void enter()
+        else void get().refresh()
       })
       window.addEventListener('offline', () => set({ online: false }))
 
@@ -969,32 +1058,26 @@ export const useAppStore = create<AppState>((set, get) => {
 
       // "Online" says little on hotel wifi: keep trying while something waits.
       window.setInterval(() => {
-        if (navigator.onLine && (fromSnapshot || get().outboxPending > 0)) void get().refresh()
+        if (get().bootStatus === 'waiting') void enter()
+        else if (navigator.onLine && (fromSnapshot || get().outboxPending > 0)) void get().refresh()
       }, RETRY_MS)
 
       await get().refreshOutbox()
+      if (backend.kind === 'supabase') set({ deviceDiaries: await readDeviceDiaries() })
       if (!navigator.onLine && (await openSnapshot())) return
       const patience = window.setTimeout(() => {
-        if (get().bootStatus === 'booting') void openSnapshot()
+        if (get().bootStatus !== 'booting') return
+        void openSnapshot().then((opened) => {
+          if (!opened && get().bootStatus === 'booting') set({ bootStatus: 'waiting' })
+        })
       }, PATIENCE_MS)
       if (navigator.onLine) await flush(backend).catch(() => undefined)
 
-      try {
-        const session = await backend.getSession()
-        if (!session) {
-          set({ bootStatus: 'signedOut' })
-          return
-        }
-        set({ session })
-        await afterSignIn()
-      } catch (err) {
-        const signedOut = err instanceof Error && err.message === 'not_authenticated'
-        if (!signedOut && isNetworkError(err) && (fromSnapshot || (await openSnapshot()))) return
-        set({ bootStatus: 'signedOut' })
-      } finally {
-        window.clearTimeout(patience)
-      }
+      await enter()
+      window.clearTimeout(patience)
     },
+
+    retryStart: enter,
 
     async signUp(input) {
       const session = await backend.signUp(input)
@@ -1013,6 +1096,7 @@ export const useAppStore = create<AppState>((set, get) => {
     async signOut() {
       unsubscribeRealtime?.()
       unsubscribeRealtime = null
+      liveFamily = null
       await backend.signOut()
       profileSync.reset()
       set({
@@ -1054,6 +1138,32 @@ export const useAppStore = create<AppState>((set, get) => {
         set({ myProfile: profile })
         await loadFamilyData(profile)
       }
+    },
+
+    async renewFamilyCode() {
+      set({ family: await backend.renewFamilyCode() })
+    },
+
+    async bringDiary() {
+      const { deviceDiaries, familyProfiles, myProfile } = get()
+      const diary = diaryToMove(deviceDiaries, familyProfiles)
+      if (!diary || !myProfile) return
+      await moveDiary(backend, diary, myProfile)
+      const heroId = heroProfileOf(get())?.id
+      if (heroId) await adoptFlights(diary.hero.id, heroId)
+      await get().refresh()
+      await repairStreak()
+      set({ badgeQueue: [] }) // cards the child already had: no new party
+    },
+
+    openDiary() {
+      set({ askDiary: true })
+    },
+
+    leaveDiary() {
+      const diary = diaryToMove(get().deviceDiaries, get().familyProfiles)
+      if (diary) keepForLater(diary.id)
+      set({ askDiary: false })
     },
 
     async loadEntries(from, to) {
@@ -1226,8 +1336,13 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     async refresh() {
-      if (!get().session || refreshing) return
+      if (!get().session) return
+      if (refreshing) {
+        refreshAgain = true
+        return
+      }
       refreshing = true
+      refreshAgain = false
       try {
         await flush(backend)
         await get().refreshOutbox()
@@ -1239,11 +1354,13 @@ export const useAppStore = create<AppState>((set, get) => {
           set({ bootStatus: 'signedOut', session: null })
           return
         }
-        if (!isNetworkError(err)) throw err
+        if (!isNetworkError(err) && !fromSnapshot) throw err
         await evaluateStreaks() // offline: at least close the past days
+        return
       } finally {
         refreshing = false
       }
+      if (refreshAgain) await get().refresh()
     },
 
     // -- hero economy -------------------------------------------------------

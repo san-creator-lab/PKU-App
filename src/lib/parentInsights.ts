@@ -36,7 +36,7 @@ export function selfLogged(entries: FoodEntry[], heroId: string, today: string):
     week,
     today: share(todayRows),
     percent: week.total > 0 ? Math.round((week.self / week.total) * 100) : null,
-    helpersToday: [...new Set(todayRows.map((e) => e.logged_by).filter((id) => id !== heroId))],
+    helpersToday: [...new Set(todayRows.flatMap((e) => (e.logged_by && e.logged_by !== heroId ? [e.logged_by] : [])))],
   }
 }
 

@@ -10,17 +10,19 @@ port = 54321
 schemas = ["public", "storage", "graphql_public"]
 extra_search_path = ["public"]
 max_rows = 1000
+# As on every hosted project made after May 2026: tables need an explicit grant.
+auto_expose_new_tables = false
 
 [db]
 port = 54322
 shadow_port = 54320
-major_version = 15
+major_version = 17
 
 [studio]
 enabled = true
 port = 54323
 
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324
 

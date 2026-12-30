@@ -1,4 +1,5 @@
 import type { CustomFood, EntrySource, Food, FoodEntry, MealType, NewFoodEntry } from './backend/types'
+import { formerFoodValues } from './data/formerFoodValues'
 import { addDays } from './dates'
 
 /**
@@ -178,6 +179,29 @@ export function entryToItem(
     },
     amount,
   )
+}
+
+/**
+ * The same, to eat it again. A library value that was corrected since is no
+ * longer copied from the old log; a value somebody filled in themselves is.
+ */
+export function entryToRepeat(
+  entry: Pick<FoodEntry, 'food_name' | 'protein_grams' | 'source'>,
+  find: (name: string) => PlateFood | undefined,
+): PlateItem {
+  const item = entryToItem(entry, find)
+  const known = find(item.name)
+  if (!known || entry.source === 'manual') return item
+  const fuel = Number(entry.protein_grams)
+  const outdated = formerFoodValues[item.name.trim().toLowerCase()]?.was.some((w) => Math.abs(fuelOf(w, item.amount) - fuel) < 0.006)
+  return outdated ? toItem(known, item.amount) : item
+}
+
+/** A stored copy of a product (a laid-out or named meal) with today's library value. */
+export function renewed<T extends Pick<PlateFood, 'name' | 'per100' | 'perServing' | 'source'>>(item: T): T {
+  const change = item.source === 'library' ? formerFoodValues[item.name.trim().toLowerCase()] : undefined
+  const outdated = change?.was.some((w) => w.per100 === item.per100 && w.perServing === item.perServing)
+  return change && outdated ? { ...item, ...change.now } : item
 }
 
 // -- one plate, several rows -----------------------------------------------

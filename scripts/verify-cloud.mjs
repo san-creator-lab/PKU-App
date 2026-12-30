@@ -47,6 +47,10 @@ const tables = {
   food_entries: [], foods: [], custom_foods: [], badges: [], weekly_challenges: [], story_progress: [],
 }
 let up = true
+/** Answers with this status instead, for urls that contain the text. */
+let fault = null
+/** What the app asked of the sign-in server. */
+const asked = []
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url')
 function session(seconds) {
@@ -63,6 +67,8 @@ async function api(route) {
   const req = route.request()
   if (!up) return route.abort('internetdisconnected')
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors })
+  if (req.url().includes('/auth/v1/')) asked.push(req.url().split('/auth/v1/')[1])
+  if (fault && req.url().includes(fault.at)) return route.fulfill({ status: fault.status, headers: cors, json: { message: 'no' } })
   const url = new URL(req.url())
   const json = (body, status = 200) => route.fulfill({ status, headers: cors, json: body })
   if (url.pathname.startsWith('/auth/v1/token')) {
@@ -208,12 +214,64 @@ const local = await year()
 ok('without a network the export says so and uses what is here', !local.live && local.n === before, JSON.stringify(local))
 up = true
 
-// 6. Signing out removes the copy on the device.
+// 6. Whoever signed in stays signed in; a server in trouble never asks for the password.
+const status = () => page.evaluate(() => window.__appStore.getState().bootStatus)
+const open = () => page.reload({ waitUntil: 'domcontentloaded' }).then(() => page.waitForFunction(() => window.__appStore?.getState().bootStatus !== 'booting'))
+const oldKey = () => page.evaluate(() => {
+  const k = Object.keys(localStorage).find((key) => key.endsWith('-auth-token'))
+  localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), expires_at: 1 }))
+})
+await oldKey()
+await open()
+ok('still signed in after hours, without a password', (await status()) === 'ready' && asked.at(-1).includes('refresh_token'), asked.at(-1))
+fault = { at: '/rest/v1/food_entries', status: 503 }
+const busy = await log('Peer', 0.5)
+ok('a log during a busy server stays and waits', busy === null && (await shown()).includes('Peer') && !stored().includes('Peer'), String(busy))
+fault = null
+await page.evaluate(() => window.__appStore.getState().refresh())
+ok('and is delivered afterwards', await settle(() => stored().includes('Peer')))
+await page.waitForTimeout(500)
+for (const [at, code] of [['/rest/v1/profiles', 500], ['/rest/v1/custom_foods', 404]]) {
+  fault = { at, status: code }
+  await open()
+  ok(`opens with the copy when the server answers ${code}`, (await status()) === 'ready', await status())
+}
+await oldKey()
+fault = { at: '/auth/v1/token', status: 429 }
+await open()
+ok('too many requests does not sign anyone out', (await status()) === 'ready' && (await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('-auth-token')))), await status())
+fault = null
+await open()
+await page.evaluate(() => new Promise((done) => {
+  indexedDB.open('hero-fuel-snapshot').onsuccess = (e) => {
+    const t = e.target.result.transaction('last', 'readwrite')
+    t.objectStore('last').clear()
+    t.oncomplete = done
+  }
+}))
+fault = { at: '/rest/v1/profiles', status: 503 }
+await open()
+ok('without a copy it waits, and says you are still signed in', (await page.getByText(/je bent nog gewoon aangemeld/i).isVisible()) && (await status()) === 'waiting', await status())
+fault = null
+await page.getByRole('button', { name: /probeer nu/i }).click()
+ok('and opens as soon as it can', await settle(async () => (await status()) === 'ready'), await status())
+
+// 7. Signing out: this device only, and it removes the copy.
 await page.evaluate(() => window.__appStore.getState().signOut())
 await page.waitForSelector('text=/start missie/i')
 await page.evaluate(() => localStorage.setItem('test-offline', '1'))
 await reload()
+ok('signing out leaves the other devices alone', asked.some((a) => a === 'logout?scope=local'), asked.filter((a) => a.startsWith('logout')).join())
 ok('after signing out nothing of the family is left to open', await page.getByText(/start missie/i).first().isVisible())
+
+await page.evaluate(() => localStorage.removeItem('test-offline'))
+await open()
+await page.evaluate(() => window.__appStore.getState().signIn('held@test.nl', 'geheim123'))
+up = false
+await page.evaluate(() => window.__appStore.getState().signOut())
+up = true
+await open()
+ok('signing out without internet holds too', (await status()) === 'signedOut', await status())
 
 ok('no page errors', errors.length === 0, errors.join(' | '))
 await browser.close()

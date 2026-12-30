@@ -201,7 +201,28 @@ Tijdens het testen kwamen fouten boven die in het dagelijks gebruik logs hadden 
 
 - De snelheid van het 3D-spel op de echte iPad. Het spel meet zelf en kiest een lichtere stand als dat nodig is.
 - De camera en de lamp van de iPad bij het scannen, het geluid en systeemmeldingen.
-- Een echt Supabase-project met twee apparaten. De eerste keer: log op het ene apparaat, kijk op het andere.
+- De gedeelde database op een echt Supabase-project op internet. Lokaal is alles getest met een echte Supabase (zie hieronder).
 - Zoeken op streepjescode bij Open Food Facts; die site was tijdens het bouwen niet bereikbaar.
 
 **Open keuzes (nu met de standaard uit het plan):** de begintijden van de eetmomenten, het label "Samen kijken", de viering die na 8 seconden sluit, en emoji die bij producten mogen blijven.
+
+## Eén dagboek voor het hele gezin
+
+Twee ouders op hun eigen telefoon en de held op de tablet, met dezelfde logs.
+
+### Gebouwd
+
+- **Database klaar voor een nieuw Supabase-project.** Nieuwe projecten geven tabellen niet meer vanzelf vrij; de rechten staan nu in de migratie. Zonder die stap had de app niets kunnen lezen.
+- **Niemand raakt sterren kwijt.** Elk apparaat schreef altijd de hele held weg. Een ouder zonder internet kon zo de sterren van een halve middag spelen wissen. Nu gaat alleen de verandering mee en telt alles op, ook drie apparaten tegelijk.
+- **Teamcode die verloopt.** Twee dagen geldig, daarna op slot. Een ouder maakt een nieuwe bij Instellingen. Te vaak een foute code: een uur wachten.
+- **Het oude dagboek gaat mee.** Logs met hun eigen dag en tijd, sterren, level, kaarten, uitrusting, spellevels, foto's en records van het spel, eigen producten, benoemde maaltijden en het budget. Het origineel blijft op het apparaat.
+- **De verbinding herstelt zichzelf.** Na slapen of slecht internet haalt een telefoon alles op wat er intussen is gelogd.
+- Nagekeken door de ene ouder is nagekeken voor allebei.
+
+### Controles
+
+`verify-family.mjs` is nieuw: twee telefoons en een tablet op een echte Supabase, 41 controles. Met de oude manier van opslaan telden bij twaalf logs tegelijk maar 40 van de 160 punten; nu alle.
+
+### Nodig van Sander
+
+Een gratis Supabase-project (`docs/deploy.md`, deel 1) en akkoord om live te gaan.

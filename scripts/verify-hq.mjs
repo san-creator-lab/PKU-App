@@ -245,6 +245,26 @@ ok('test alert is shown', true)
 await page.screenshot({ path: 'test-results/33-alerts.png' })
 
 ok('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '))
+// A card party that starts just before the first visit to HQ, while that screen
+// still has to load, may not stay over the app.
+{
+  const fresh = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await fresh.goto(base)
+  await fresh.waitForFunction(() => window.__appStore && window.__appStore.getState().bootStatus !== 'booting')
+  await fresh.evaluate(async () => {
+    const s = () => window.__appStore.getState()
+    await s().signUp({ email: 'eerste@test.nl', password: 'geheim123', displayName: 'Papa', role: 'sidekick' })
+    await s().createFamily()
+    s().clearFreshFamilyCode()
+    const { BADGES } = await import('/src/lib/gamification.ts')
+    window.__appStore.setState({ badgeQueue: BADGES.slice(0, 2) })
+  })
+  await fresh.getByRole('dialog').waitFor()
+  await fresh.evaluate(() => (location.hash = '/hq'))
+  const gone = await fresh.getByRole('dialog').waitFor({ state: 'detached', timeout: 4000 }).then(() => true, () => false)
+  ok('a card party does not stay over HQ', gone && (await fresh.getByText(/ouders hq/i).first().isVisible()))
+}
+
 await browser.close()
 const failed = results.filter((r) => !r).length
 console.log(`\n${results.length - failed}/${results.length} HQ checks passed`)

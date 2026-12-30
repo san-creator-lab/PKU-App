@@ -218,7 +218,7 @@ export function LibraryScreen() {
       )}
 
       <p className="text-center text-xs font-bold leading-4 text-muted">
-        De waarden zijn een richtlijn. Kijk op het etiket of vraag het je diëtist.
+        De waarden zijn een richtlijn. Het etiket gaat altijd voor.
       </p>
     </div>
   )

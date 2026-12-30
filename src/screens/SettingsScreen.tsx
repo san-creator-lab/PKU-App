@@ -82,7 +82,7 @@ function General({ parent }: { parent: boolean }) {
     <>
       <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
         <div className="flex min-w-0 flex-col gap-4">
-          <Section title={t('settings.limit')} sub={parent ? 'Stel dit in samen met jullie diëtist' : 'Alleen je ouders kunnen dit aanpassen'}>
+          <Section title={t('settings.limit')} sub={parent ? 'Gebruik het budget van jullie behandelteam' : 'Alleen je ouders kunnen dit aanpassen'}>
             <div className="flex items-center justify-between gap-3">
               <HqButton aria-label="Budget verlagen" className="h-14 w-14 !px-0" disabled={!parent} onClick={() => void adjustLimit(-0.5)}>
                 <ComicMinus className="h-6 w-6" />
@@ -120,7 +120,7 @@ function General({ parent }: { parent: boolean }) {
 
           <TeamPanel parent={parent} />
 
-          <Section title="Voor de diëtist" sub={t('settings.disclaimer')}>
+          <Section title="Dagboek" sub={t('settings.disclaimer')}>
             <HqButton onClick={() => setExporting(true)}>
               <ComicDocument className="h-5 w-5" />
               {t('settings.export')}

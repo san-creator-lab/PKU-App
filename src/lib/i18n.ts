@@ -78,7 +78,7 @@ const nl = {
   'settings.largeText': 'Grote letters',
   'settings.notifications': 'Meldingen',
   'settings.disclaimer':
-    'De eiwitwaarden in het handboek zijn indicatief. Controleer ze met het etiket of je diëtist.',
+    'De eiwitwaarden in het handboek zijn een richtlijn. Het etiket gaat altijd voor.',
 } as const
 
 export type StringKey = keyof typeof nl
@@ -147,7 +147,7 @@ const en: Partial<Record<StringKey, string>> = {
   'settings.largeText': 'Large text',
   'settings.notifications': 'Notifications',
   'settings.disclaimer':
-    'Protein values in the handbook are indicative. Verify against labels or with your dietitian.',
+    'Protein values in the handbook are a guideline. The label always comes first.',
 }
 
 let currentLang: Lang = 'nl'
